@@ -20,9 +20,8 @@ import { Button } from './ui/button.tsx'
 import { useReturnFocus } from './ui/dialog.tsx'
 import { byName, Command, CommandEmpty, CommandInput, CommandItem, CommandList } from './ui/command.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.tsx'
-import { MAX_WORKSPACES, addWorkspace, reorder, type Skin } from './core/index.ts'
-import { WallpaperPicker } from './panes/appearance.tsx'
-import { drawn } from './wallpaper.ts'
+import { MAX_WORKSPACES, addWorkspace, reorder } from './core/index.ts'
+import { Look, WallpaperPicker } from './panes/appearance.tsx'
 import { turnOverview } from './overview.tsx'
 import { QUICK, reduced } from './animate.ts'
 import { insetsFor, STRIP, type Layout } from './shell.ts'
@@ -245,7 +244,7 @@ function ControlCenter() {
       <PopoverContent
         side={({ top: 'bottom', bottom: 'top', left: 'right', island: 'bottom' } as const)[shell.layout.bar]}
         align="end"
-        className="max-h-(--radix-popover-content-available-height) w-[min(40rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain p-3"
+        className="max-h-(--radix-popover-content-available-height) w-[min(40rem,calc(100vw-1rem))] max-w-(--radix-popover-content-available-width) overflow-y-auto overscroll-contain p-3"
       >
         {controlCenter ?? <ControlPanel />}
       </PopoverContent>
@@ -260,7 +259,8 @@ const module =
   'flex flex-col gap-2 rounded-[calc(var(--menu-r)*.8)] bg-foreground/[.05] p-2.5 ring-1 ring-foreground/[.06]'
 // The Control Center's panel, the library's: the workspaces, the wallpaper and edit mode in one column, the shell, its
 // look and the sidebar in the other, in modules of their own; children, the host's own modules, follow in the second.
-// One column where the panel is narrow. A workspace's button dragged onto another's puts it there; the shown page
+// One column where the panel is narrow, by its own width: the island and a host's own Control Center size it, not
+// the screen. A workspace's button dragged onto another's puts it there; the shown page
 // follows its workspace. Each shell is shown by a sketch of its layout.
 export function ControlPanel({ children }: { children?: ReactNode }) {
   const { store, shells, shell, skin, shown, editing, wallpapers } = useDesktop()
@@ -281,145 +281,115 @@ export function ControlPanel({ children }: { children?: ReactNode }) {
   const round =
     'size-7 rounded-full border border-foreground/10 bg-background/60 text-foreground hover:bg-foreground/10'
   return (
-    <div className="grid gap-2 text-foreground sm:grid-cols-2 sm:items-start">
-      <div className="flex flex-col gap-2">
-        <section className={module}>
-          <div className="flex items-center justify-between">
-            <p className={heading}>Workspace</p>
-            {workspaces && <Workspaces close={() => setWorkspaces(false)} />}
-            <div className="flex gap-1">
-              {keys.length < MAX_WORKSPACES && (
-                <button type="button" aria-label="Add a workspace" className={round} onClick={() => setDocument((d) => addWorkspace(d, store.getState().next.id))}>
-                  +
-                </button>
-              )}
-              {keys.length > 1 && (
-                <button
-                  type="button"
-                  aria-label="Manage workspaces…"
-                  className={round}
-                  onClick={() => setWorkspaces(true)}
-                >
-                  <Ellipsis aria-hidden className="size-4" />
-                </button>
-              )}
+    <div className="@container text-foreground">
+      <div className="grid gap-2 @xl:grid-cols-2 @xl:items-start">
+        <div className="flex flex-col gap-2">
+          <section className={module}>
+            <div className="flex items-center justify-between">
+              <p className={heading}>Workspace</p>
+              {workspaces && <Workspaces close={() => setWorkspaces(false)} />}
+              <div className="flex gap-1">
+                {keys.length < MAX_WORKSPACES && (
+                  <button type="button" aria-label="Add a workspace" className={round} onClick={() => setDocument((d) => addWorkspace(d, store.getState().next.id))}>
+                    +
+                  </button>
+                )}
+                {keys.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Manage workspaces…"
+                    className={round}
+                    onClick={() => setWorkspaces(true)}
+                  >
+                    <Ellipsis aria-hidden className="size-4" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {keys.map((k, n) => (
-              <button
-                key={k}
-                type="button"
-                data-workspace={n}
-                aria-current={n === shown || undefined}
-                className={`h-8 min-w-10 touch-none rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors ${n === shown ? 'bg-primary text-primary-foreground shadow-[0_2px_10px_-2px_var(--primary)]' : 'bg-background/60 text-foreground ring-1 ring-foreground/10 hover:bg-foreground/10'}`}
-                onPointerDown={(e) => {
-                  dragged.current = false
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                }}
-                onPointerUp={(e) => drop(n, e.clientX, e.clientY)}
-                onClick={() => {
-                  if (!dragged.current) show(n)
-                }}
-              >
-                {n + 1}
-              </button>
-            ))}
-          </div>
-        </section>
-        {wallpapers.length > 1 && (
-          <section className={module}>
-            <p className={heading}>Wallpaper</p>
-            <WallpaperPicker size="small" />
-          </section>
-        )}
-        <Button
-          variant={editing ? 'default' : 'secondary'}
-          aria-pressed={editing}
-          className="rounded-full"
-          onClick={() => setEditing(!editing)}
-        >
-          {editing ? 'Done editing' : 'Edit desktop'}
-        </Button>
-      </div>
-      <div className="flex flex-col gap-2">
-        <section className={module}>
-          <p className={heading}>Shell</p>
-          <div className="grid grid-cols-3 gap-1.5">
-            {shells.map((s) => (
-              <button
-                key={s.name}
-                type="button"
-                aria-pressed={s.name === shell.name}
-                onClick={() => setSkin({ ...store.getState().doc.skin, shell: s.name })}
-                className={choice(s.name === shell.name)}
-              >
-                <ShellSketch layout={s.layout} />
-                {s.title}
-              </button>
-            ))}
-          </div>
-          <Look />
-        </section>
-        {/* Shown where there is a sidebar to draw. */}
-        {sidebar && (
-          <section className={module}>
-            <p className={heading}>Sidebar</p>
-            <div className="grid grid-cols-3 gap-1.5">
-              {sidebarVariants.map((f) => (
+            <div className="flex flex-wrap gap-1.5">
+              {keys.map((k, n) => (
                 <button
-                  key={f}
+                  key={k}
                   type="button"
-                  aria-pressed={f === variantOf(shell, skin)}
-                  onClick={() => {
-                    // The shell's own form is kept as no choice, so it is followed as it changes, in every shell.
-                    const { sidebar: _, ...rest } = store.getState().doc.skin
-                    setSkin(f === variantOf(shell, rest) ? rest : { ...rest, sidebar: f })
+                  data-workspace={n}
+                  aria-current={n === shown || undefined}
+                  className={`h-8 min-w-10 touch-none rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors ${n === shown ? 'bg-primary text-primary-foreground shadow-[0_2px_10px_-2px_var(--primary)]' : 'bg-background/60 text-foreground ring-1 ring-foreground/10 hover:bg-foreground/10'}`}
+                  onPointerDown={(e) => {
+                    dragged.current = false
+                    e.currentTarget.setPointerCapture(e.pointerId)
                   }}
-                  className={choice(f === variantOf(shell, skin))}
+                  onPointerUp={(e) => drop(n, e.clientX, e.clientY)}
+                  onClick={() => {
+                    if (!dragged.current) show(n)
+                  }}
                 >
-                  <FormSketch form={f} />
-                  {f[0].toUpperCase() + f.slice(1)}
+                  {n + 1}
                 </button>
               ))}
             </div>
           </section>
-        )}
-        {children}
+          {wallpapers.length > 1 && (
+            <section className={module}>
+              <p className={heading}>Wallpaper</p>
+              <WallpaperPicker size="small" />
+            </section>
+          )}
+          <Button
+            variant={editing ? 'default' : 'secondary'}
+            aria-pressed={editing}
+            className="rounded-full"
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? 'Done editing' : 'Edit desktop'}
+          </Button>
+        </div>
+        <div className="flex flex-col gap-2">
+          <section className={module}>
+            <p className={heading}>Shell</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {shells.map((s) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  aria-pressed={s.name === shell.name}
+                  onClick={() => setSkin({ ...store.getState().doc.skin, shell: s.name })}
+                  className={choice(s.name === shell.name)}
+                >
+                  <ShellSketch layout={s.layout} />
+                  {s.title}
+                </button>
+              ))}
+            </div>
+            <Look />
+          </section>
+          {/* Shown where there is a sidebar to draw. */}
+          {sidebar && (
+            <section className={module}>
+              <p className={heading}>Sidebar</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {sidebarVariants.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    aria-pressed={f === variantOf(shell, skin)}
+                    onClick={() => {
+                      // The shell's own form is kept as no choice, so it is followed as it changes, in every shell.
+                      const { sidebar: _, ...rest } = store.getState().doc.skin
+                      setSkin(f === variantOf(shell, rest) ? rest : { ...rest, sidebar: f })
+                    }}
+                    className={choice(f === variantOf(shell, skin))}
+                  >
+                    <FormSketch form={f} />
+                    {f[0].toUpperCase() + f.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {children}
+        </div>
       </div>
     </div>
-  )
-}
-
-// The look the shell suggests, a wallpaper, a mode and colours with it, offered where the skin is not already that
-// look: drawn as its wallpaper and colours, applied in one click.
-function Look() {
-  const { store, shell, wallpapers } = useDesktop()
-  const own = useStore(store, (s) => s.doc.skin)
-  const look = shell.suggests as Skin | undefined
-  if (!look || Object.entries(look).every(([k, v]) => own[k] === v)) return null
-  const paper = wallpapers.find((w) => w.name === look.wallpaper)
-  const colors = ['--background', '--primary', '--foreground'].flatMap((k) => look[k] ?? [])
-  const { className, style } = drawn(paper)
-  return (
-    <button
-      type="button"
-      onClick={() => store.getState().setSkin({ ...own, ...look })}
-      className="group flex items-center gap-2.5 rounded-[10px] bg-background/50 p-1.5 pr-2.5 text-left ring-1 ring-foreground/10 transition-colors hover:bg-foreground/[.08]"
-    >
-      <span aria-hidden className={`relative h-9 w-14 shrink-0 overflow-hidden rounded-md ring-1 ring-foreground/15 ${paper ? className : 'bg-foreground/10'}`} style={paper ? style : undefined}>
-        <span className="absolute right-1 bottom-1 flex -space-x-1">
-          {colors.map((c) => (
-            <span key={c} className="size-2.5 rounded-full ring-1 ring-background/80" style={{ background: c }} />
-          ))}
-        </span>
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-xs font-semibold">{shell.title}'s look</span>
-        <span className="truncate text-[11px] text-muted-foreground">{colors.length ? 'Wallpaper and colours' : 'Wallpaper'}</span>
-      </span>
-      <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">Apply</span>
-    </button>
   )
 }
 

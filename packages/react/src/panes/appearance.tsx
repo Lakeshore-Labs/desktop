@@ -2,6 +2,7 @@
 // corners and the wallpaper, each applied at once. A host that wants other controls lists a pane of its own instead.
 import type { Skin } from '../core/index.ts'
 import { useState, type ReactNode } from 'react'
+import { useStore } from 'zustand'
 import { RadioGroup } from 'radix-ui'
 import { Check, ChevronsUpDown, RotateCcw } from 'lucide-react'
 import { byName, Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '../ui/command.tsx'
@@ -9,6 +10,53 @@ import { useDesktop } from '../store.ts'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.tsx'
 import { fromColor, withoutLook, withTheme, type Colors } from '../theme.ts'
 import { drawn } from '../wallpaper.ts'
+
+/** The look the shell suggests, a wallpaper, a mode and colours, offered where the skin is not already that look:
+ * drawn as its wallpaper and colours as that mode shows them, and applied in one click. A wallpaper the host does
+ * not list is no part of it, as the desktop would draw its first in its place. */
+export function Look() {
+  const { store, shell, wallpapers, wallpaper } = useDesktop()
+  const own = useStore(store, (s) => s.doc.skin)
+  const paper = wallpapers.find((w) => w.name === shell.suggests?.wallpaper)
+  const look = Object.fromEntries(
+    Object.entries((shell.suggests ?? {}) as Skin).filter(([k]) => k !== 'wallpaper' || paper),
+  ) as Skin
+  const isOn = ([k, v]: [string, string]) => (k === 'wallpaper' ? wallpaper?.name === v : own[k] === v)
+  const entries = Object.entries(look)
+  if (!entries.length || entries.every(isOn)) return null
+  const colors = ['--background', '--primary', '--foreground'].flatMap((k) => look[k] ?? [])
+  const mode = look.mode === 'light' || look.mode === 'dark' ? look.mode : undefined
+  const what = [paper && 'wallpaper', colors.length && 'colours', mode].filter(Boolean).join(', ')
+  const { className, style } = drawn(paper)
+  return (
+    <button
+      type="button"
+      aria-label={`Apply ${shell.title}'s look`}
+      onClick={() => store.getState().setSkin({ ...store.getState().doc.skin, ...look })}
+      className="flex items-center gap-2.5 rounded-[10px] bg-background/50 p-1.5 pr-2.5 text-left ring-1 ring-foreground/10 transition-colors hover:bg-foreground/[.08]"
+    >
+      {/* light-dark() colours resolve by the element's color-scheme: the look's mode, not the desktop's now. */}
+      <span
+        aria-hidden
+        className={`relative h-9 w-14 shrink-0 overflow-hidden rounded-md ring-1 ring-foreground/15 ${paper ? className : 'bg-foreground/10'}`}
+        style={{ ...(paper ? style : {}), colorScheme: mode }}
+      >
+        <span className="absolute right-1 bottom-1 flex -space-x-1">
+          {colors.map((c, i) => (
+            <span key={i} className="size-2.5 rounded-full ring-1 ring-background/80" style={{ background: c }} />
+          ))}
+        </span>
+      </span>
+      <span aria-hidden className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-xs font-semibold">{shell.title}'s look</span>
+        {what && <span className="truncate text-[11px] text-muted-foreground first-letter:uppercase">{what}</span>}
+      </span>
+      <span aria-hidden className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+        Apply
+      </span>
+    </button>
+  )
+}
 
 /** The wallpapers offered, to pick from by name. */
 export function WallpaperPicker({ size }: { size: 'small' | 'large' }) {
@@ -172,15 +220,7 @@ export function Appearance() {
             options={Object.fromEntries(shells.map((s) => [s.name, s.title]))}
             onChange={(name) => set({ ...skin, shell: name })}
           />
-          {shell.suggests && (
-            <button
-              type="button"
-              className="text-xs font-medium text-primary hover:underline"
-              onClick={() => set({ ...own(), ...(shell.suggests as Skin) })}
-            >
-              Use {shell.title}'s look
-            </button>
-          )}
+          <Look />
         </div>
 
         <h3 className={label}>Colors</h3>
