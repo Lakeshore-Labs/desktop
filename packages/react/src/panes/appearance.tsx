@@ -21,7 +21,9 @@ export function Look() {
   const look = Object.fromEntries(
     Object.entries((shell.suggests ?? {}) as Skin).filter(([k]) => k !== 'wallpaper' || paper),
   ) as Skin
-  const isOn = ([k, v]: [string, string]) => (k === 'wallpaper' ? wallpaper?.name === v : own[k] === v)
+  // The wallpaper as drawn now, the first where the skin names none; the mode as auto where it names none.
+  const isOn = ([k, v]: [string, string]) =>
+    k === 'wallpaper' ? wallpaper?.name === v : (own[k] ?? (k === 'mode' ? 'auto' : undefined)) === v
   const entries = Object.entries(look)
   if (!entries.length || entries.every(isOn)) return null
   const colors = ['--background', '--primary', '--foreground'].flatMap((k) => look[k] ?? [])
