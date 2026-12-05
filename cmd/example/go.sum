@@ -1,5 +1,5 @@
-github.com/Lakeshore-Labs/harness-ui v0.0.0-20261126035537-83d76cae950d h1:JQFDXnUnB3OqfM43NUlJri0AKKftbXoJt580DAapg0g=
-github.com/Lakeshore-Labs/harness-ui v0.0.0-20261126035537-83d76cae950d/go.mod h1:vMC6Fp/dR8uhv77xVuiVLYhQH15fNIY8fSy8LgEU8/8=
+github.com/Lakeshore-Labs/harness-ui v0.0.0-20261205043117-1b5b56f5ef58 h1:WXeZUYciKSA+lbDs1X86ZGbMUC8pfwUdY4CvzywKsMo=
+github.com/Lakeshore-Labs/harness-ui v0.0.0-20261205043117-1b5b56f5ef58/go.mod h1:vMC6Fp/dR8uhv77xVuiVLYhQH15fNIY8fSy8LgEU8/8=
 github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20261120232805-a6f2539a2ad9 h1:XDVFhEjJd/m924gc5Nn92Ddd6LQkqGiXmgub34YERAM=
 github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20261120232805-a6f2539a2ad9/go.mod h1:ERAMOexUee4AIuoxksuuGoEcHl3aqLwaazjGwlR9ZCI=
 github.com/coder/acp-go-sdk v0.20.0 h1:nrDOWYLy7a32ZNi6OYqw1oDhr5j34pfKPXmGoxYlvBc=

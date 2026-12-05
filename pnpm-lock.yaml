@@ -11,11 +11,11 @@ importers:
   examples/chat:
     dependencies:
       '@harness-ui/react':
-        specifier: github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react
-        version: git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+        specifier: github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/agent-react
+        version: https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
       '@harness-ui/ui':
-        specifier: github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui
-        version: git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui(2f2323e425de7e933535d465a4961871)
+        specifier: github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/ui
+        version: https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/ui(8e304449cdffdae1c59473766617747c)
       '@lakeshore-labs/desktop-react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -60,11 +60,11 @@ importers:
         specifier: ^0.15.37
         version: 0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@harness-ui/react':
-        specifier: github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react
-        version: git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+        specifier: github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/agent-react
+        version: https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
       '@harness-ui/ui':
-        specifier: github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui
-        version: git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui(2f2323e425de7e933535d465a4961871)
+        specifier: github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/ui
+        version: https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/ui(8e304449cdffdae1c59473766617747c)
       '@lakeshore-labs/desktop-react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -558,8 +558,8 @@ packages:
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
 
-  '@harness-ui/react@git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react':
-    resolution: {commit: 83d76cae950d2448a04d3302382b78194d34acf2, path: packages/agent-react, repo: git@github.com:Lakeshore-Labs/harness-ui.git, type: git}
+  '@harness-ui/react@https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/agent-react':
+    resolution: {path: packages/agent-react, tarball: https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a}
     version: 0.0.0
     peerDependencies:
       '@types/react': ^19
@@ -568,8 +568,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@harness-ui/ui@git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui':
-    resolution: {commit: 83d76cae950d2448a04d3302382b78194d34acf2, path: packages/ui, repo: git@github.com:Lakeshore-Labs/harness-ui.git, type: git}
+  '@harness-ui/ui@https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/ui':
+    resolution: {path: packages/ui, tarball: https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a}
     version: 0.0.0
     peerDependencies:
       '@harness-ui/react': '*'
@@ -3896,7 +3896,7 @@ snapshots:
 
   '@fontsource-variable/geist@5.3.0': {}
 
-  ? '@harness-ui/react@git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)'
+  ? '@harness-ui/react@https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)'
   : dependencies:
       '@ag-ui/client': 1.0.5(zod@4.6.7)
       '@ag-ui/core': 1.0.5(zod@4.6.7)
@@ -3904,6 +3904,7 @@ snapshots:
       '@assistant-ui/react': 0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@assistant-ui/react-ag-ui': 0.1.13(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       assistant-stream: 0.3.59
+      fast-json-patch: 3.1.2
       react: 19.3.1
       rxjs: 7.8.1
     optionalDependencies:
@@ -3927,14 +3928,14 @@ snapshots:
       - vue
       - zod
 
-  '@harness-ui/ui@git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui(2f2323e425de7e933535d465a4961871)':
+  '@harness-ui/ui@https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/ui(8e304449cdffdae1c59473766617747c)':
     dependencies:
       '@assistant-ui/generative-ui': 0.0.12(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@assistant-ui/react': 0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@assistant-ui/react-markdown': 0.14.26(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@base-ui/react': 1.9.0(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/geist': 5.3.0
-      '@harness-ui/react': git+https://git@github.com:Lakeshore-Labs/harness-ui.git#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+      '@harness-ui/react': https://codeload.github.com/Lakeshore-Labs/harness-ui/tar.gz/1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a#path:packages/agent-react(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(generative-frame@0.0.11(@assistant-ui/core@0.3.38(@assistant-ui/store@0.3.25(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/tap@0.9.27(@types/react@19.3.1)(react@19.3.1))(@types/react@19.3.1)(react@19.3.1))(@assistant-ui/react@0.15.38(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react@19.3.1)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/core': 2.4.0
       '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
