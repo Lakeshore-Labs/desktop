@@ -269,7 +269,7 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   from the workspaces' box, so nothing in the window core knows of sidebars.
 - **Two slots**: at the bar's end, for what is the host's (`status`: an account menu, say), and the Control Center
   (`controlCenter`: the library's `ControlPanel` when not given, none when null, or the host's own, which may hold
-  `ControlPanel` among its parts). The library has no notion of an
+  `ControlPanel` among its parts, or give it the host's own modules as children, drawn after the library's). The library has no notion of an
   assistant: a chat is an app the host lists, like any other. `examples/chat` shows it: harness-ui's
   thread is the renderer of an entry, the host keeps that entry in the right sidebar, and the
   agent works the desktop through the tools the desktop registers with WebMCP. Neither library

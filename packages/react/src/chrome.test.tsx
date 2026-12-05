@@ -73,3 +73,13 @@ test('a workspace added is the one kept ready past the last, so what was aimed a
   expect(store.getState().doc.workspaces.map((w) => w.id)).toEqual(['w1', ready])
   expect(store.getState().next.id).not.toBe(ready)
 })
+
+test("a shell's look is offered where the skin is not already it, and applied in one click", async () => {
+  const shell = shells.find((s) => s.suggests?.wallpaper === 'dawn')!
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  render(<Desktop store={store} renderers={{}} shells={[shell]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Control Center' }))
+  fireEvent.click(await screen.findByRole('button', { name: `Apply ${shell.title}'s look` }))
+  expect(store.getState().doc.skin.wallpaper).toBe('dawn')
+  expect(screen.queryByRole('button', { name: `Apply ${shell.title}'s look` })).toBeNull()
+})
