@@ -1,10 +1,5 @@
 # desktop: design
 
-Status: design, not approved. 2026-11-24. An independent review read an earlier draft three times
-and called its last pass clean; this is that design with every reference to one host removed.
-Facts marked (relayed) come from research reports of 2026-11-24 and were not re-read by the
-designer.
-
 ## 1. What is built
 
 A desktop for web apps, as a library. A React package draws it: workspaces, floating and tiled
@@ -21,13 +16,13 @@ host's React components.
 **The rule: the library defines no protocol between a page and its host. Its one format is the
 desktop's document.**
 
-| Concern | Standard used | Source |
-|---|---|---|
-| What an app is | W3C Web App Manifest core members: `id`, `name`, `icons`, `start_url`, `scope`, `shortcuts`, `theme_color` | (relayed) |
-| An MCP Apps view in a window | MCP Apps, unchanged, for the HTML of a `ui://` resource the host registers | read: `@modelcontextprotocol/ext-apps` |
-| A web page in a window | `<iframe>` with `sandbox` and `allow` | HTML |
-| Tools an agent calls | WebMCP: `document.modelContext.registerTool` | read: harness-ui `packages/ui/src/page/tools.tsx`, which lists and runs such tools |
-| Session storage | HTTP itself: one resource, read with `GET`, replaced with `PUT` and `If-Match`, revalidated with `If-None-Match` (RFC 9110 conditional requests) | (relayed) |
+| Concern | Standard used |
+|---|---|
+| What an app is | W3C Web App Manifest core members: `id`, `name`, `icons`, `start_url`, `scope`, `shortcuts`, `theme_color` |
+| An MCP Apps view in a window | MCP Apps, unchanged, for the HTML of a `ui://` resource the host registers |
+| A web page in a window | `<iframe>` with `sandbox` and `allow` |
+| Tools an agent calls | WebMCP: `document.modelContext.registerTool` |
+| Session storage | HTTP itself: one resource, read with `GET`, replaced with `PUT` and `If-Match`, revalidated with `If-None-Match` (RFC 9110 conditional requests) |
 
 A host lists a web app from its manifest with `fromManifest`, as a browser reads one to install
 it: the name, every icon (`src` resolved, `purpose` and `type` kept), `background_color` as its colour,
@@ -293,7 +288,7 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   menus and dialogs are drawn inside it. One desktop a page.
 - **Tools** are registered through WebMCP under the names window managers' MCP servers use
   (`list_windows`, `focus_window`, `close_window`, `move_window_to_workspace`,
-  `switch_workspace`, ...; relayed), each a WebMCP tool object (`name`, `description`, `inputSchema`, `annotations`,
+  `switch_workspace`, ...), each a WebMCP tool object (`name`, `description`, `inputSchema`, `annotations`,
   `execute`). Each does what the same click does, in one store action, and names a window by the id `list_windows`
   gives (an app's entry id, or the name `list_windows` shows, still finds its last one, among the open windows before
   the listed apps). `open_app` with arguments runs the host's `call` (`<Desktop call>`;
@@ -331,33 +326,13 @@ h := desktop.Handler(desktop.Options{
 - The list of apps is not the library's to serve: the host's page passes it to the component,
   from wherever the host keeps it.
 
-### Where the code starts
-
-The React package starts as a copy, with history, of an existing implementation (appbox's
-`platform/web/src/desktop`). Only what meets this design is kept: the core, the schemas, the
-shells and the components. Its imports from that host, its page protocol, its frame
-renderer, its reading of `?open=` and the document's `knownApps` field are not brought over: the
-history is imported without those files. New code is the plain frame, `fromManifest`,
-`httpStorage`, the WebMCP tools and the Go package.
-
-**Pull requests**, each leaving the repository building:
-
-1. The core, the two schemas and their type generator, with their tests.
-2. The store, the storages, the shells and the components, the plain frame and the `component`
-   renderer, and the example. A copy with one host's code deleted, and nothing else changed.
-3. Listed entries from manifests, and the rule's `scope`.
-4. The `mcp` renderer.
-5. The WebMCP tools.
-6. Sizes from the container.
-7. `httpStorage`, the Go handler, the example binary.
-
 ## 3. Alternatives considered
 
 - **An existing library.** None has floating and tiled windows, workspaces, a serializable
   document and a phone layout; ProzillaOS 3.0 is floating only, dockview and Lumino are docking
-  layouts (relayed).
+  layouts.
 - **FDC3's desktop agent and app directory.** Finance context types; its browser agent is
-  experimental (relayed). Nothing here messages another window yet.
+  experimental. Nothing here messages another window yet.
 - **`file_handlers` and `protocol_handlers`.** Browser incubations, not W3C, and nothing
   resolves an intent yet.
 - **A CRDT, or JSON Merge Patch.** One user and tens of kilobytes; the client saves the whole
@@ -411,11 +386,3 @@ renderer's saved state. A host whose pages put secrets in their addresses must n
 - A change made on another device reaching a page while it stays visible; it arrives when the
   page is next shown.
 - A change made while no browser is open.
-
-## 7. Decisions
-
-Made by the operator on 2026-11-24: the repository is `Lakeshore-Labs/desktop`, private, with
-`@lakeshore-labs/desktop-react` and `github.com/Lakeshore-Labs/desktop`; notifications are left
-out; an address loads only inside a listed entry's `scope` unless the host sets `anyAddress`.
-
-None is open.

@@ -1,14 +1,90 @@
-# desktop
+<div align="center">
 
-A desktop for web apps, as a library: workspaces, floating and tiled windows, cards, icons, a dock,
-a launcher, an overview, shells as data and a phone layout, in React, with a Go handler that keeps
-each user's session.
+<h1>desktop</h1>
+
+<p><strong>A desktop for web apps, as a React library.</strong><br>
+Workspaces, floating and tiled windows, a dock, a launcher, an overview and a phone layout,<br>
+all kept in one JSON document.</p>
+
+</div>
+
+![Wikipedia, a map and an MCP App view in windows on the desktop's default shell](docs/images/hero.jpg)
 
 A window holds an ordinary web page in a sandboxed frame, an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
-view, or one of the host's React components. The library defines no protocol between a page and
-its host: apps are [Web App Manifests](https://www.w3.org/TR/appmanifest/), an agent's tools are
-registered through [WebMCP](https://github.com/webmachinelearning/webmcp), and the session is one
-HTTP resource read with `GET` and replaced with `PUT` and `If-Match`.
+view, or one of your own React components. The library defines no protocol between a page and its host:
+apps are [Web App Manifests](https://www.w3.org/TR/appmanifest/), an agent's tools are registered through
+[WebMCP](https://github.com/webmachinelearning/webmcp), and a user's desktop is one HTTP resource, read with `GET`
+and replaced with `PUT` and `If-Match`.
+
+## Features
+
+- **Windows**: drag, resize, minimise to the dock, zoom, snap to the halves with Ctrl+Alt and an arrow, and
+  keyboard Move and Resize from the window menu.
+- **Tiling**: shells that arrange windows automatically in columns, and layouts you choose (halves, thirds,
+  main and side, quarters) in any shell, with lines you drag between windows.
+- **Workspaces**: as many pages as you need, swiped between, with an overview (F3) that spreads out every
+  window and shows each workspace along the top.
+- **Home**: icons and cards on a grid on each workspace, a dock shared by every workspace, and a launcher
+  with search.
+- **Shells as data**: eleven shipped shells, from a macOS-like menu bar and dock to a taskbar, a floating
+  island and a side rail. A shell is one JSON file, and users can add their own.
+- **Themes**: 49 light and dark themes, eleven wallpapers, and every colour and size as a CSS custom
+  property. Themes can be read from W3C Design Tokens files or a shadcn registry item.
+- **Phone layout**: below 768 px the desktop becomes a home screen whose apps open full screen.
+- **Sidebars**: a left and a right column for an app such as a chat, shown on every workspace.
+- **Agents**: 14 WebMCP tools (`list_windows`, `open_app`, `snap_window`, `switch_workspace`, `set_theme`
+  and more), each doing exactly what the same click does.
+- **One document**: everything the user arranges is a JSON document with a JSON Schema, saved after each
+  change and shared across tabs and devices through optimistic concurrency.
+
+## Screenshots
+
+**Tiling.** The Island shell arranges windows in columns by itself.
+
+![Wikipedia, a map and a budget tool tiled in columns, dark mode](docs/images/tiling.jpg)
+
+**Overview.** F3 spreads out every window of the workspace and shows each workspace along the top.
+
+![The overview: four windows spread out, two workspaces along the top](docs/images/overview.jpg)
+
+**Appearance.** Light or dark, the shell, a theme or your own four colours, and the wallpaper.
+
+![The Appearance pane in the Liquid shell](docs/images/appearance.jpg)
+
+**Every shell**, each drawing the same three windows:
+
+![All eleven shells side by side](docs/images/shells.jpg)
+
+<table>
+<tr>
+<td width="50%"><strong>The launcher</strong><br><br><img src="docs/images/launcher.jpg" alt="The launcher with search over the desktop"></td>
+<td width="50%"><strong>On a phone</strong><br><br><img src="docs/images/phone.jpg" alt="The phone layout: a home screen of apps and a dock" width="260"></td>
+</tr>
+</table>
+
+## Install
+
+The package is installed from this repository at a commit, with pnpm:
+
+```sh
+pnpm add "github:Lakeshore-Labs/desktop#<commit>&path:packages/react"
+```
+
+It ships its TypeScript source, so your bundler compiles it (Vite does this as it is). It needs React 19, and
+`@modelcontextprotocol/client` only if you use MCP Apps views.
+
+The components are styled with Tailwind and shadcn's tokens. Your stylesheet runs Tailwind over the package's
+source and imports its stylesheet, as [`packages/react/example/index.css`](packages/react/example/index.css) does:
+
+```css
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@lakeshore-labs/desktop-react/desktop.css";
+@source "../node_modules/@lakeshore-labs/desktop-react/src";
+```
+
+## Quick start
 
 ```tsx
 import { createRoot } from 'react-dom/client'
@@ -26,6 +102,8 @@ connect(store, storage) // saves each change; another device's document replaces
 createRoot(document.getElementById('root')!).render(<Desktop store={store} renderers={{ 'https:': frame }} />)
 ```
 
+The Go package keeps each user's document on the server:
+
 ```go
 mux.Handle("/session", desktop.Handler(desktop.Options{
     Subject: func(r *http.Request) (string, error) { return signedIn(r) }, // the host's sign-in
@@ -33,25 +111,44 @@ mux.Handle("/session", desktop.Handler(desktop.Options{
 }))
 ```
 
-The store takes a document, not a storage: a host that keeps the document itself reads each
-change with `store.subscribe` and gives a new one with `store.getState().replace(doc)`.
-`connect` takes the storage to hold what the store has when it is called, so call it straight after
-making the store from `storage.load()`. It returns a function that saves what is pending and
-stops; call it when the desktop goes away or the user changes.
+`httpStorage` works against any server that answers a `PUT` with a strong ETag and honours `If-Match`: this
+handler, a WebDAV server or an object store. A host with nowhere to keep it can use `localStorageStorage()`.
+
+The store takes a document, not a storage: a host that keeps the document itself reads each change with
+`store.subscribe` and gives a new one with `store.getState().replace(doc)`. `connect` returns a function that saves
+what is pending and stops; call it when the desktop goes away or the user changes.
 
 MCP Apps, the themes and the storages are separate imports, so a host that uses none carries none:
-`@lakeshore-labs/desktop-react/mcp` (the `mcp` renderer and `fromMcpServer`),
-`@lakeshore-labs/desktop-react/themes` and `@lakeshore-labs/desktop-react/storage` (`httpStorage`,
-`localStorageStorage` and `connect`).
+`@lakeshore-labs/desktop-react/mcp` (the `mcp` renderer and `fromMcpServer`), `@lakeshore-labs/desktop-react/themes`
+and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage` and `connect`).
 
-The host's stylesheet runs Tailwind with shadcn's tokens over the package's source, as
-`packages/react/example/index.css` does. [docs/design.md](docs/design.md) is the design.
+## How it works
+
+- **Entries and renderers.** You list apps as entries: a name, an icon, the address each opens at and its scope,
+  usually read from a Web App Manifest with `fromManifest`. When an address is opened, its renderer is chosen by
+  its entry, else by its scheme: `frame` for `https:`, the `mcp` renderer for `ui:`, or a component of your own.
+- **What may load.** `frame` loads only http(s) addresses inside a listed entry's scope and never one at the
+  desktop's own origin, in a fixed sandbox.
+- **The document.** One JSON document holds the skin, the dock's pins and the workspaces with their windows, cards,
+  icons and layout. A pure reducer with no React and no DOM changes it, and every gesture previews exactly what its
+  release will save.
+- **Storage.** The storage's document is the truth: a save that loses a race takes the other page's document, and
+  other tabs are told to read again.
+
+The full design, with the standards each part follows and the alternatives considered, is in
+[docs/design.md](docs/design.md).
+
+## Development
 
 ```sh
 pnpm install
 pnpm typecheck && pnpm test && go test ./...
-pnpm --filter desktop-example-chat build && (cd cmd/example && go run . -page ../../examples/chat/dist -agent 'npx -y @agentclientprotocol/claude-agent-acp')   # the desktop hosting harness-ui's chat in its right sidebar
 pnpm --filter @lakeshore-labs/desktop-react e2e             # the browser tests (Playwright), on a page of their own in packages/react/e2e
 pnpm --filter @lakeshore-labs/desktop-react example         # the example on Vite, kept in the browser
 pnpm --filter @lakeshore-labs/desktop-react build-example && (cd cmd/example && go run . -page ../../packages/react/example/dist)   # served by Go, kept on the server, with the MCP Apps sandbox
+pnpm --filter desktop-example-chat build && (cd cmd/example && go run . -page ../../examples/chat/dist -agent 'npx -y @agentclientprotocol/claude-agent-acp')   # the desktop hosting harness-ui's chat in its right sidebar
 ```
+
+## License
+
+[MIT](LICENSE)
