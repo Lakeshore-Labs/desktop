@@ -5,7 +5,7 @@ go 1.26.0
 require github.com/Lakeshore-Labs/desktop v0.0.0
 
 require (
-	github.com/Lakeshore-Labs/harness-ui v0.0.0-20261126035537-83d76cae950d
+	github.com/Lakeshore-Labs/harness-ui v0.0.0-20261205043117-1b5b56f5ef58
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 

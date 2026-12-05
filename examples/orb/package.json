@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.37",
-    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react",
-    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui",
+    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/agent-react",
+    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/ui",
     "@lakeshore-labs/desktop-react": "workspace:*",
     "lucide-react": "^1.47.0",
     "@w3c/webmcp-polyfill": "0.1.1",
