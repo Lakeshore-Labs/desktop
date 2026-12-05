@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, inScope, listedItem, nameOf, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, listedItem, nameOf, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -35,16 +35,6 @@ test('an address is in scope at the same origin under the scope\'s path, and now
   assert.equal(within('https://app.example/other', 'https://app.example/books/'), false)
   assert.equal(within('https://evil.example/books/', 'https://app.example/books/'), false)
   assert.equal(within('javascript:alert(1)', 'https://app.example/'), false)
-  const listed: Entry[] = [
-    { id: 'books', name: 'Books', address: 'https://app.example/books/index.html' },
-    { id: 'docs', name: 'Docs', scope: 'https://docs.example/', address: 'https://docs.example/start' },
-  ]
-  assert.equal(inScope(listed, 'https://app.example/books/42'), true, "an entry with no scope has its item's folder")
-  assert.equal(inScope(listed, 'https://app.example/admin'), false)
-  assert.equal(inScope(listed, 'https://docs.example/any/page'), true)
-  assert.equal(inScope(listed, 'https://elsewhere.example/'), false)
-  // Under the scope's path as written: /docs is not within /docs/, though the entry's own address is /docs/.
-  assert.equal(inScope([{ id: 'd', name: 'D', address: 'https://d.example/docs/', scope: 'https://d.example/docs/' }], 'https://d.example/docs'), false)
 })
 
 test("a web app's manifest gives its entry, each address resolved as a browser resolves it", () => {

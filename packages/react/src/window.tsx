@@ -13,7 +13,6 @@
 // goes to another workspace from the overview or its menu, never by being held at the side.
 // In the overview it goes to its place there, a minimised one too, and takes nothing until it ends.
 import { rectOf, view } from './view.ts'
-import { loads as frameLoads } from './renderers/frame.tsx'
 import {
   memo,
   useContext,
@@ -756,13 +755,12 @@ function FloatButton({ name, float }: { name: string; float: NonNullable<FramePr
 
 // An app's page, not the Browser, which has its own controls. Reload remounts the renderer, as a
 // card's new address does, so the page loads in a new frame at the address it last reported; the
-// caller keys its Content on loads. An address the frame does not load has neither button.
+// caller keys its Content on loads. An address that is no web page's has neither button.
 export function usePage(item: Item) {
   const [loads, setLoads] = useState(0)
-  const page: FrameProps['page'] =
-    frameLoads(item.address)
-      ? { address: item.address, reload: () => setLoads((l) => l + 1) }
-      : undefined
+  const page: FrameProps['page'] = ['http:', 'https:'].includes(URL.parse(item.address)?.protocol ?? '')
+    ? { address: item.address, reload: () => setLoads((l) => l + 1) }
+    : undefined
   return { page, loads }
 }
 
