@@ -1,0 +1,28 @@
+{
+  "$schema": "./shell.schema.json",
+  "name": "cairn",
+  "title": "Cairn",
+  "layout": { "bar": "top", "dock": "left", "items": "strips", "list": "pinned", "launcher": "panel", "frame": "buttons", "windows": "theme", "arrange": "free", "sidebar": "full", "icons": "glyph" },
+  "style": {
+    "--surface": "color-mix(in srgb, var(--background) 94%, transparent)",
+    "--surface-blur": "blur(20px) saturate(.7)",
+    "--surface-border": "color-mix(in srgb, var(--foreground) 19%, transparent)",
+    "--surface-shadow": "inset 0 1px 0 rgb(247 229 213 / .06), 0 10px 28px rgb(0 0 0 / .23)",
+    "--menu-r": "8px", "--bar-bg": "var(--surface)", "--bar-border": "var(--surface-border)", "--bar-fill": "0",
+    "--bar-h": "34px", "--bar-inset": "12px", "--bar-r": "7px", "--item-r": "4px",
+    "--tile": "30px", "--tile-r": "6px",
+    "--tile-ring": "inset 0 0 0 1px rgb(255 239 215 / .25)", "--tile-shadow": "0 3px 6px rgb(0 0 0 / .32)",
+    "--tile-sheen": "linear-gradient(110deg, rgb(253 223 196 / .14), transparent 44%, rgb(0 0 0 / .25))",
+    "--dock-inset": "12px", "--dock-r": "4px", "--dock-magnify": "1.25",
+    "--launcher": "var(--primary)", "--launcher-fg": "var(--primary-foreground)", "--launcher-r": "4px",
+    "--window-bg": "var(--surface)", "--window-r": "10px", "--card-r": "8px", "--window-gap": "12px",
+    "--window-shadow": "inset 0 1px 0 rgb(248 229 214 / .12), 0 24px 54px -16px rgb(0 0 0 / .64)",
+    "--frame-h": "38px"
+  },
+  "suggests": {
+    "mode": "dark", "wallpaper": "cairn",
+    "--background": "light-dark(#eadfd3, #171617)", "--foreground": "light-dark(#322c2b, #f5eae1)",
+    "--card": "light-dark(#f7f0e9, #201e1e)", "--font-sans": "system-ui, sans-serif", "--font-display": "var(--font-sans)",
+    "--primary": "light-dark(#8c4724, #e3a476)", "--primary-foreground": "light-dark(#fff, #241b19)"
+  }
+}

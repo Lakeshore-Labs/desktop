@@ -1,0 +1,117 @@
+import type { ComponentType, ReactNode } from 'react'
+import { normalize, type Item, type Open } from './core/document.ts'
+import type { Of, WorkspaceAction } from './core/workspace.ts'
+import type { RendererProps } from './desktop.tsx'
+
+/** The W3C Image Resource a Web App Manifest's `icons` holds. `theme` is MCP's, for an icon drawn in that mode alone. */
+export type ImageResource = { src: string; sizes?: string; type?: string; purpose?: string; theme?: 'light' | 'dark' }
+
+/** An entry of the host's: what the dock and the launcher list. */
+export type Entry = {
+  id: string
+  name: string
+  /** Where it opens. */
+  address: string
+  /** The addresses that are this entry's, as a Web App Manifest's `scope`; by default the folder of its address. */
+  scope?: string
+  /** Whether it may have several windows. */
+  multiple?: boolean
+  /** A finished picture, drawn as given: the same as one icon of purpose `any`. */
+  tile?: string
+  /** Its icons, as a Web App Manifest's: the app's own artwork, which the shell cuts and finishes. */
+  icons?: ImageResource[]
+  /** Its colour, as a manifest's `background_color`: its tile's ground and its windows' edge; from its name when not given. */
+  color?: string
+  /** Its glyph in `currentColor`, as an icon library's component draws one (a monochrome icon). */
+  icon?: ReactNode
+  /** What draws its items, where it is not the renderer of their address's scheme. It draws every window the entry
+   * opened, wherever that window's address has gone since, so it does not trust the address it is given. */
+  renderer?: ComponentType<RendererProps>
+}
+
+// The entry's scope: its own; else, for an address that has an origin, its folder, as a Web App Manifest's default is.
+// An address with no origin (`ui:`, a host's own scheme) has no folder: its entry owns that address alone.
+const scopeOf = (entry: Entry) =>
+  entry.scope ?? (URL.parse(entry.address)?.origin !== 'null' && URL.canParse('.', entry.address) ? new URL('.', entry.address).href : undefined)
+/** The one entry an item is of: the one at its address, else the one whose scope holds it, the most specific where
+ * several do, so no item is two entries'. */
+export function listedItem(listed: Entry[], item: Item): Entry | undefined {
+  const exact = listed.find((l) => normalize(l.address) === normalize(item.address))
+  if (exact) return exact
+  let found: Entry | undefined,
+    length = -1
+  for (const l of listed) {
+    const scope = scopeOf(l)
+    if (scope !== undefined && scope.length > length && within(item.address, scope)) [found, length] = [l, scope.length]
+  }
+  return found
+}
+/** The entry of a window, a card, an icon or a sidebar's app: the one that opened it, else the one that owns its
+ * address. Everything that asks which entry something is of asks here, so a window that has left its entry's scope
+ * is still that entry's. */
+export const entryOf = (listed: Entry[], of: Of) =>
+  listed.find((l) => l.id === of.entry) ?? listedItem(listed, of.item)
+/** What it is called: its item's own name, its entry's, else its address's host. */
+export const nameOf = (listed: Entry[], of: Of) =>
+  of.item.name ?? entryOf(listed, of)?.name ?? (URL.parse(of.item.address)?.host || of.item.address)
+
+/** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */
+export function within(address: string, scope: string): boolean {
+  const target = URL.parse(address),
+    s = URL.parse(scope)
+  if (!target || !s) return false
+  // A scheme with no origin (`ui:`, a host's own) compares as written, against a scope its entry gave.
+  if (target.origin === 'null' || s.origin === 'null') return address.startsWith(scope)
+  return target.origin === s.origin && target.pathname.startsWith(s.pathname)
+}
+
+/** Whether a listed entry's scope holds the address. */
+export const inScope = (listed: Entry[], address: string) =>
+  listed.some((entry) => {
+    const scope = scopeOf(entry)
+    return scope !== undefined && within(address, scope)
+  })
+
+/** The members of a Web App Manifest that an entry is made from. */
+export type Manifest = {
+  id?: string
+  name?: string
+  short_name?: string
+  start_url?: string
+  scope?: string
+  icons?: { src: string; sizes?: string; type?: string; purpose?: string }[]
+  background_color?: string
+}
+
+/** The listed entry for a web app, from its manifest and the manifest's own address, as a browser reads one to install it. */
+export function fromManifest(manifest: Manifest, manifestUrl: string): Entry {
+  const start = new URL(manifest.start_url ?? '.', manifestUrl).href
+  return {
+    id: new URL(manifest.id ?? start, start).href,
+    name: manifest.short_name ?? manifest.name ?? new URL(start).host,
+    icons: manifest.icons?.flatMap((i) => {
+      const src = URL.parse(i.src, manifestUrl)
+      return src ? [{ ...i, src: src.href }] : []
+    }),
+    color: manifest.background_color,
+    address: start,
+    scope: new URL(manifest.scope ?? '.', manifest.scope ? manifestUrl : start).href,
+  }
+}
+
+/** What a click on an icon does. The app's own address is the app: its window comes forward, or opens. One of its items
+ *  is that item: a window already showing it comes forward; else, for an app with several windows, a window of its
+ *  own opens, and for an app with one window, that window goes to it (unless a sidebar shows the app: the sidebar is
+ *  shown as it is, store.ts). An item of no app opens as it always has. */
+export function iconOpen(listed: Entry[], windows: Open[], of: Of, viewport: { w: number; h: number }): WorkspaceAction {
+  const { item } = of,
+    entry = entryOf(listed, of)
+  const open = { type: 'open', item, mode: 'window', viewport } as const
+  if (!entry) return { ...open, activate: true }
+  if (normalize(item.address) === normalize(entry.address)) return { ...open, entry: entry.id, activate: true }
+  const showing = windows.findLast(
+    (o) => o.mode === 'window' && o.entry === entry.id && normalize(o.item.address) === normalize(item.address),
+  )
+  if (showing) return { type: 'focus', id: showing.id }
+  return entry.multiple ? { ...open, entry: entry.id, newWindow: true } : { ...open, entry: entry.id }
+}

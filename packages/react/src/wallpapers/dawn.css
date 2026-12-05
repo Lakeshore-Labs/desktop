@@ -1,0 +1,7 @@
+.wallpaper-dawn {
+  background:
+    radial-gradient(90% 70% at 12% 100%, #ff9a7a 0%, rgba(255,154,122,0) 60%),
+    radial-gradient(70% 60% at 85% 95%, #ff6fa8 0%, rgba(255,111,168,0) 60%),
+    radial-gradient(80% 80% at 50% 50%, #7a5cff 0%, rgba(122,92,255,0) 70%),
+    radial-gradient(120% 90% at 10% 0%, #8fc3ff 0%, #4f7ae6 35%, #3a3a9a 70%, #14123a 100%);
+}

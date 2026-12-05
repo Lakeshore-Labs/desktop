@@ -1,0 +1,364 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "Sage Garden",
+  "background": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9725,
+        0.9686,
+        0.9569
+      ],
+      "hex": "#f8f7f4"
+    }
+  },
+  "foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "card": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "hex": "#ffffff"
+    }
+  },
+  "card-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "popover": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "hex": "#ffffff"
+    }
+  },
+  "popover-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "primary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4863,
+        0.5647,
+        0.5098
+      ],
+      "hex": "#7c9082"
+    }
+  },
+  "primary-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "hex": "#ffffff"
+    }
+  },
+  "secondary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.8078,
+        0.8314,
+        0.749
+      ],
+      "hex": "#ced4bf"
+    }
+  },
+  "secondary-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "muted": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9098,
+        0.902,
+        0.8824
+      ],
+      "hex": "#e8e6e1"
+    }
+  },
+  "muted-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4196,
+        0.4471,
+        0.502
+      ],
+      "hex": "#6b7280"
+    }
+  },
+  "accent": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.749,
+        0.7882,
+        0.7333
+      ],
+      "hex": "#bfc9bb"
+    }
+  },
+  "accent-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "border": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9098,
+        0.902,
+        0.8824
+      ],
+      "hex": "#e8e6e1"
+    }
+  },
+  "input": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "hex": "#ffffff"
+    }
+  },
+  "ring": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4863,
+        0.5647,
+        0.5098
+      ],
+      "hex": "#7c9082"
+    }
+  },
+  "chart-1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4863,
+        0.5647,
+        0.5098
+      ],
+      "hex": "#7c9082"
+    }
+  },
+  "chart-2": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.6275,
+        0.6667,
+        0.5333
+      ],
+      "hex": "#a0aa88"
+    }
+  },
+  "chart-3": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.5451,
+        0.6157,
+        0.5137
+      ],
+      "hex": "#8b9d83"
+    }
+  },
+  "chart-4": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4196,
+        0.4471,
+        0.502
+      ],
+      "hex": "#6b7280"
+    }
+  },
+  "chart-5": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9098,
+        0.902,
+        0.8824
+      ],
+      "hex": "#e8e6e1"
+    }
+  },
+  "sidebar": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9804,
+        0.9804,
+        0.9725
+      ],
+      "hex": "#fafaf8"
+    }
+  },
+  "sidebar-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "sidebar-primary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4863,
+        0.5647,
+        0.5098
+      ],
+      "hex": "#7c9082"
+    }
+  },
+  "sidebar-primary-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "hex": "#ffffff"
+    }
+  },
+  "sidebar-accent": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9098,
+        0.902,
+        0.8824
+      ],
+      "hex": "#e8e6e1"
+    }
+  },
+  "sidebar-accent-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.102,
+        0.1216,
+        0.1804
+      ],
+      "hex": "#1a1f2e"
+    }
+  },
+  "sidebar-border": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9098,
+        0.902,
+        0.8824
+      ],
+      "hex": "#e8e6e1"
+    }
+  },
+  "sidebar-ring": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.4863,
+        0.5647,
+        0.5098
+      ],
+      "hex": "#7c9082"
+    }
+  }
+}

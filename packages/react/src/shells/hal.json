@@ -1,0 +1,36 @@
+{
+  "name": "hal",
+  "title": "HAL",
+  "layout": {
+    "bar": "top",
+    "dock": "bottom",
+    "items": "tiles",
+    "list": "pinned",
+    "launcher": "screen",
+    "frame": "buttons",
+    "windows": "theme",
+    "arrange": "free"
+  },
+  "style": {
+    "--item-h": "32px",
+    "--item-r": "0px",
+    "--menu-r": "0px",
+    "--dock-r": "0px",
+    "--window-r": "0px",
+    "--card-r": "0px",
+    "--menu-bg": "var(--popover)",
+    "--window-bg": "var(--card)",
+    "--window-shadow": "0 24px 56px rgb(0 0 0 / .55), 0 2px 10px rgb(0 0 0 / .35)",
+    "--frame-h": "30px",
+    "--hue-top": "3px",
+    "--launcher-r": "50%",
+    "--launcher-fg": "transparent",
+    "--launcher": "radial-gradient(circle at 40.5% 39.5%, rgb(255 255 255 / .85) 0 2.2px, transparent 2.7px), radial-gradient(circle closest-side, #ffd9dc 0, #ff4a55 2.2px, #c70d2e 5.2px, #3a0509 8.6px, #0a0a0a 12.3px, #1a1a1a 12.4px 15px, #4f4d4e 15.1px 15.8px, rgb(255 30 45 / .25) 15.9px, rgb(255 30 45 / 0) 20px)",
+    "--tile-r": "0px"
+  },
+  "labels": {
+    "launcher": "Apps",
+    "search": "Search apps"
+  },
+  "suggests": { "wallpaper": "hal" }
+}

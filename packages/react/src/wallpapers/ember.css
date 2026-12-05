@@ -1,0 +1,7 @@
+.wallpaper-ember {
+  background:
+    radial-gradient(60% 55% at 20% 15%, #fb923c, transparent 65%),
+    radial-gradient(55% 55% at 85% 30%, #e11d48, transparent 65%),
+    radial-gradient(80% 70% at 50% 110%, #581c87, transparent 70%),
+    linear-gradient(180deg, #7c2d12, #1c0a1f);
+}

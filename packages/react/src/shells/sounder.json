@@ -1,0 +1,30 @@
+{
+  "$schema": "./shell.schema.json",
+  "name": "sounder",
+  "title": "Sounder",
+  "layout": { "bar": "island", "dock": "bottom", "items": "tiles", "list": "pinned", "launcher": "island", "frame": "buttons", "windows": "theme", "arrange": "columns", "sidebar": "under", "icons": "glyph" },
+  "style": {
+    "--surface": "color-mix(in srgb, var(--background) 88%, transparent)",
+    "--surface-blur": "blur(18px)",
+    "--surface-border": "color-mix(in srgb, var(--primary) 42%, transparent)",
+    "--surface-shadow": "inset 0 1px 0 rgb(122 252 224 / .1), 0 10px 32px rgb(0 18 22 / .22)",
+    "--menu-r": "6px",
+    "--bar-bg": "var(--surface)", "--bar-border": "var(--surface-border)",
+    "--bar-h": "38px", "--bar-inset": "14px", "--bar-r": "5px", "--item-r": "3px",
+    "--tile": "39px", "--tile-r": "4px",
+    "--tile-ring": "inset 0 0 0 1px rgb(188 255 243 / .48)",
+    "--tile-shadow": "0 2px 0 rgb(0 20 24 / .65)",
+    "--tile-sheen": "linear-gradient(135deg, rgb(196 255 239 / .22), transparent 38%, rgb(1 28 36 / .24))",
+    "--dock-r": "6px", "--dock-pad": "7px", "--dock-inset": "14px", "--dock-magnify": "1.15",
+    "--launcher": "var(--primary)", "--launcher-fg": "var(--primary-foreground)", "--launcher-r": "3px",
+    "--window-bg": "var(--surface)", "--window-r": "6px", "--card-r": "5px", "--frame-h": "34px", "--window-gap": "14px",
+    "--window-shadow": "0 16px 54px rgb(0 18 22 / .32)"
+  },
+  "suggests": {
+    "mode": "dark", "wallpaper": "sounder",
+    "--background": "light-dark(#e4f2ef, #091f24)", "--foreground": "light-dark(#102f33, #ddf8f2)",
+    "--primary": "light-dark(#146768, #78e4cc)", "--primary-foreground": "light-dark(#ffffff, #082e31)",
+    "--card": "light-dark(#f0f8f5, #10292d)", "--font-display": "var(--font-sans)",
+    "--font-sans": "ui-monospace, Menlo, monospace"
+  }
+}

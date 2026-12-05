@@ -1,0 +1,6 @@
+{
+  "name": "classic",
+  "title": "Classic",
+  "layout": { "bar": "top", "dock": "bottom", "items": "tiles", "list": "pinned", "launcher": "screen", "frame": "lights", "windows": "theme", "arrange": "free" },
+  "style": {}
+}

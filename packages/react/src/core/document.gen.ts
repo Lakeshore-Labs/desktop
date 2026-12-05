@@ -1,0 +1,257 @@
+// Generated from document.schema.json by gen.ts. Never edited by hand: change the schema and run `pnpm gen`.
+
+/**
+ * The screen sizes a place is kept for.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "bp".
+ */
+export type Bp = 'desktop' | 'phone'
+
+/**
+ * The desktop's document: the skin, the dock's pinned apps and a row of workspaces. A field it does not name is kept, so a document another version wrote loads whole.
+ */
+export interface Document {
+  skin: Skin
+  /**
+   * The listed entries pinned to the dock, by id: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
+   */
+  pinned?: string[]
+  /**
+   * The row, first to last; ten at most.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  workspaces: Workspace[]
+  /**
+   * What is the user's of each sidebar, by its side: `left` and `right`. A sidebar keeps its width from the workspaces, so no window is under it.
+   */
+  sidebars?: {
+    [k: string]: Sidebar
+  }
+  /**
+   * Shells of the user's own, beside the host's. Each is checked against the shell's schema where it is drawn, and one that breaks it is not offered.
+   */
+  shells?: {}[]
+}
+/**
+ * The user's look: `shell` (the shell the whole desktop is drawn with, by name, as one menu bar and dock serve every Space; the first given where it names none), `mode` (light, dark, or the host page's), `wallpaper` (a listed wallpaper's name; the first listed where it names none), `theme`, `sidebar`, and the custom properties set on the desktop's element.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "skin".
+ */
+export interface Skin {
+  [k: string]: string
+}
+/**
+ * One workspace: its name, its open items in depth order, the last in front, and its icons.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "workspace".
+ */
+export interface Workspace {
+  /**
+   * The workspace's own, unique in the document: what an action that comes late names it by.
+   */
+  id: string
+  name?: string
+  open: Open[]
+  /**
+   * Previous open windows kept for app launch recovery.
+   */
+  previous?: Open[]
+  /**
+   * Recently closed windows, oldest first.
+   *
+   * @maxItems 20
+   */
+  closed?: Open[]
+  icons: Icon[]
+  /**
+   * The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order.
+   */
+  order?: string[]
+  /**
+   * The chosen window arrangement, shared by every shell: columns of places, each with an id of its own. A place with no window is empty.
+   *
+   * @minItems 1
+   */
+  arrangement?: WindowColumn[]
+}
+/**
+ * An item open in a workspace: a window placed in pixels, or a card placed in cells per screen size. In a workspace whose shell arranges its windows, a window floats at its own box above the arranged ones, or takes the arrangement's place for its position in the workspace's tiling order, as big as its weight.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "open".
+ */
+export interface Open {
+  id: string
+  item: Item
+  mode: 'window' | 'card'
+  /**
+   * The id of the host's entry that opened it, kept wherever its address goes: the windows of one entry go together.
+   */
+  entry?: string
+  minimised: boolean
+  /**
+   * The id of the place a closed window held in the arrangement, taken again when it comes back if that place is still there and empty.
+   */
+  place?: string
+  /**
+   * Content title reported by the renderer.
+   */
+  title?: string
+  /**
+   * Short content summary, such as a tab count.
+   */
+  detail?: string
+  /**
+   * Serializable state owned and validated by the renderer.
+   */
+  state?: {
+    [k: string]: unknown
+  }
+  box?: Box
+  zoomed?: boolean
+  /**
+   * Picture-in-picture: small in the area's bottom right corner, its box kept to go back to, as zoomed keeps it.
+   */
+  pip?: boolean
+  floating?: boolean
+  weight?: Weight
+  cells?: Cells
+}
+/**
+ * What a window, a card or an icon opens: an address, and a name and an icon of its own where no listed entry describes it, as a bookmark keeps them. How it is drawn is not kept: the address's scheme chooses the renderer when it is opened.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "item".
+ */
+export interface Item {
+  address: string
+  name?: string
+  /**
+   * The address of an image.
+   */
+  icon?: string
+}
+/**
+ * A place and size in px.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "box".
+ */
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+/**
+ * A window's weight in the room side by side: its column's width with w, its height in the column with h; 1 when left out.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "weight".
+ */
+export interface Weight {
+  w?: number
+  h?: number
+}
+/**
+ * A place per screen size.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "cells".
+ */
+export interface Cells {
+  desktop?: Size
+  phone?: Size
+}
+/**
+ * A place on the grid, or a size waiting for one when it has no x and y.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "size".
+ */
+export interface Size {
+  x?: number
+  y?: number
+  w: number
+  h: number
+}
+/**
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "icon".
+ */
+export interface Icon {
+  /**
+   * The icon's own, as a window's: what every action on it names.
+   */
+  id: string
+  item: Item
+  /**
+   * The id of the host's entry the icon is of, as a window keeps the entry that opened it; none for a link.
+   */
+  entry?: string
+  cells?: Cells
+}
+/**
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "windowColumn".
+ */
+export interface WindowColumn {
+  w?: number
+  /**
+   * @minItems 1
+   */
+  rows: Place[]
+}
+/**
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "place".
+ */
+export interface Place {
+  /**
+   * The place's own id, unique in the document: what a command and a closed window name it by.
+   */
+  id: string
+  /**
+   * The id of the window in it; none, empty.
+   */
+  window?: string
+  h?: number
+}
+/**
+ * What of a sidebar is the user's: its width in px, whether it is closed for now, and each app's saved state and title, as a window keeps them. Which app is in it is the host's (<Desktop sidebars>), not saved.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "sidebar".
+ */
+export interface Sidebar {
+  width?: number
+  closed?: boolean
+  /**
+   * Each app's saved state and title, keyed by the app, as a browser partitions storage by origin: `entry:` and the id of the host's entry, or `address:` and its address for an app of no entry. Another app in the side has a key of its own.
+   */
+  apps?: {
+    [k: string]: {
+      title?: string
+      state?: {
+        [k: string]: unknown
+      }
+    }
+  }
+}
+/**
+ * A place on the grid, in its cells.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "cell".
+ */
+export interface Cell {
+  x: number
+  y: number
+  w: number
+  h: number
+}

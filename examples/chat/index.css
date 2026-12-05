@@ -1,0 +1,9 @@
+/* One theme for both: harness-ui's default colors as shadcn variables, which the desktop reads too; then each
+   library's own stylesheet. A host with a theme of its own leaves tokens.css out. */
+@import "tailwindcss";
+@import "@harness-ui/ui/tokens.css";
+@import "@harness-ui/ui/components.css";
+@import "@lakeshore-labs/desktop-react/desktop.css";
+@source "../../packages/react/src";
+
+html, body, #root { height: 100%; margin: 0; }

@@ -1,0 +1,97 @@
+{
+  "$description": "The desktop's semantic tokens as aliases of Deutsche Telekom Scale's tokens, as its Figma library exports them.",
+  "background": {
+    "$type": "color",
+    "$value": "{Background.Canvas}"
+  },
+  "foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.Standard}"
+  },
+  "card": {
+    "$type": "color",
+    "$value": "{Background.Surface}"
+  },
+  "card-foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.Standard}"
+  },
+  "popover": {
+    "$type": "color",
+    "$value": "{Background.Surface}"
+  },
+  "popover-foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.Standard}"
+  },
+  "primary": {
+    "$type": "color",
+    "$value": "{Primary.Standard}"
+  },
+  "primary-foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.White.Standard}"
+  },
+  "secondary": {
+    "$type": "color",
+    "$value": "{Background.Surface Subtle}"
+  },
+  "secondary-foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.Standard}"
+  },
+  "muted": {
+    "$type": "color",
+    "$value": "{Background.Canvas Subtle}"
+  },
+  "muted-foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.Additional}"
+  },
+  "accent": {
+    "$type": "color",
+    "$value": "{UI.Subtle}"
+  },
+  "accent-foreground": {
+    "$type": "color",
+    "$value": "{Text & Icon.Primary.Standard}"
+  },
+  "destructive": {
+    "$type": "color",
+    "$value": "{Functional.Danger.Standard}"
+  },
+  "border": {
+    "$type": "color",
+    "$value": "{UI.Faint}"
+  },
+  "input": {
+    "$type": "color",
+    "$value": "{UI.Strong}"
+  },
+  "ring": {
+    "$type": "color",
+    "$value": "{Primary.Standard}"
+  },
+  "radius": {
+    "$type": "dimension",
+    "$value": "{Radius.Large}"
+  },
+  "window": {
+    "r": {
+      "$type": "dimension",
+      "$value": "{Radius.Large}"
+    }
+  },
+  "dock": {
+    "r": {
+      "$type": "dimension",
+      "$value": "{Radius.Pill}"
+    }
+  },
+  "tile": {
+    "r": {
+      "$type": "dimension",
+      "$value": "{Radius.Circle}"
+    }
+  }
+}

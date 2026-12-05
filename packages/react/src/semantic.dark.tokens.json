@@ -1,0 +1,528 @@
+{
+  "$description": "The desktop's semantic tokens, dark, in the Design Tokens format's shape. It is not all valid in that format: a token whose default is a CSS expression (a shadow, a gradient, a color-mix(), a percentage) holds it as a string with no $type. shadcn/ui's color tokens, then the shell's. A theme, or a host's own tokens file, gives a value or an alias for any of them.",
+  "background": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.18,
+        0,
+        0
+      ]
+    }
+  },
+  "foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.985,
+        0,
+        0
+      ]
+    }
+  },
+  "card": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.205,
+        0,
+        0
+      ]
+    }
+  },
+  "card-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.985,
+        0,
+        0
+      ]
+    }
+  },
+  "popover": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.22,
+        0,
+        0
+      ]
+    }
+  },
+  "popover-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.985,
+        0,
+        0
+      ]
+    }
+  },
+  "primary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.915,
+        0,
+        0
+      ]
+    }
+  },
+  "primary-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.22,
+        0,
+        0
+      ]
+    }
+  },
+  "secondary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.255,
+        0,
+        0
+      ]
+    }
+  },
+  "secondary-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.985,
+        0,
+        0
+      ]
+    }
+  },
+  "muted": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.255,
+        0,
+        0
+      ]
+    }
+  },
+  "muted-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.68,
+        0,
+        0
+      ]
+    }
+  },
+  "accent": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.255,
+        0,
+        0
+      ]
+    }
+  },
+  "accent-foreground": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.985,
+        0,
+        0
+      ]
+    }
+  },
+  "destructive": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.704,
+        0.191,
+        22.216
+      ]
+    }
+  },
+  "border": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        1,
+        0,
+        0
+      ],
+      "alpha": 0.1
+    }
+  },
+  "input": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        1,
+        0,
+        0
+      ],
+      "alpha": 0.15
+    }
+  },
+  "ring": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.55,
+        0,
+        0
+      ]
+    }
+  },
+  "chart-1": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.488,
+        0.243,
+        264.376
+      ]
+    }
+  },
+  "chart-2": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.696,
+        0.17,
+        162.48
+      ]
+    }
+  },
+  "chart-3": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.769,
+        0.188,
+        70.08
+      ]
+    }
+  },
+  "chart-4": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.627,
+        0.265,
+        303.9
+      ]
+    }
+  },
+  "chart-5": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "components": [
+        0.645,
+        0.246,
+        16.439
+      ]
+    }
+  },
+  "sidebar": {
+    "$type": "color",
+    "$value": "{card}"
+  },
+  "sidebar-foreground": {
+    "$type": "color",
+    "$value": "{foreground}"
+  },
+  "sidebar-primary": {
+    "$type": "color",
+    "$value": "{primary}"
+  },
+  "sidebar-primary-foreground": {
+    "$type": "color",
+    "$value": "{primary-foreground}"
+  },
+  "sidebar-accent": {
+    "$type": "color",
+    "$value": "{accent}"
+  },
+  "sidebar-accent-foreground": {
+    "$type": "color",
+    "$value": "{accent-foreground}"
+  },
+  "sidebar-border": {
+    "$type": "color",
+    "$value": "{border}"
+  },
+  "sidebar-ring": {
+    "$type": "color",
+    "$value": "{ring}"
+  },
+  "radius": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0.625,
+      "unit": "rem"
+    },
+    "$description": "The corners of controls: shadcn/ui's --radius."
+  },
+  "spacing": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0.25,
+      "unit": "rem"
+    },
+    "$description": "What every gap and padding is a multiple of: Tailwind's --spacing."
+  },
+  "font-sans": {
+    "$type": "fontFamily",
+    "$value": [
+      "ui-sans-serif",
+      "system-ui",
+      "sans-serif"
+    ],
+    "$description": "The font of the desktop and its windows."
+  },
+  "surface": {
+    "$value": "color-mix(in oklab, var(--background) 72%, transparent)",
+    "$description": "The glass of the dock, the cards and the launcher's field."
+  },
+  "surface-blur": {
+    "$value": "blur(32px) saturate(1.9)",
+    "$description": "Every translucent surface's backdrop-filter (bar, dock, cards, windows, menus), or none."
+  },
+  "surface-border": {
+    "$value": "color-mix(in oklab, var(--foreground) 10%, transparent)",
+    "$description": "The border of the dock, the cards, the windows, the menus and the launcher's panel and sheet."
+  },
+  "surface-shadow": {
+    "$value": "inset 0 1px 0 rgb(255 255 255 / .08), 0 40px 90px -20px rgb(0 0 0 / .7), 0 4px 14px rgb(0 0 0 / .35)",
+    "$description": "The shadow of the dock, the cards, the menus and the dialogs."
+  },
+  "menu-bg": {
+    "$value": "color-mix(in oklab, var(--popover) 90%, transparent)",
+    "$description": "Menus, popovers, dialogs, the launcher's panel and sheet."
+  },
+  "menu-r": {
+    "$type": "dimension",
+    "$value": {
+      "value": 14,
+      "unit": "px"
+    },
+    "$description": "Menus' and popovers' corners; a dialog's are 1.6 times it."
+  },
+  "bar-bg": {
+    "$value": "color-mix(in oklab, var(--background) 38%, transparent)",
+    "$description": "The bar's fill."
+  },
+  "bar-border": {
+    "$value": "color-mix(in oklab, var(--foreground) 8%, transparent)",
+    "$description": "The bar's border."
+  },
+  "bar-fill": {
+    "$value": "1",
+    "$description": "1 the bar spans its edge, 0 it hugs the far end."
+  },
+  "bar-h": {
+    "$type": "dimension",
+    "$value": {
+      "value": 32,
+      "unit": "px"
+    },
+    "$description": "The bar's thickness; 16px to 120px."
+  },
+  "bar-inset": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0,
+      "unit": "px"
+    },
+    "$description": "The bar's gap from the screen's edges; 0px to 48px."
+  },
+  "bar-r": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0,
+      "unit": "px"
+    },
+    "$description": "The bar's corners."
+  },
+  "item-h": {
+    "$type": "dimension",
+    "$value": {
+      "value": 24,
+      "unit": "px"
+    },
+    "$description": "A button in the bar; 16px to 64px."
+  },
+  "item-r": {
+    "$type": "dimension",
+    "$value": {
+      "value": 6,
+      "unit": "px"
+    },
+    "$description": "A bar button's corners, and a launcher entry's."
+  },
+  "tile": {
+    "$type": "dimension",
+    "$value": {
+      "value": 52,
+      "unit": "px"
+    },
+    "$description": "An app's icon in the dock, and a strip's length; 16px to 120px."
+  },
+  "tile-r": {
+    "$value": "22%",
+    "$description": "An app's icon's corners, in the dock, the launcher and the grid."
+  },
+  "tile-shadow": {
+    "$value": "0 4px 10px rgb(0 0 0 / .16), inset 0 1px 0 rgb(255 255 255 / .35)",
+    "$description": "An app's icon's shadow."
+  },
+  "tile-ring": {
+    "$value": "inset 0 0 0 1px rgb(255 255 255 / .14)",
+    "$description": "The ring drawn inside an app's icon's edge, an inset box-shadow."
+  },
+  "tile-sheen": {
+    "$value": "linear-gradient(180deg, rgb(255 255 255 / .12), transparent 55%, rgb(0 0 0 / .08))",
+    "$description": "The light over an app's icon, a background image, or none."
+  },
+  "dock-r": {
+    "$type": "dimension",
+    "$value": {
+      "value": 26,
+      "unit": "px"
+    },
+    "$description": "The dock's corners."
+  },
+  "dock-pad": {
+    "$type": "dimension",
+    "$value": {
+      "value": 10,
+      "unit": "px"
+    },
+    "$description": "Inside the dock's surface; 0px to 32px."
+  },
+  "dock-inset": {
+    "$type": "dimension",
+    "$value": {
+      "value": 10,
+      "unit": "px"
+    },
+    "$description": "The dock's gap from the screen's edge; 0px to 48px."
+  },
+  "dock-magnify": {
+    "$type": "number",
+    "$value": 1,
+    "$description": "How big the dock's entry under the pointer grows: 1 not at all, up to 2."
+  },
+  "launcher": {
+    "$value": "linear-gradient(color-mix(in oklab, var(--foreground) 4%, var(--background)), color-mix(in oklab, var(--foreground) 18%, var(--background)))",
+    "$description": "The launcher's button's background, a color or gradients."
+  },
+  "launcher-fg": {
+    "$value": "color-mix(in oklab, var(--foreground) 65%, transparent)",
+    "$description": "The launcher's button's dots and label; transparent hides them."
+  },
+  "launcher-r": {
+    "$value": "23%",
+    "$description": "The launcher's button's corners."
+  },
+  "window-bg": {
+    "$value": "color-mix(in oklab, var(--background) 93%, transparent)",
+    "$description": "A window's fill."
+  },
+  "window-r": {
+    "$type": "dimension",
+    "$value": {
+      "value": 14,
+      "unit": "px"
+    },
+    "$description": "A window's corners."
+  },
+  "window-shadow": {
+    "$value": "inset 0 1px 0 rgb(255 255 255 / .08), 0 40px 90px -20px rgb(0 0 0 / .7), 0 4px 14px rgb(0 0 0 / .35)",
+    "$description": "A window's shadow."
+  },
+  "frame-h": {
+    "$type": "dimension",
+    "$value": {
+      "value": 44,
+      "unit": "px"
+    },
+    "$description": "A window's title row; 24px to 64px."
+  },
+  "hue-top": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0,
+      "unit": "px"
+    },
+    "$description": "The app's color along a window's top edge; 0px to 8px."
+  },
+  "hue-left": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0,
+      "unit": "px"
+    },
+    "$description": "The app's color down a window's left edge; 0px to 8px."
+  },
+  "card-r": {
+    "$type": "dimension",
+    "$value": {
+      "value": 14,
+      "unit": "px"
+    },
+    "$description": "A card's corners."
+  },
+  "window-gap": {
+    "$type": "dimension",
+    "$value": {
+      "value": 8,
+      "unit": "px"
+    },
+    "$description": "The gap between windows arranged side by side, and around them; 0px to 32px."
+  },
+  "heading-h": {
+    "$type": "dimension",
+    "$value": {
+      "value": 56,
+      "unit": "px"
+    },
+    "$description": "The front app's heading beside a bar down the left; 32px to 120px."
+  },
+  "heading-fg": {
+    "$value": "{foreground}",
+    "$description": "That heading's color."
+  }
+}

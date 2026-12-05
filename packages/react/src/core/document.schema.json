@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "document.schema.json",
+  "title": "Document",
+  "description": "The desktop's document: the skin, the dock's pinned apps and a row of workspaces. A field it does not name is kept, so a document another version wrote loads whole.",
+  "type": "object",
+  "required": ["skin", "workspaces"],
+  "properties": {
+    "skin": { "$ref": "#/$defs/skin" },
+    "pinned": { "type": "array", "items": { "type": "string" }, "description": "The listed entries pinned to the dock, by id: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops." },
+    "workspaces": { "type": "array", "items": { "$ref": "#/$defs/workspace" }, "minItems": 1, "maxItems": 10, "description": "The row, first to last; ten at most." },
+    "sidebars": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sidebar" }, "description": "What is the user's of each sidebar, by its side: `left` and `right`. A sidebar keeps its width from the workspaces, so no window is under it." },
+    "shells": { "type": "array", "items": { "type": "object" }, "description": "Shells of the user's own, beside the host's. Each is checked against the shell's schema where it is drawn, and one that breaks it is not offered." }
+  },
+  "$defs": {
+    "sidebar": {
+      "title": "Sidebar",
+      "description": "What of a sidebar is the user's: its width in px, whether it is closed for now, and each app's saved state and title, as a window keeps them. Which app is in it is the host's (<Desktop sidebars>), not saved.",
+      "type": "object",
+      "properties": {
+        "width": { "type": "number" },
+        "closed": { "type": "boolean" },
+        "apps": { "type": "object", "additionalProperties": { "type": "object", "properties": { "title": { "type": "string" }, "state": { "type": "object", "additionalProperties": true } } }, "description": "Each app's saved state and title, keyed by the app, as a browser partitions storage by origin: `entry:` and the id of the host's entry, or `address:` and its address for an app of no entry. Another app in the side has a key of its own." }
+      }
+    },
+    "skin": {
+      "title": "Skin",
+      "description": "The user's look: `shell` (the shell the whole desktop is drawn with, by name, as one menu bar and dock serve every Space; the first given where it names none), `mode` (light, dark, or the host page's), `wallpaper` (a listed wallpaper's name; the first listed where it names none), `theme`, `sidebar`, and the custom properties set on the desktop's element.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "workspace": {
+      "title": "Workspace",
+      "description": "One workspace: its name, its open items in depth order, the last in front, and its icons.",
+      "type": "object",
+      "required": ["id", "open", "icons"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The workspace's own, unique in the document: what an action that comes late names it by." },
+        "name": { "type": "string" },
+        "open": { "type": "array", "items": { "$ref": "#/$defs/open" } },
+        "previous": { "type": "array", "items": { "$ref": "#/$defs/open" }, "description": "Previous open windows kept for app launch recovery." },
+        "closed": { "type": "array", "items": { "$ref": "#/$defs/open" }, "maxItems": 20, "description": "Recently closed windows, oldest first." },
+        "icons": { "type": "array", "items": { "$ref": "#/$defs/icon" } },
+        "order": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order." },
+        "arrangement": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/windowColumn"}, "description": "The chosen window arrangement, shared by every shell: columns of places, each with an id of its own. A place with no window is empty."}
+      }
+    },
+    "windowColumn": {"title": "WindowColumn", "type": "object", "required": ["rows"], "properties": {"w": {"type": "number", "exclusiveMinimum": 0}, "rows": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/place"}}}},
+    "place": {"title": "Place", "type": "object", "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1, "description": "The place's own id, unique in the document: what a command and a closed window name it by."}, "window": {"type": "string", "minLength": 1, "description": "The id of the window in it; none, empty."}, "h": {"type": "number", "exclusiveMinimum": 0}}},
+    "item": {
+      "title": "Item",
+      "description": "What a window, a card or an icon opens: an address, and a name and an icon of its own where no listed entry describes it, as a bookmark keeps them. How it is drawn is not kept: the address's scheme chooses the renderer when it is opened.",
+      "type": "object",
+      "required": ["address"],
+      "properties": {
+        "address": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "icon": { "type": "string", "minLength": 1, "description": "The address of an image." }
+      }
+    },
+    "open": {
+      "title": "Open",
+      "description": "An item open in a workspace: a window placed in pixels, or a card placed in cells per screen size. In a workspace whose shell arranges its windows, a window floats at its own box above the arranged ones, or takes the arrangement's place for its position in the workspace's tiling order, as big as its weight.",
+      "type": "object",
+      "required": ["id", "item", "mode", "minimised"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "item": { "$ref": "#/$defs/item" },
+        "mode": { "enum": ["window", "card"] },
+        "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry that opened it, kept wherever its address goes: the windows of one entry go together." },
+        "minimised": { "type": "boolean" },
+        "place": { "type": "string", "minLength": 1, "description": "The id of the place a closed window held in the arrangement, taken again when it comes back if that place is still there and empty." },
+        "title": { "type": "string", "description": "Content title reported by the renderer." },
+        "detail": { "type": "string", "description": "Short content summary, such as a tab count." },
+        "state": { "type": "object", "additionalProperties": true, "description": "Serializable state owned and validated by the renderer." },
+        "box": { "$ref": "#/$defs/box" },
+        "zoomed": { "type": "boolean" },
+        "pip": { "type": "boolean", "description": "Picture-in-picture: small in the area's bottom right corner, its box kept to go back to, as zoomed keeps it." },
+        "floating": { "type": "boolean" },
+        "weight": { "$ref": "#/$defs/weight" },
+        "cells": { "$ref": "#/$defs/cells" }
+      }
+    },
+    "icon": {
+      "title": "Icon",
+      "type": "object",
+      "required": ["id", "item"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The icon's own, as a window's: what every action on it names." },
+        "item": { "$ref": "#/$defs/item" },
+        "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry the icon is of, as a window keeps the entry that opened it; none for a link." },
+        "cells": { "$ref": "#/$defs/cells" }
+      }
+    },
+    "box": {
+      "title": "Box",
+      "description": "A place and size in px.",
+      "type": "object",
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "weight": {
+      "title": "Weight",
+      "description": "A window's weight in the room side by side: its column's width with w, its height in the column with h; 1 when left out.",
+      "type": "object",
+      "properties": {
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "bp": {
+      "title": "Bp",
+      "description": "The screen sizes a place is kept for.",
+      "enum": ["desktop", "phone"]
+    },
+    "cell": {
+      "title": "Cell",
+      "description": "A place on the grid, in its cells.",
+      "type": "object",
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "w": { "type": "integer", "minimum": 1 },
+        "h": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "size": {
+      "title": "Size",
+      "description": "A place on the grid, or a size waiting for one when it has no x and y.",
+      "type": "object",
+      "required": ["w", "h"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "w": { "type": "integer", "minimum": 1 },
+        "h": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "cells": {
+      "title": "Cells",
+      "description": "A place per screen size.",
+      "type": "object",
+      "properties": {
+        "desktop": { "$ref": "#/$defs/size" },
+        "phone": { "$ref": "#/$defs/size" }
+      }
+    }
+  }
+}

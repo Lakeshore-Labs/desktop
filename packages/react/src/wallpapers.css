@@ -1,0 +1,78 @@
+/* Generated from wallpapers/ by gen.ts. Never edited by hand: change a wallpaper's file and run `pnpm gen`. */
+/* aurora: painted from the palette's own colors. */
+.wallpaper-aurora {
+  background:
+    radial-gradient(45% 50% at 12% 18%, color-mix(in oklab, var(--chart-1) 75%, transparent), transparent 70%),
+    radial-gradient(40% 50% at 90% 20%, color-mix(in oklab, var(--chart-2) 70%, transparent), transparent 70%),
+    radial-gradient(50% 50% at 75% 98%, color-mix(in oklab, var(--chart-4) 70%, transparent), transparent 70%),
+    radial-gradient(40% 45% at 8% 95%, color-mix(in oklab, var(--primary) 55%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in oklab, var(--chart-3) 25%, #10101c), #07070d);
+}
+[data-desktop]:not(.dark) .wallpaper-aurora {
+  background:
+    radial-gradient(55% 55% at 12% 18%, color-mix(in oklab, var(--chart-1) 90%, white), transparent 70%),
+    radial-gradient(50% 60% at 88% 22%, color-mix(in oklab, var(--chart-2) 85%, white), transparent 70%),
+    radial-gradient(65% 60% at 72% 96%, color-mix(in oklab, var(--chart-4) 85%, white), transparent 70%),
+    radial-gradient(55% 50% at 8% 96%, color-mix(in oklab, var(--chart-5) 80%, white), transparent 70%),
+    radial-gradient(40% 40% at 50% 50%, color-mix(in oklab, var(--primary) 30%, white), transparent 70%),
+    linear-gradient(160deg, color-mix(in oklab, var(--chart-3) 45%, white), color-mix(in oklab, var(--chart-2) 35%, white));
+}
+.wallpaper-cairn { background: linear-gradient(116deg, transparent 70%, rgb(238 192 151 / .12) 70.08%, transparent 70.17%), linear-gradient(116deg, transparent 23%, rgb(241 173 114 / .83) 23.06%, rgb(244 184 140 / .25) 23.16%, rgb(0 0 0 / .35) 23.38%, transparent 28%), linear-gradient(116deg, rgb(255 226 196 / .09), transparent 11%, rgb(255 220 190 / .09) 22.96%, transparent 23.06% 65%, rgb(244 226 216 / .07) 70%, rgb(0 0 0 / .22) 70.18% 85%, transparent 85.15%), linear-gradient(155deg, var(--background), color-mix(in srgb, var(--background) 62%, #000) 65%, var(--background)); }
+.wallpaper-dawn {
+  background:
+    radial-gradient(90% 70% at 12% 100%, #ff9a7a 0%, rgba(255,154,122,0) 60%),
+    radial-gradient(70% 60% at 85% 95%, #ff6fa8 0%, rgba(255,111,168,0) 60%),
+    radial-gradient(80% 80% at 50% 50%, #7a5cff 0%, rgba(122,92,255,0) 70%),
+    radial-gradient(120% 90% at 10% 0%, #8fc3ff 0%, #4f7ae6 35%, #3a3a9a 70%, #14123a 100%);
+}
+/* drift: aurora's colours turning slowly over its ground, the grain over them; still under reduced motion. */
+.wallpaper-drift { overflow: hidden; background: linear-gradient(160deg, color-mix(in oklab, var(--chart-3) 22%, #0d0d18), #06060b); }
+.wallpaper-drift::before {
+  content: ''; position: absolute; inset: -30%; pointer-events: none; will-change: transform;
+  background:
+    radial-gradient(26% 30% at 32% 34%, color-mix(in oklab, var(--chart-1) 80%, transparent), transparent 70%),
+    radial-gradient(24% 28% at 68% 30%, color-mix(in oklab, var(--chart-2) 76%, transparent), transparent 70%),
+    radial-gradient(28% 28% at 62% 70%, color-mix(in oklab, var(--chart-4) 76%, transparent), transparent 70%),
+    radial-gradient(22% 26% at 30% 68%, color-mix(in oklab, var(--primary) 62%, transparent), transparent 70%);
+  animation: drift 46s ease-in-out infinite alternate;
+}
+[data-desktop]:not(.dark) .wallpaper-drift { background: linear-gradient(160deg, color-mix(in oklab, var(--chart-3) 28%, white), color-mix(in oklab, var(--chart-2) 22%, white)); }
+[data-desktop]:not(.dark) .wallpaper-drift::before {
+  background:
+    radial-gradient(26% 30% at 32% 34%, color-mix(in oklab, var(--chart-1) 85%, white), transparent 70%),
+    radial-gradient(24% 28% at 68% 30%, color-mix(in oklab, var(--chart-2) 80%, white), transparent 70%),
+    radial-gradient(28% 28% at 62% 70%, color-mix(in oklab, var(--chart-4) 80%, white), transparent 70%),
+    radial-gradient(22% 26% at 30% 68%, color-mix(in oklab, var(--chart-5) 75%, white), transparent 70%);
+}
+@keyframes drift {
+  0% { transform: rotate(0deg) scale(1); }
+  35% { transform: rotate(16deg) scale(1.12) translate(2%, -3%); }
+  70% { transform: rotate(-9deg) scale(1.05) translate(-3%, 2%); }
+  100% { transform: rotate(7deg) scale(1.16) translate(3%, 3%); }
+}
+@media (prefers-reduced-motion: reduce) { .wallpaper-drift::before { animation: none; } }
+.wallpaper-ember {
+  background:
+    radial-gradient(60% 55% at 20% 15%, #fb923c, transparent 65%),
+    radial-gradient(55% 55% at 85% 30%, #e11d48, transparent 65%),
+    radial-gradient(80% 70% at 50% 110%, #581c87, transparent 70%),
+    linear-gradient(180deg, #7c2d12, #1c0a1f);
+}
+.wallpaper-graphite {
+  background:
+    radial-gradient(70% 60% at 30% 20%, #6b7280, transparent 65%),
+    radial-gradient(60% 60% at 80% 80%, #374151, transparent 65%),
+    linear-gradient(180deg, #4b5563, #111827);
+}
+.wallpaper-hal { background: radial-gradient(700px 520px at 6% 100%, rgb(199 13 46 / .30), transparent 60%), radial-gradient(900px 600px at 100% 0%, rgb(255 255 255 / .05), transparent 55%), #050507; }
+.wallpaper-hal::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 78% 58%, transparent 0 236px, rgb(255 30 45 / .07) 237px 239px, transparent 240px 300px, rgb(255 30 45 / .04) 301px 302px, transparent 303px); pointer-events: none; }
+.wallpaper-ink { background: radial-gradient(1100px 700px at 22% 0%, rgb(122 140 255 / .10), transparent 60%), radial-gradient(900px 600px at 100% 100%, rgb(255 45 58 / .08), transparent 55%), #0b0d12; }
+.wallpaper-lagoon {
+  background:
+    radial-gradient(70% 60% at 80% 10%, #5eead4, transparent 65%),
+    radial-gradient(60% 60% at 10% 30%, #38bdf8, transparent 65%),
+    radial-gradient(80% 70% at 50% 110%, #1e3a8a, transparent 70%),
+    linear-gradient(180deg, #0ea5e9, #0f172a);
+}
+.wallpaper-nacre { background: radial-gradient(ellipse 76% 109% at -22% 4%, transparent 62%, rgb(255 252 240 / .30) 86%, rgb(255 252 240 / .76) 98.9%, rgb(126 100 77 / .22) 99.3%, transparent 101.8%), radial-gradient(ellipse 83% 125% at -21% 2%, transparent 66%, rgb(255 247 226 / .23) 88%, rgb(255 248 230 / .58) 99%, rgb(129 99 72 / .19) 99.4%, transparent 102%), radial-gradient(ellipse 78% 118% at 117% 99%, rgb(175 148 119 / .07) 70%, rgb(255 250 237 / .56) 99%, rgb(121 97 77 / .16) 99.4%, transparent 103%), linear-gradient(132deg, color-mix(in srgb, var(--background) 90%, #c99f8f), var(--background) 48%, color-mix(in srgb, var(--background) 72%, #ab907a)); }
+.wallpaper-sounder { background: radial-gradient(ellipse 48% 64% at 52% 43%, var(--background) 5%, transparent 90%), radial-gradient(circle, rgb(111 220 208 / .25) 1px, transparent 1px) 0 0 / 32px 32px, repeating-radial-gradient(ellipse 63% 90% at -18% 101%, transparent 0 5.7%, rgb(75 187 176 / .38) 5.85% 5.95%, transparent 6.1% 7.2%), radial-gradient(ellipse at 0 95%, rgb(47 147 140 / .32), transparent 58%), linear-gradient(130deg, var(--background) 52%, color-mix(in srgb, var(--background) 88%, #559ca5)); }

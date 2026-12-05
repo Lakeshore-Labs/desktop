@@ -1,0 +1,32 @@
+{
+  "name": "desktop-example-orb",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The desktop with the agent at its centre: a half orb at the bottom, the conversation above it, harness-ui's agent behind it.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@assistant-ui/react": "^0.15.37",
+    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/agent-react",
+    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#83d76cae950d2448a04d3302382b78194d34acf2&path:packages/ui",
+    "@lakeshore-labs/desktop-react": "workspace:*",
+    "lucide-react": "^1.47.0",
+    "@w3c/webmcp-polyfill": "0.1.1",
+    "animejs": "4.5.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.0"
+  }
+}

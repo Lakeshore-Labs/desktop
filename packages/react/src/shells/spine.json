@@ -1,0 +1,29 @@
+{
+  "name": "spine",
+  "title": "Spine",
+  "layout": {
+    "bar": "left",
+    "dock": "bar",
+    "items": "tiles",
+    "list": "pinned",
+    "launcher": "sheet",
+    "frame": "buttons",
+    "windows": "paper",
+    "arrange": "free"
+  },
+  "style": {
+    "--heading-fg": "#ffffff",
+    "--bar-bg": "color-mix(in oklab, var(--background) 92%, transparent)",
+    "--bar-h": "68px",
+    "--item-h": "36px",
+    "--item-r": "8px",
+    "--tile": "34px",
+    "--launcher": "#ffffff",
+    "--launcher-fg": "#0b0d12",
+    "--launcher-r": "10px",
+    "--window-shadow": "0 40px 90px -30px rgb(0 0 0 / .85), 0 2px 6px rgb(0 0 0 / .35)",
+    "--frame-h": "42px",
+    "--hue-left": "4px"
+  },
+  "suggests": { "wallpaper": "ink" }
+}

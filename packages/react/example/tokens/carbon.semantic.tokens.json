@@ -1,0 +1,41 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "The desktop's semantic tokens as aliases of IBM Carbon's tokens. This file is the whole of what a host writes to wear a design system: each names the token it takes.",
+  "background": { "$type": "color", "$value": "{layer-01}" },
+  "foreground": { "$type": "color", "$value": "{text-primary}" },
+  "card": { "$type": "color", "$value": "{layer-02}" },
+  "card-foreground": { "$type": "color", "$value": "{text-primary}" },
+  "popover": { "$type": "color", "$value": "{layer-02}" },
+  "popover-foreground": { "$type": "color", "$value": "{text-primary}" },
+  "primary": { "$type": "color", "$value": "{interactive}" },
+  "primary-foreground": { "$type": "color", "$value": "{text-on-color}" },
+  "secondary": { "$type": "color", "$value": "{layer-accent-01}" },
+  "secondary-foreground": { "$type": "color", "$value": "{text-primary}" },
+  "muted": { "$type": "color", "$value": "{layer-accent-01}" },
+  "muted-foreground": { "$type": "color", "$value": "{text-secondary}" },
+  "accent": { "$type": "color", "$value": "{layer-selected-01}" },
+  "accent-foreground": { "$type": "color", "$value": "{text-primary}" },
+  "destructive": { "$type": "color", "$value": "{support-error}" },
+  "border": { "$type": "color", "$value": "{border-subtle-01}" },
+  "input": { "$type": "color", "$value": "{border-strong-01}" },
+  "ring": { "$type": "color", "$value": "{focus}" },
+  "sidebar": { "$type": "color", "$value": "{layer-01}" },
+  "sidebar-foreground": { "$type": "color", "$value": "{text-primary}" },
+  "sidebar-border": { "$type": "color", "$value": "{border-subtle-01}" },
+  "radius": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" },
+  "window": {
+    "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" },
+    "bg": { "$type": "color", "$value": "{layer-01}" }
+  },
+  "dock": { "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" } },
+  "tile": { "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" } },
+  "bar": {
+    "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" },
+    "h": { "$type": "dimension", "$value": "{size.size-lg}" }
+  },
+  "menu": { "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" } },
+  "card-r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" },
+  "launcher": { "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" } },
+  "item": { "r": { "$type": "dimension", "$value": "{border-radius.border-radius-00}" } },
+  "surface": { "$type": "color", "$value": "{layer-02}" }
+}

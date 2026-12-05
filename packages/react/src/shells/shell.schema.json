@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shell.schema.json",
+  "title": "Shell",
+  "description": "The metaphor and the look a workspace is drawn with: layout choices and style tokens. SHELLS.md says how to write one.",
+  "type": "object",
+  "required": ["name", "title", "layout", "style"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1, "pattern": "^[a-z]+$", "description": "One lowercase word, the file's name; a workspace names its shell by it." },
+    "title": { "type": "string", "minLength": 1, "description": "What the Control Center shows." },
+    "layout": {
+      "title": "Layout",
+      "type": "object",
+      "required": ["bar", "dock", "items", "list", "launcher", "frame", "windows", "arrange"],
+      "additionalProperties": false,
+      "properties": {
+        "bar": { "enum": ["top", "bottom", "left", "island"], "description": "The edge the bar runs along, or an island floating at the top that grows into the launcher, the Control Center and alerts." },
+        "dock": { "enum": ["bottom", "left", "bar", "edge"], "description": "The dock along the bottom, down the left, inside the bar, or along the bottom risen only while the pointer is at the bottom edge or on it, the keyboard is in it, or no window is shown." },
+        "items": { "enum": ["tiles", "strips"], "description": "An app in the dock as a tile, or as a thin strip standing on the edge." },
+        "list": { "enum": ["pinned", "open"], "description": "The dock lists the pinned apps then the open ones, or the open ones alone." },
+        "launcher": { "enum": ["screen", "panel", "sheet", "island"], "description": "The launcher over the whole screen, as a panel down the left, as a sheet in the corner, or grown out of the island." },
+        "frame": { "enum": ["lights", "buttons"], "description": "A window's title row: three lights at the left and the name centred, or the name at the left and three quiet buttons at the right." },
+        "windows": { "enum": ["theme", "paper"], "description": "Windows in the skin's mode, or always light." },
+        "arrange": { "enum": ["free", "columns"], "description": "Windows where they are put, or side by side in columns filling the area, any one floating at its own place above them." },
+        "icons": { "enum": ["artwork", "glyph"], "description": "An app's icon as its artwork cut to --tile-r, or as its glyph (its monochrome icon) on its colour, its artwork where it has none. `artwork` when not set." },
+        "sidebar": { "enum": ["inset", "under", "full"], "description": "How a sidebar is drawn beside the workspaces: `inset` a rounded panel of the dock's glass with the wallpaper round it, under a bar that spans the screen; `under` flush to the edge, under a bar that spans the screen; `full` flush from the top of the screen to the bottom, the bar and the dock keeping to the workspaces. `inset` when not set." }
+      }
+    },
+    "style": {
+      "title": "Style",
+      "type": "object",
+      "description": "The tokens this shell changes from Classic's, as CSS values. Any token left out keeps Classic's (desktop.css).",
+      "additionalProperties": false,
+      "properties": {
+        "--surface": { "$ref": "#/$defs/css", "description": "The glass of the dock, the cards and the launcher's field." },
+        "--surface-blur": { "$ref": "#/$defs/css", "description": "Every translucent surface's backdrop-filter (bar, dock, cards, windows, menus), or none." },
+        "--surface-border": { "$ref": "#/$defs/css", "description": "The border of the dock, the cards, the windows, the menus and the launcher's panel and sheet." },
+        "--surface-shadow": { "$ref": "#/$defs/css", "description": "The shadow of the dock, the cards, the menus and the dialogs." },
+        "--menu-bg": { "$ref": "#/$defs/css", "description": "Menus, popovers, dialogs, the launcher's panel and sheet." },
+        "--menu-r": { "$ref": "#/$defs/corner", "description": "Menus' and popovers' corners; a dialog's are 1.6 times it." },
+        "--bar-bg": { "$ref": "#/$defs/css", "description": "The bar's fill." },
+        "--bar-border": { "$ref": "#/$defs/css", "description": "The bar's border." },
+        "--bar-fill": { "enum": ["0", "1"], "description": "1 the bar spans its edge, 0 it hugs the far end." },
+        "--bar-h": { "$ref": "#/$defs/size", "x-range": [16, 120], "description": "The bar's thickness." },
+        "--bar-inset": { "$ref": "#/$defs/size", "x-range": [0, 48], "description": "The bar's gap from the screen's edges." },
+        "--bar-r": { "$ref": "#/$defs/corner", "description": "The bar's corners." },
+        "--item-h": { "$ref": "#/$defs/size", "x-range": [16, 64], "description": "A button in the bar." },
+        "--item-r": { "$ref": "#/$defs/corner", "description": "A bar button's corners, and a launcher entry's." },
+        "--tile": { "$ref": "#/$defs/size", "x-range": [16, 120], "description": "An app's icon in the dock, and a strip's length." },
+        "--tile-r": { "$ref": "#/$defs/corner", "description": "An app's icon's corners, in the dock, the launcher and the grid." },
+        "--tile-shadow": { "$ref": "#/$defs/css", "description": "An app's icon's shadow." },
+        "--tile-ring": { "$ref": "#/$defs/css", "description": "The ring drawn inside an app's icon's edge, an inset box-shadow." },
+        "--tile-sheen": { "$ref": "#/$defs/css", "description": "The light over an app's icon, a background image, or none." },
+        "--dock-r": { "$ref": "#/$defs/corner", "description": "The dock's corners." },
+        "--dock-pad": { "$ref": "#/$defs/size", "x-range": [0, 32], "description": "Inside the dock's surface." },
+        "--dock-inset": { "$ref": "#/$defs/size", "x-range": [0, 48], "description": "The dock's gap from the screen's edge." },
+        "--dock-magnify": { "$ref": "#/$defs/scale", "description": "How big the dock's entry under the pointer grows: 1 not at all, up to 2." },
+        "--launcher": { "$ref": "#/$defs/css", "description": "The launcher's button's background, a color or gradients." },
+        "--launcher-fg": { "$ref": "#/$defs/css", "description": "The launcher's button's dots and label; transparent hides them." },
+        "--launcher-r": { "$ref": "#/$defs/corner", "description": "The launcher's button's corners." },
+        "--window-bg": { "$ref": "#/$defs/css", "description": "A window's fill." },
+        "--window-r": { "$ref": "#/$defs/corner", "description": "A window's corners." },
+        "--window-shadow": { "$ref": "#/$defs/css", "description": "A window's shadow." },
+        "--frame-h": { "$ref": "#/$defs/size", "x-range": [24, 64], "description": "A window's title row." },
+        "--hue-top": { "$ref": "#/$defs/size", "x-range": [0, 8], "description": "The app's color along a window's top edge." },
+        "--hue-left": { "$ref": "#/$defs/size", "x-range": [0, 8], "description": "The app's color down a window's left edge." },
+        "--card-r": { "$ref": "#/$defs/corner", "description": "A card's corners." },
+        "--window-gap": { "$ref": "#/$defs/size", "x-range": [0, 32], "description": "The gap between windows arranged side by side, and around them." },
+        "--heading-h": { "$ref": "#/$defs/size", "x-range": [32, 120], "description": "The front app's heading beside a bar down the left." },
+        "--heading-fg": { "$ref": "#/$defs/css", "description": "That heading's color." }
+      }
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "launcher": { "type": "string", "minLength": 1, "description": "The launcher's button's name; Launcher in the dock, Apps in the bar when left out." },
+        "search": { "type": "string", "minLength": 1, "description": "The launcher's search field's placeholder; Search when left out." }
+      }
+    },
+    "suggests": {
+      "type": "object",
+      "description": "Skin entries offered when this shell is chosen, applied only on request: a `wallpaper` by name, a `mode`, or any custom property a skin takes. With them a shell is a whole look in one file.",
+      "properties": {
+        "mode": { "enum": ["light", "dark", "auto"] },
+        "wallpaper": { "type": "string", "minLength": 1 }
+      },
+      "propertyNames": { "pattern": "^(--.+|mode|wallpaper)$" },
+      "additionalProperties": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "css": { "type": "string", "minLength": 1, "description": "Any CSS value." },
+    "size": { "type": "string", "minLength": 1, "pattern": "^[0-9]+px$", "description": "Whole px, in the range the token's `x-range` gives." },
+    "corner": { "type": "string", "minLength": 1, "pattern": "^[0-9]+(\\.[0-9]+)?(px|%)$", "description": "px or percent." },
+    "scale": { "type": "string", "minLength": 1, "pattern": "^(1(\\.[0-9]+)?|2(\\.0+)?)$", "description": "A number from 1 to 2." }
+  }
+}

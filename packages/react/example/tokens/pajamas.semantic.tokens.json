@@ -1,0 +1,79 @@
+{
+  "$description": "The desktop's semantic tokens as aliases of GitLab Pajamas' tokens.",
+  "background": {
+    "$type": "color",
+    "$value": "{background.color.default}"
+  },
+  "foreground": {
+    "$type": "color",
+    "$value": "{text.color.default}"
+  },
+  "card": {
+    "$type": "color",
+    "$value": "{background.color.overlap}"
+  },
+  "card-foreground": {
+    "$type": "color",
+    "$value": "{text.color.default}"
+  },
+  "popover": {
+    "$type": "color",
+    "$value": "{dropdown.background.color}"
+  },
+  "popover-foreground": {
+    "$type": "color",
+    "$value": "{text.color.default}"
+  },
+  "primary": {
+    "$type": "color",
+    "$value": "{status.brand.icon.color}"
+  },
+  "primary-foreground": {
+    "$type": "color",
+    "$value": "{color.brand-white}"
+  },
+  "secondary": {
+    "$type": "color",
+    "$value": "{background.color.strong}"
+  },
+  "secondary-foreground": {
+    "$type": "color",
+    "$value": "{text.color.strong}"
+  },
+  "muted": {
+    "$type": "color",
+    "$value": "{background.color.subtle}"
+  },
+  "muted-foreground": {
+    "$type": "color",
+    "$value": "{text.color.subtle}"
+  },
+  "accent": {
+    "$type": "color",
+    "$value": "{status.brand.background.color}"
+  },
+  "accent-foreground": {
+    "$type": "color",
+    "$value": "{status.brand.text.color}"
+  },
+  "destructive": {
+    "$type": "color",
+    "$value": "{button.danger.primary.background.color.default}"
+  },
+  "border": {
+    "$type": "color",
+    "$value": "{border.color.default}"
+  },
+  "input": {
+    "$type": "color",
+    "$value": "{control.border.color.default}"
+  },
+  "ring": {
+    "$type": "color",
+    "$value": "{control.border.color.focus}"
+  },
+  "radius": {
+    "$type": "dimension",
+    "$value": "{border.radius.lg}"
+  }
+}

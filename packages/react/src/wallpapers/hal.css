@@ -1,0 +1,2 @@
+.wallpaper-hal { background: radial-gradient(700px 520px at 6% 100%, rgb(199 13 46 / .30), transparent 60%), radial-gradient(900px 600px at 100% 0%, rgb(255 255 255 / .05), transparent 55%), #050507; }
+.wallpaper-hal::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 78% 58%, transparent 0 236px, rgb(255 30 45 / .07) 237px 239px, transparent 240px 300px, rgb(255 30 45 / .04) 301px 302px, transparent 303px); pointer-events: none; }

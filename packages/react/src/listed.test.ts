@@ -1,0 +1,182 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { fromManifest, iconOpen, inScope, listedItem, nameOf, within, type Entry } from './listed.ts'
+import { emptyWorkspace, type Open } from './core/document.ts'
+import { reduce } from './core/test-ids.ts'
+
+test("an item is its entry's by address or scope, takes the entry's name, and keeps a name of its own", () => {
+  const listed: Entry[] = [
+    { id: 'catalog', name: 'Catalog', address: 'https://host.test/app/catalog/' },
+    { id: 'reading', name: 'Reading', address: 'https://host.test/app/reading/' },
+    { id: 'pane', name: 'Appearance', address: 'desktop:appearance' },
+    { id: 'view', name: 'Budget', address: 'ui://budget/app.html#allocate' },
+  ]
+  const page = { address: 'https://host.test/app/catalog/books/123' }
+  assert.equal(listedItem(listed, page), listed[0])
+  assert.equal(nameOf(listed, { item: page }), 'Catalog')
+  assert.equal(nameOf(listed, { item: { ...page, name: 'Dune' } }), 'Dune', 'a file or a link keeps its own name')
+  assert.equal(listedItem(listed, { address: 'desktop:appearance' }), listed[2])
+  assert.equal(listedItem(listed, { address: 'ui://budget/app.html#allocate' }), listed[3])
+  assert.equal(listedItem(listed, { address: 'https://elsewhere.test/' }), undefined)
+  assert.equal(nameOf([], { item: page }), 'host.test')
+})
+
+test('a saved shortcut without app metadata uses its host, without credentials or query strings', () => {
+  assert.equal(
+    nameOf([], { item: { address: 'https://alice:secret@books.example:8443/tasks?token=secret#notes' } }),
+    'books.example:8443',
+  )
+  assert.equal(nameOf([], { item: { address: 'appearance' } }), 'appearance')
+  assert.equal(nameOf([], { item: { address: 'https://books.example/' } }), 'books.example')
+})
+
+test('an address is in scope at the same origin under the scope\'s path, and nowhere else', () => {
+  assert.equal(within('https://app.example/books/42?x=1', 'https://app.example/books/'), true)
+  assert.equal(within('https://app.example/other', 'https://app.example/books/'), false)
+  assert.equal(within('https://evil.example/books/', 'https://app.example/books/'), false)
+  assert.equal(within('javascript:alert(1)', 'https://app.example/'), false)
+  const listed: Entry[] = [
+    { id: 'books', name: 'Books', address: 'https://app.example/books/index.html' },
+    { id: 'docs', name: 'Docs', scope: 'https://docs.example/', address: 'https://docs.example/start' },
+  ]
+  assert.equal(inScope(listed, 'https://app.example/books/42'), true, "an entry with no scope has its item's folder")
+  assert.equal(inScope(listed, 'https://app.example/admin'), false)
+  assert.equal(inScope(listed, 'https://docs.example/any/page'), true)
+  assert.equal(inScope(listed, 'https://elsewhere.example/'), false)
+  // Under the scope's path as written: /docs is not within /docs/, though the entry's own address is /docs/.
+  assert.equal(inScope([{ id: 'd', name: 'D', address: 'https://d.example/docs/', scope: 'https://d.example/docs/' }], 'https://d.example/docs'), false)
+})
+
+test("a web app's manifest gives its entry, each address resolved as a browser resolves it", () => {
+  const entry = fromManifest(
+    {
+      name: 'Books for everyone',
+      short_name: 'Books',
+      start_url: '/app/?source=pwa',
+      background_color: '#223344',
+      icons: [
+        { src: 'icons/192.png', sizes: '192x192' },
+        { src: 'https://[' },
+        { src: 'icons/512.png', sizes: '512x512' },
+        { src: 'icons/mask.png', sizes: '1024x1024', purpose: 'maskable' },
+      ],
+    },
+    'https://books.example/static/manifest.webmanifest',
+  )
+  assert.deepEqual(entry, {
+    id: 'https://books.example/app/?source=pwa',
+    name: 'Books',
+    icons: [
+      { src: 'https://books.example/static/icons/192.png', sizes: '192x192' },
+      { src: 'https://books.example/static/icons/512.png', sizes: '512x512' },
+      { src: 'https://books.example/static/icons/mask.png', sizes: '1024x1024', purpose: 'maskable' },
+    ],
+    color: '#223344',
+    address: 'https://books.example/app/?source=pwa',
+    scope: 'https://books.example/app/',
+  })
+  assert.equal(fromManifest({ scope: '/' }, 'https://x.example/m.json').scope, 'https://x.example/')
+  assert.equal(fromManifest({}, 'https://x.example/dir/m.json').name, 'x.example')
+})
+
+test('an item is one entry\'s only: the one at its address, else the one whose scope is the most specific', () => {
+  // Two views of one MCP server, and a pane: a scheme with no origin has no folder, so each owns its own address alone.
+  const views: Entry[] = [
+    { id: 't1', name: 'One', address: 'ui://srv/view#t1' },
+    { id: 't2', name: 'Two', address: 'ui://srv/view#t2' },
+    { id: 'pane', name: 'Appearance', address: 'desktop:appearance' },
+  ]
+  assert.equal(listedItem(views, { address: 'ui://srv/view#t2' }), views[1])
+  assert.equal(listedItem(views, { address: 'ui://srv/other' }), undefined)
+  assert.equal(listedItem(views, { address: 'desktop:appearance-anything' }), undefined)
+  assert.equal(listedItem(views, { address: 'desktop:appearance?x=1' }), undefined)
+  // A scope inside another's is the more specific, wherever it is listed.
+  const nested: Entry[] = [
+    { id: 'site', name: 'Site', address: 'https://x.test/' },
+    { id: 'app', name: 'App', address: 'https://x.test/app/' },
+  ]
+  assert.equal(listedItem(nested, { address: 'https://x.test/app/page' }), nested[1])
+  assert.equal(listedItem(nested, { address: 'https://x.test/about' }), nested[0])
+  // Two entries in one folder: each has its own address, and what is at neither is the first's.
+  const siblings: Entry[] = [
+    { id: 'books', name: 'Books', address: 'https://x.test/books' },
+    { id: 'goals', name: 'Goals', address: 'https://x.test/goals' },
+  ]
+  assert.equal(listedItem(siblings, { address: 'https://x.test/goals' }), siblings[1])
+})
+
+test("an icon of an app's own address brings its window forward; an icon of one of its items opens that item", () => {
+  const listed: Entry[] = [
+    // as databox's storageEntries lists a storage: everything in it is its
+    { id: 'files:Home', name: 'Home', address: 'files:/Home', scope: 'files:/Home/', multiple: true },
+    { id: 'notes', name: 'Notes', address: 'https://notes.test/' },
+  ]
+  const viewport = { w: 1000, h: 800 }
+  const file = (name: string) => ({ address: `files:/Home/Desktop/${name}` })
+  const open = { type: 'open', mode: 'window', viewport } as const
+  const home = { address: 'files:/Home' }
+  assert.deepEqual(iconOpen(listed, [], { item: home }, viewport), { ...open, item: home, entry: 'files:Home', activate: true })
+  assert.deepEqual(
+    iconOpen(listed, [], { item: file('a.md') }, viewport),
+    { ...open, item: file('a.md'), entry: 'files:Home', newWindow: true },
+    'an item of an app with several windows opens in a window of its own',
+  )
+  const showingA: Open = { id: 'window:1', item: file('a.md'), entry: 'files:Home', mode: 'window', minimised: false }
+  assert.deepEqual(
+    iconOpen(listed, [showingA], { item: file('a.md') }, viewport),
+    { type: 'focus', id: 'window:1' },
+    'a window already showing it comes forward',
+  )
+  assert.deepEqual(
+    iconOpen(listed, [showingA], { item: file('b.md') }, viewport),
+    { ...open, item: file('b.md'), entry: 'files:Home', newWindow: true },
+    "another item of the app is another window, not the app's first one",
+  )
+  const page = { address: 'https://notes.test/page/2' }
+  assert.deepEqual(
+    iconOpen(listed, [], { item: page }, viewport),
+    { ...open, item: page, entry: 'notes' },
+    'an item of an app with one window: that window goes to it',
+  )
+  const other = { address: 'https://elsewhere.test/' }
+  assert.deepEqual(iconOpen(listed, [], { item: other }, viewport), { ...open, item: other, activate: true }, 'no app: as before')
+})
+
+test("an icon's click, through the workspace: each file its own window, and an open file's window, minimised, comes back", () => {
+  const listed: Entry[] = [{ id: 'files:Home', name: 'Home', address: 'files:/Home', scope: 'files:/Home/', multiple: true }]
+  const viewport = { w: 1000, h: 800 }
+  const file = (name: string) => ({ address: `files:/Home/Desktop/${name}` })
+  const click = (ws: ReturnType<typeof emptyWorkspace>, name: string) => reduce(ws, iconOpen(listed, ws.open, { item: file(name) }, viewport))
+  let ws = click(click(emptyWorkspace('w0'), 'a.md'), 'b.md')
+  assert.deepEqual(ws.open.map((o) => o.item.address), [file('a.md').address, file('b.md').address])
+  const a = ws.open[0].id
+  ws = reduce(ws, { type: 'minimise', id: a })
+  ws = click(ws, 'a.md')
+  assert.equal(ws.open.length, 2, 'not opened again')
+  const shown = ws.open.find((o) => o.id === a)
+  assert.equal(shown?.minimised, false, 'its window is back')
+  assert.equal(ws.open.at(-1)?.id, a, 'and in front')
+})
+
+test("an icon that keeps its entry opens as that entry, though another listed one's narrower scope holds its address", () => {
+  const site = { id: 'site', name: 'Site', address: 'https://x.example/' }
+  const docs = { id: 'docs', name: 'Docs', address: 'https://x.example/docs/' }
+  const item = { address: 'https://x.example/docs/a' }
+  const viewport = { w: 800, h: 600 }
+  const opened = iconOpen([site, docs], [], { item, entry: 'site' }, viewport)
+  assert.equal(opened.type === 'open' && opened.entry, 'site')
+  const guessed = iconOpen([site, docs], [], { item }, viewport)
+  assert.equal(guessed.type === 'open' && guessed.entry, 'docs') // no entry kept: the one owning its address
+})
+
+test("an icon of one entry brings forward a window of that entry at its address, not another entry's", () => {
+  const site = { id: 'site', name: 'Site', address: 'https://x.example/' }
+  const docs = { id: 'docs', name: 'Docs', address: 'https://x.example/docs/' }
+  const item = { address: 'https://x.example/docs/a' }
+  const box = { x: 0, y: 0, w: 400, h: 300 }
+  const docsWindow = { id: 'window:1', item, entry: 'docs', mode: 'window' as const, minimised: false, box }
+  const opened = iconOpen([site, docs], [docsWindow], { item, entry: 'site' }, { w: 800, h: 600 })
+  assert.equal(opened.type, 'open')
+  const siteWindow = { ...docsWindow, id: 'window:2', entry: 'site' }
+  assert.deepEqual(iconOpen([site, docs], [docsWindow, siteWindow], { item, entry: 'site' }, { w: 800, h: 600 }), { type: 'focus', id: 'window:2' })
+})

@@ -1,0 +1,305 @@
+/* The desktop's tokens, glass and wallpapers, drawn from the active palette so a change of skin
+   repaints the whole desktop. The host's theme (shadcn's tokens) is laid under it; this file adds to it.
+
+   The shell's tokens, every one the chrome reads, with Classic's values. A shell sets those it
+   changes, and a skin over those, on the desktop's element (desktop.tsx); sizes are px. */
+@import 'react-grid-layout/css/styles.css';
+/* The library's wallpapers, one file each in wallpapers/, joined by gen.ts. */
+@import './wallpapers.css';
+/* On the desktop's element, so each is worked out from a skin's tokens there, and nothing of the desktop's is the host
+   page's. */
+[data-desktop] {
+  --surface: color-mix(in oklab, var(--background) 72%, transparent); /* the dock, the cards, the launcher's field */
+  --surface-blur: blur(32px) saturate(1.9); /* every translucent surface's backdrop-filter, or none */
+  --surface-border: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --surface-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 12px 40px -12px rgb(0 0 0 / .35);
+  --menu-bg: color-mix(in oklab, var(--popover) 90%, transparent); /* menus, popovers, dialogs, the launcher's panel and sheet */
+  --menu-r: 14px;
+  --bar-bg: color-mix(in oklab, var(--background) 38%, transparent);
+  --bar-border: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --bar-fill: 1; /* 1 the bar spans its edge, 0 it hugs the far end */
+  --bar-h: 32px; /* its thickness */
+  --bar-inset: 0px; /* its gap from the screen's edges */
+  --bar-r: 0px;
+  --item-h: 24px; /* a button in the bar */
+  --item-r: 6px;
+  --tile: 52px; /* an app's icon in the dock */
+  --tile-r: 22%; /* its corners, the same on the grid's icons */
+  --tile-shadow: 0 4px 10px rgb(0 0 0 / .16), inset 0 1px 0 rgb(255 255 255 / .35);
+  --tile-ring: inset 0 0 0 1px rgb(255 255 255 / .14);
+  --tile-sheen: linear-gradient(180deg, rgb(255 255 255 / .12), transparent 55%, rgb(0 0 0 / .08));
+  --dock-r: 26px;
+  --launcher: linear-gradient(color-mix(in oklab, var(--foreground) 4%, var(--background)), color-mix(in oklab, var(--foreground) 18%, var(--background))); /* the launcher's button */
+  --launcher-fg: color-mix(in oklab, var(--foreground) 65%, transparent);
+  --launcher-r: 23%;
+  --window-bg: color-mix(in oklab, var(--background) 93%, transparent);
+  --window-r: 14px;
+  --window-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 40px 90px -20px rgb(0 0 0 / .55), 0 4px 14px rgb(0 0 0 / .18);
+  --frame-h: 44px; /* a window's title row */
+  --hue-top: 0px; /* the app's color along a window's top edge */
+  --hue-left: 0px; /* and down its left edge */
+  --card-r: 14px;
+  --window-gap: 8px; /* between and around windows arranged side by side */
+  --dock-pad: 10px; /* inside the dock's surface */
+  --dock-inset: 10px; /* the dock's gap from the screen's edge */
+  --dock-magnify: 1; /* how big the dock's entry under the pointer grows, 1 for none: off unless a shell opts in, as macOS's Dock magnification is */
+  --heading-h: 56px; /* the front app's heading beside a bar down the left */
+  --heading-fg: var(--foreground);
+}
+.dark {
+  --surface-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 40px 90px -20px rgb(0 0 0 / .7), 0 4px 14px rgb(0 0 0 / .35);
+  --window-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 40px 90px -20px rgb(0 0 0 / .7), 0 4px 14px rgb(0 0 0 / .35);
+}
+
+.glass {
+  background: var(--surface);
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+}
+.surface-blur {
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+}
+.glass-thin {
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+}
+/* A window: its surface, and the app's color on the edges the shell names, over the page. */
+.window {
+  background: var(--window-bg);
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--window-r);
+  box-shadow: var(--window-shadow);
+}
+.window::after {
+  content: ''; position: absolute; inset: -1px; z-index: 2; pointer-events: none; border-radius: inherit;
+  border-top: var(--hue-top) solid var(--hue); border-left: var(--hue-left) solid var(--hue);
+}
+/* A window held small under the pointer: lifted off the others. */
+.window[data-held] { box-shadow: var(--window-shadow), 0 50px 120px -24px rgb(0 0 0 / .6); z-index: 38 !important; }
+/* The outline of where a held window will land: frosted, ringed in the palette's primary, its name at
+   its top, clear of the held window hanging from the pointer; over every window but the held one. */
+[data-outline] {
+  position: absolute; left: 0; top: 0; z-index: 37; pointer-events: none; display: grid; place-items: start center; padding-top: 16px;
+  border-radius: var(--window-r);
+  background: color-mix(in oklab, var(--primary) 12%, color-mix(in oklab, var(--background) 28%, transparent));
+  -webkit-backdrop-filter: var(--surface-blur); backdrop-filter: var(--surface-blur);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--primary) 65%, transparent), inset 0 0 40px color-mix(in oklab, var(--primary) 18%, transparent), 0 24px 60px -24px rgb(0 0 0 / .45);
+}
+[data-outline] > span {
+  padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--foreground);
+  background: color-mix(in oklab, var(--background) 70%, transparent); box-shadow: 0 2px 10px rgb(0 0 0 / .15);
+}
+/* The line between two windows side by side, dragged to divide the room between them; lit under the pointer. */
+.window [data-split] { position: absolute; z-index: 3; touch-action: none; }
+.window :is([data-split=e], [data-split=w]) { top: 14px; bottom: 14px; width: calc(var(--window-gap) / 2 + 7px); cursor: col-resize; }
+.window :is([data-split=s], [data-split=n]) { left: 14px; right: 14px; height: calc(var(--window-gap) / 2 + 7px); cursor: row-resize; }
+.window [data-split=e] { right: calc(var(--window-gap) / -2 - 3px); }
+.window [data-split=w] { left: calc(var(--window-gap) / -2 - 3px); }
+.window [data-split=s] { bottom: calc(var(--window-gap) / -2 - 3px); }
+.window [data-split=n] { top: calc(var(--window-gap) / -2 - 3px); }
+.window [data-split]::after {
+  content: ''; position: absolute; border-radius: 999px; opacity: 0; transition: opacity .15s;
+  background: color-mix(in oklab, var(--primary) 80%, transparent); box-shadow: 0 0 12px color-mix(in oklab, var(--primary) 60%, transparent);
+}
+.window :is([data-split=e], [data-split=w])::after { right: 1.5px; width: 3px; top: 25%; bottom: 25%; }
+.window :is([data-split=s], [data-split=n])::after { bottom: 1.5px; height: 3px; left: 25%; right: 25%; }
+.window [data-split]:is(:hover, [data-active])::after { opacity: 1; }
+/* Paper: with the shell's windows always light, a window and the launcher's panel or sheet in a
+   fixed light palette whatever the mode. A framed page keeps its own skin. */
+.paper :is([data-window], [data-launcher=panel], [data-launcher=sheet]) {
+  color-scheme: light; --background: #f7f7f5; --foreground: #1a1d24; --card: #ffffff; --card-foreground: #1a1d24; --popover: #ffffff; --popover-foreground: #1a1d24;
+  --muted: #f0f0ed; --muted-foreground: #5d6371; --border: rgb(26 29 36 / .10); --input: rgb(26 29 36 / .14); --accent: #f0f0ed; --accent-foreground: #1a1d24;
+  --secondary: #f0f0ed; --secondary-foreground: #1a1d24; --menu-bg: #f7f7f5; --window-bg: #f7f7f5; color: var(--foreground);
+}
+
+/* A bar along the top or the bottom spans the whole desktop, over the sidebars' columns, unless the sidebars are drawn `full` (variantOf, sidebars.ts). */
+[data-desktop]:not([data-sidebars=full]) :is([data-bar=top], [data-bar=bottom]) {
+  left: calc(var(--bar-inset) - var(--sidebar-left, 0px));
+  right: calc(var(--bar-inset) - var(--sidebar-right, 0px));
+}
+/* The layer over the whole desktop takes no pointer itself; what is drawn in it does. */
+[data-overlay] > * { pointer-events: auto; }
+/* A skin's --font-sans is the desktop's font; without one, the page's. The text color too: one inherited from a host
+   page of the other mode cannot be read on the desktop's surfaces. */
+[data-desktop] { font-family: var(--font-sans, inherit); color: var(--foreground); }
+
+/* The cards' grid, react-grid-layout's classes in the desktop's glass: where a card will land, and the corner that
+   sizes it. A card's corners are its shell's. */
+[data-cards] .react-grid-item.react-grid-placeholder {
+  background: color-mix(in oklab, var(--background) 30%, transparent);
+  border: 1.5px dashed color-mix(in oklab, var(--foreground) 45%, transparent);
+  border-radius: var(--card-r);
+  opacity: 1;
+}
+/* The card being moved or sized is over every other card's buttons and corner, and under the bar. */
+[data-cards] .react-grid-item.resizing { z-index: 15; }
+/* The corner sits on a small chip of glass of its own, so it reads on any page, white or dark. */
+[data-cards] .react-grid-item > .react-resizable-handle.react-resizable-handle-se {
+  z-index: 5; width: 28px; height: 28px; right: 3px; bottom: 3px; opacity: 1;
+  background: color-mix(in oklab, var(--background) 80%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 15%, transparent);
+  border-radius: min(var(--card-r), 9px);
+  box-shadow: 0 2px 8px rgb(0 0 0 / .25);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+[data-cards] .react-grid-item > .react-resizable-handle::after {
+  right: 6px; bottom: 6px; width: 12px; height: 12px;
+  border-right: 3px solid color-mix(in oklab, var(--foreground) 65%, transparent);
+  border-bottom: 3px solid color-mix(in oklab, var(--foreground) 65%, transparent);
+  border-bottom-right-radius: min(var(--card-r), 10px);
+}
+[data-cards] .react-grid-item > section { transition: box-shadow .15s; }
+[data-editing] .react-grid-item > section { box-shadow: 0 0 0 2px color-mix(in oklab, var(--foreground) 22%, transparent), 0 12px 30px -10px rgb(0 0 0 / .4); }
+@media (prefers-reduced-motion: reduce) { [data-cards] :is(.react-grid-layout, .react-grid-item) { transition: none; } }
+
+@keyframes pop-in { from { opacity: 0; transform: scale(.97); } }
+/* A launcher, or a card's remove button, as it appears. */
+.pop-in { animation: pop-in .16s ease-out; }
+
+/* A wallpaper's swatch is a still frame of it. */
+[data-swatch]::before, [data-overview] [data-picture]::before { animation: none; }
+/* A dock's entry grown under the pointer (chrome.tsx): scaled by --m out of the side the dock stands on,
+   --grow more room each side along it; easing back once the pointer leaves. Its name on the screen's
+   side while the pointer or the keyboard is on it, kept at its size whatever the entry's. */
+/* Both start at the dock, so one set higher, by a skin on the desktop's element, is not inherited by its entries. */
+[data-magnify-from] { --m: 1; --grow: 0px; }
+[data-magnify-from] [data-magnify] { transform: scale(var(--m, 1)); transition: transform .2s ease-out, margin .2s ease-out; }
+[data-magnify-from=bottom] [data-magnify] { transform-origin: 50% 100%; margin-inline: var(--grow, 0px); }
+[data-magnify-from=top] [data-magnify] { transform-origin: 50% 0; margin-inline: var(--grow, 0px); }
+[data-magnify-from=left] [data-magnify] { transform-origin: 0 50%; margin-block: var(--grow, 0px); }
+[data-magnifying] [data-magnify] { transition: none; }
+@media (prefers-reduced-motion: reduce) { [data-magnify-from] [data-magnify] { transition: none; } }
+[data-magnify-from] [data-magnify][aria-label]:is(:hover, :focus-visible)::after {
+  content: attr(aria-label); position: absolute; z-index: 1; pointer-events: none; white-space: nowrap;
+  padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; line-height: 18px; color: var(--foreground);
+  background: var(--menu-bg); border: 1px solid var(--surface-border); box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+}
+[data-magnify-from=bottom] [data-magnify][aria-label]::after { bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%) scale(calc(1 / var(--m, 1))); transform-origin: 50% 100%; }
+[data-magnify-from=top] [data-magnify][aria-label]::after { top: calc(100% + 10px); left: 50%; transform: translateX(-50%) scale(calc(1 / var(--m, 1))); transform-origin: 50% 0; }
+[data-magnify-from=left] [data-magnify][aria-label]::after { left: calc(100% + 10px); top: 50%; transform: translateY(-50%) scale(calc(1 / var(--m, 1))); transform-origin: 0 50%; }
+/* The overview's scrim fades in; the desktop, not the phone, keeps a pinch for the overview, never the browser's zoom. */
+[data-scrim] { animation: fade-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { [data-scrim] { animation: none; } }
+@keyframes fade-in { from { opacity: 0; } }
+/* A pinch on the desktop is the browser's zoom; a double tap zooms nothing, as a desktop's controls take taps. */
+[data-desktop]:not([data-phone]) { touch-action: manipulation; }
+.wallpaper-grain::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* On the desktop every menu, popover and dialog is glass too; the desktop portals its own into itself, and a host's
+   own menus outside it are left as they are. */
+[data-desktop] :is([data-slot=dropdown-menu-content], [data-slot=dropdown-menu-sub-content], [data-slot=popover-content], [data-slot=select-content], [data-slot=context-menu-content], [data-slot=hover-card-content], [data-slot=menubar-content]) {
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--menu-r);
+  box-shadow: var(--surface-shadow);
+}
+[data-desktop] :is([data-slot=dropdown-menu-item], [data-slot=select-item]) { border-radius: calc(var(--menu-r) * .57); }
+[data-desktop] :is([data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=sheet-content]):not([data-full]) {
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: var(--surface-blur);
+  backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+}
+[data-desktop] :is([data-slot=dialog-content], [data-slot=alert-dialog-content]):not([data-full]) { border-radius: calc(var(--menu-r) * 1.6); }
+[data-desktop] :is([data-slot=dialog-overlay], [data-slot=alert-dialog-overlay], [data-slot=sheet-overlay]) { background: rgb(0 0 0 / .18); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+/* A minimised window stays in the document, its frame alive, and is not drawn. */
+[data-window][hidden] { display: none !important; }
+
+/* The cue: a drag held at the screen's side is about to be moved to the next page that way. */
+.cue { position: fixed; inset-block: 0; width: 24px; z-index: 70; pointer-events: none; background: color-mix(in oklab, var(--primary) 45%, transparent); }
+.cue[data-cue=left] { left: 0; }
+.cue[data-cue=right] { right: 0; }
+
+/* Home and the app drawer share the wallpaper's light, even over a light skin. */
+.app-tile {
+  --tile-ground: color-mix(in oklab, var(--tile-top), var(--tile-bottom));
+  background: linear-gradient(155deg, var(--tile-top), var(--tile-bottom));
+  box-shadow: var(--tile-shadow);
+  color: white;
+  /* Below the middle grey, draw in white; above it, in black. */
+  color: oklch(from var(--tile-ground) max(0, sign(0.57 - l)) 0 0);
+}
+@supports (color: contrast-color(white)) {
+  .app-tile { color: contrast-color(var(--tile-ground)); }
+}
+.app-tile > .app-glyph { width: 52%; height: 52%; }
+.app-tile > .app-mask { width: 60%; height: 60%; }
+[data-desktop].dark :is(.app-tile, .sidebar-icon) > [data-theme=light],
+[data-desktop]:not(.dark) :is(.app-tile, .sidebar-icon) > [data-theme=dark] { display: none; }
+.app-tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: var(--tile-ring); background: var(--tile-sheen); }
+/* The glow blends the app's colour over its name's hue just as the strip does. */
+[aria-current=true] > .app-strip::before { content: ''; position: absolute; inset: 0; background: inherit; filter: blur(6px); }
+.desktop-tool { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 14px; font-size: 13px; font-weight: 500; transition: background .16s, transform .16s; }
+.desktop-tool:hover { background: rgb(255 255 255 / .14); }
+.desktop-tool:active, .desktop-app:active, .phone-apps-button:active { transform: scale(.94); }
+.desktop-tool:disabled { opacity: .35; pointer-events: none; }
+.desktop-tool:focus-visible, .desktop-app:focus-visible, [data-home-icon]:focus-visible, .phone-apps-button:focus-visible, .desktop-workspace:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.desktop-round { width: 44px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / .1); font-size: 24px; font-weight: 300; }
+.phone-controls { position: relative; z-index: 10; margin-top: auto; flex-shrink: 0; pointer-events: none; }
+.phone-pages > *, .phone-dock-surface { pointer-events: auto; }
+[data-phone] .phone-empty { bottom: var(--home-bottom, 0px); }
+.phone-pages { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 4px; height: 48px; color: white; }
+.phone-pages .desktop-round { flex-shrink: 0; background: transparent; }
+.phone-dock { display: flex; justify-content: center; flex-shrink: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+.phone-dock-surface { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 12px; border-radius: max(22px, var(--dock-r)); background: rgb(255 255 255 / .15); border: 1px solid rgb(255 255 255 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 12px 36px -10px rgb(0 0 0 / .25); }
+.phone-pins { display: flex; gap: 14px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px; margin: -3px; }
+.phone-apps-button { display: flex; width: 52px; height: 52px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--tile-r); color: white; background: rgb(255 255 255 / .13); box-shadow: inset 0 1px 0 rgb(255 255 255 / .24); transition: transform .18s, background .18s; }
+.desktop-app { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 8px; color: white; transition: transform .18s; border-radius: 16px; }
+.desktop-app-name { width: calc(100% + 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12px; font-weight: 500; line-height: 1.35; text-shadow: 0 1px 4px rgb(0 0 0 / .45); }
+[data-desktop] [data-slot=dialog-content].desktop-app-picker { position: fixed; inset: auto 12px max(108px, calc(92px + env(safe-area-inset-bottom))); display: flex; flex-direction: column; gap: 0; width: calc(100% - 24px); max-width: 640px; height: auto; max-height: 66cqh; margin-inline: auto; padding: 0; transform: none; translate: none; border: 1px solid rgb(255 255 255 / .18); border-radius: 28px; color: white; background: rgb(22 27 39 / .66); -webkit-backdrop-filter: blur(36px) saturate(1.4); backdrop-filter: blur(36px) saturate(1.4); box-shadow: inset 0 1px rgb(255 255 255 / .1), 0 24px 64px rgb(0 0 0 / .3); animation: apps-in .24s cubic-bezier(.2,.8,.2,1); }
+.phone-sheet-handle { display: flex; width: 100%; height: 32px; flex-shrink: 0; align-items: center; justify-content: center; touch-action: none; }
+.phone-sheet-handle span { width: 32px; height: 4px; border-radius: 4px; background: rgb(255 255 255 / .3); }
+.home-edit-controls { position: absolute; inset: max(8px, env(safe-area-inset-top)) 16px auto; display: flex; justify-content: space-between; z-index: 20; color: white; }
+[data-phone]:has(.home-edit-controls) [data-row] { margin-top: 56px; }
+.app-drag { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.app-drag-icon { position: absolute; top: 0; left: 0; filter: drop-shadow(0 12px 14px rgb(0 0 0 / .4)); }
+.app-drag-card { position: absolute; top: 0; left: 0; opacity: .85; box-shadow: 0 24px 48px -12px rgb(0 0 0 / .45); }
+[data-card-id][data-held] { opacity: .4; }
+.app-drop { position: absolute; border-radius: 18px; background: rgb(255 255 255 / .18); outline: 2px solid rgb(255 255 255 / .65); outline-offset: -2px; }
+[data-app-icon][data-held] { opacity: .55; transform: scale(1.08); }
+
+.desktop-app-picker[data-state=closed] { animation: apps-out .18s ease-in both; }
+.desktop-search { min-height: 46px; border: 1px solid rgb(255 255 255 / .12); border-radius: 16px; background: rgb(255 255 255 / .1); color: white; font-size: 16px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
+.desktop-search::placeholder { color: rgb(255 255 255 / .55); }
+.desktop-app-row { padding: 12px; border-radius: 20px; background: rgb(255 255 255 / .09); border: 1px solid rgb(255 255 255 / .07); }
+.desktop-app-row .desktop-tool { background: rgb(255 255 255 / .06); }
+.phone-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: white; }
+.phone-empty-mark { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 8px; border-radius: 24px; background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .1); color: rgb(255 255 255 / .65); }
+[data-desktop] [data-slot=dialog-content].desktop-workspaces { gap: 16px; width: min(520px, calc(100% - 24px)); max-width: none; max-height: calc(100cqh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; border: 1px solid rgb(255 255 255 / .2); border-radius: 28px; color: white; background: rgb(20 26 38 / .72); -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px); padding: 18px; }
+.desktop-workspace { width: 112px; flex-shrink: 0; text-align: center; border-radius: 16px; }
+.desktop-workspace-picture { position: relative; display: block; height: 136px; overflow: hidden; border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+.desktop-workspace[aria-current=true] .desktop-workspace-picture { box-shadow: inset 0 0 0 2px white; }
+.desktop-remove::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--menu-bg); border: 1px solid var(--surface-border); border-radius: 50%; box-shadow: 0 2px 5px rgb(0 0 0 / .2); }
+@keyframes apps-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+@keyframes apps-out { to { opacity: 0; transform: translateY(8px) scale(.99); } }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-app-picker, .pop-in { animation: none !important; }
+  .desktop-tool, .desktop-app, .phone-apps-button, .phone-pages span { transition: none; }
+}
+
+.phone-pages [role=tablist] { min-width: 0; max-width: calc(100% - 64px); overflow-x: auto; scrollbar-width: none; }
+
+[data-phone] .desktop-remove { width: 44px; height: 44px; }
+[data-phone] .desktop-remove::before { inset: 9px; }
+[data-phone] [data-cards] .react-grid-item > .react-resizable-handle.react-resizable-handle-se { width: 44px; height: 44px; }
+
+/* Keep the held touch's source mounted while the sheet recedes. */
+.desktop-app-picker[data-dragging] { opacity: 0 !important; pointer-events: none; transform: translateY(24px); transition: opacity .15s, transform .2s; }
+body:has([data-app-picker][data-dragging]) [data-desktop] [data-slot=dialog-overlay] { opacity: 0 !important; pointer-events: none; }
+
+/* Launcher variants share placement while keeping their held source in the tree. */
+body:has([data-app-drag]) [data-desktop] :is([data-launcher], [data-island=launcher]) { opacity: 0; pointer-events: none; }

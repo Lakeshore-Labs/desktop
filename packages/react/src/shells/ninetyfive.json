@@ -1,0 +1,41 @@
+{
+  "$schema": "./shell.schema.json",
+  "name": "ninetyfive",
+  "title": "Ninety-five",
+  "layout": {
+    "bar": "bottom",
+    "dock": "bar",
+    "items": "tiles",
+    "list": "open",
+    "launcher": "panel",
+    "frame": "buttons",
+    "windows": "theme",
+    "arrange": "free"
+  },
+  "style": {
+    "--surface": "var(--card)",
+    "--surface-blur": "none",
+    "--surface-shadow": "inset -1px -1px 0 rgb(0 0 0 / .45), inset 1px 1px 0 rgb(255 255 255 / .8)",
+    "--menu-bg": "var(--popover)",
+    "--menu-r": "0px",
+    "--bar-bg": "var(--secondary)",
+    "--bar-h": "36px",
+    "--item-h": "28px",
+    "--item-r": "0px",
+    "--tile": "24px",
+    "--tile-r": "0px",
+    "--dock-r": "0px",
+    "--launcher": "var(--secondary)",
+    "--launcher-fg": "var(--foreground)",
+    "--launcher-r": "0px",
+    "--window-bg": "var(--background)",
+    "--window-r": "0px",
+    "--card-r": "0px",
+    "--window-shadow": "inset -1px -1px 0 rgb(0 0 0 / .45), inset 1px 1px 0 rgb(255 255 255 / .8), 2px 2px 0 rgb(0 0 0 / .3)",
+    "--frame-h": "28px"
+  },
+  "labels": {
+    "launcher": "Start"
+  },
+  "suggests": { "wallpaper": "lagoon" }
+}

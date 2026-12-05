@@ -1,0 +1,12 @@
+{
+  "name": "bar",
+  "title": "Bar",
+  "layout": { "bar": "bottom", "dock": "bar", "items": "tiles", "list": "pinned", "launcher": "screen", "frame": "buttons", "windows": "theme", "arrange": "free" },
+  "style": {
+    "--bar-bg": "color-mix(in oklab, var(--background) 86%, transparent)", "--surface-blur": "blur(24px) saturate(1.6)",
+    "--bar-h": "48px", "--bar-inset": "12px", "--bar-r": "16px", "--item-h": "36px", "--item-r": "12px", "--tile": "24px",
+    "--menu-r": "12px", "--window-r": "12px", "--card-r": "12px", "--window-bg": "var(--card)",
+    "--window-shadow": "0 30px 70px -24px rgb(0 0 0 / .55), 0 2px 8px rgb(0 0 0 / .18)",
+    "--frame-h": "30px", "--hue-top": "3px"
+  }
+}
