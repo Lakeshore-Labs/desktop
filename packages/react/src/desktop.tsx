@@ -57,8 +57,6 @@ export function Desktop(given: {
   home?: string
   /** The host's mark, at the head of the bar. */
   brand?: ReactNode
-  /** A frame may load any http(s) address, not only one inside a listed entry's scope. */
-  anyAddress?: boolean
   /** The themes a user may choose from; `themes` from the package's ./themes are forty-nine. */
   themes?: Theme[]
   /** The wallpapers a user may choose from, the first drawn where the skin names none listed; `presets` when not given,

@@ -65,13 +65,6 @@ export function within(address: string, scope: string): boolean {
   return target.origin === s.origin && target.pathname.startsWith(s.pathname)
 }
 
-/** Whether a listed entry's scope holds the address. */
-export const inScope = (listed: Entry[], address: string) =>
-  listed.some((entry) => {
-    const scope = scopeOf(entry)
-    return scope !== undefined && within(address, scope)
-  })
-
 /** The members of a Web App Manifest that an entry is made from. */
 export type Manifest = {
   id?: string

@@ -359,7 +359,6 @@ export const DesktopContext = createContext<
       name?: string
       home?: string
       brand?: ReactNode
-      anyAddress?: boolean
       themes?: Theme[]
       wallpapers: Wallpaper[]
     }

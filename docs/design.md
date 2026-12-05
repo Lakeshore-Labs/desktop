@@ -201,17 +201,8 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   The last twenty closed windows are kept whatever their entry, so a hidden one ages out as a shown one does. A removed
   workspace's closed windows go behind those of the workspace that receives its windows, so the cap drops the removed
   one's oldest.
-- **What may load.** `frame` loads an address only if it is http(s), inside the `scope` of a
-  listed entry, and not at the desktop's own origin. The
-  check is where the frame's `src` is set, the one place every path ends: a tool, a link, a
-  click, a stored document. The library does not read the host page's address. A window whose address fails says it cannot be opened and
-  keeps its place in the document, so an app unlisted for a moment loses nothing. A host may set
-  `anyAddress` to allow any http(s) address.
-- **The frame's sandbox** is fixed: `allow-scripts allow-same-origin allow-forms allow-popups
-  allow-downloads`. With those a page at the desktop's own origin could remove its sandbox, so
-  the renderer refuses one, and the host must send `Content-Security-Policy: frame-ancestors
-  'none'` on its own pages; the example binary does. A host on one origin shows its own pages
-  with a renderer of their entry's. The frame sets no `allow`.
+- **What may load, and with what sandbox,** is the host's: `frame` is a plain frame at the
+  window's address, and a host with a policy passes a renderer of its own for its entries.
 - **What a page at another origin gives its window:** nothing, by the same-origin policy. The
   window shows the manifest's name and reopens at the address it was opened with. Controls a
   frame swallows (Escape, back) are drawn outside it; switching workspace is CSS scroll snap.
@@ -361,10 +352,7 @@ renderer's saved state. A host whose pages put secrets in their addresses must n
 
 - The core's tests pass with no import from outside the core.
 - No file in the React package imports anything but its declared dependencies.
-- `javascript:`, `data:`, an address outside every scope and one at the desktop's origin are not
-  loaded, by a tool or from a stored document; with `anyAddress` an https one is. A
-  pin, icon or window whose entry is unlisted is not shown and is still in the document.
-- A frame's `sandbox` is the fixed list and its `allow` never exceeds the host's cap.
+- A pin, icon or window whose entry is unlisted is not shown and is still in the document.
 - A window opened in a desktop narrower than the browser fits the desktop.
 - A sideways swipe that starts inside a framed page moves the row (a browser check).
 - Each WebMCP tool does what the same click does; the tools are gone on unmount.
