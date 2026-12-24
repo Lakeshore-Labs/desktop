@@ -13,12 +13,14 @@ import {
 } from './ui/dropdown-menu.tsx'
 import { GRID, type Card, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
 import { findThing, standsIn } from './core/home.ts'
-import { entryOf, isApp, isIcon, nameOf, ofIcon, type Entry } from './listed.ts'
+import { entryOf, isApp, isIcon, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
 import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
 import { shellNamed } from './shell.ts'
 import { focusFolder, OpenFolder } from './folder.tsx'
 import { IconMenu } from './icon-menu.tsx'
+import { HomeMenu } from './home-menu.tsx'
+import { AppPicker } from './arrange.tsx'
 import { Tile } from './tile.tsx'
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -29,12 +31,12 @@ type HomeDrop = {
   /** What it would put together with what is dropped: said as it is done. */
   group?: string
 }
-/** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry and address; or a
+/** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry, address and shortcut; or a
  * card, at its size. */
 export type HomeGrid = (
   x: number,
   y: number,
-  of: { id?: string; entry?: string; item?: Item } | { card: Card; dx: number; dy: number },
+  of: { id?: string; entry?: string; item?: Item; shortcut?: string } | { card: Card; dx: number; dy: number },
 ) => HomeDrop | undefined
 export const HomeContext = createContext<
   | {
@@ -45,6 +47,8 @@ export const HomeContext = createContext<
       /** Opens the folder of an id, its name to be written where `naming`. */
       openFolder(id: string, naming?: boolean): void
       announce(says: string): void
+      /** Opens the picker of a card to add. */
+      addCard(): void
     }
   | undefined
 >(undefined)
@@ -64,11 +68,14 @@ type Picked = {
 type Menu = Picked & { box: Rect }
 
 export function Home({ children }: { children: ReactNode }) {
-  const { store, listed, shells, folder: folders, iconMenu: MenuItems = IconMenu } = useDesktop(),
+  const { store, listed, shells, folder: folders, iconMenu: MenuItems = IconMenu, homeMenu: SpotItems = HomeMenu } = useDesktop(),
     narrow = useNarrow()
   const [drawer, apps] = useState(false),
     [menu, setMenu] = useState<Menu>(),
-    [notice, announce] = useState('')
+    [notice, announce] = useState(''),
+    // Where Home itself was asked for its menu, and what had the focus then; and whether a card is being picked.
+    [spot, setSpot] = useState<{ x: number; y: number; key: string; was: Element | null }>(),
+    [adding, setAdding] = useState(false)
   // An app's menu is of the entries it was opened over: when the host's entries change, it closes, and stays closed.
   const [menuOver, setMenuOver] = useState(listed)
   if (menuOver !== listed) {
@@ -82,9 +89,11 @@ export function Home({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<{ id: string; naming?: boolean }>(),
     [out, setOut] = useState(false)
   const openFolder = useCallback((id: string, naming?: boolean) => setOpened({ id, naming }), []),
-    closeFolder = useCallback(() => setOpened(undefined), [])
+    closeFolder = useCallback(() => setOpened(undefined), []),
+    addCard = useCallback(() => setAdding(true), [])
   const shownKey = useStore(store, (s) => keyAt(s, s.shown)),
     covered = useStore(store, (s) => s.overview || !!s.full)
+  const asks = SpotItems !== null
   useEffect(() => {
     apps(false)
   }, [narrow])
@@ -92,6 +101,8 @@ export function Home({ children }: { children: ReactNode }) {
   const taken = useRef(false)
   useEffect(() => {
     if (!taken.current) setOpened(undefined)
+    setSpot(undefined)
+    setAdding(false)
   }, [narrow, shownKey, covered])
   useEffect(() => {
     let press:
@@ -119,6 +130,13 @@ export function Home({ children }: { children: ReactNode }) {
       }
       // An app's entry from the dock or the launcher; or any icon on Home, an app's or a bookmark of none, as a home
       // screen moves every icon.
+      // A shortcut in an icon's menu: dragged out of it, an icon of its own.
+      const offered = target.closest<HTMLElement>('[data-shortcut]')
+      if (offered) {
+        const of = { kind: 'icon' as const, entry: offered.dataset.shortcutOf, shortcut: offered.dataset.shortcut },
+          is = ofIcon(listed, of)
+        return is && { app: entryOf(listed, is), of, name: nameOf(listed, is), item: is.item, source: 'menu', key: keyAt(s, s.shown), opener: offered }
+      }
       const opener = target.closest<HTMLElement>('[data-app-icon], [data-home-icon], [data-folder]')
       if (!opener || target.closest('[data-remove]')) return
       const n = s.shown,
@@ -132,8 +150,8 @@ export function Home({ children }: { children: ReactNode }) {
       const app = listed.find((l) => l.id === opener.dataset.appIcon)
       const is = thing ? ofIcon(listed, thing) : app && { entry: app.id, item: { address: app.address } }
       if (!is) return
-      const of: Omit<Icon, 'id'> =
-        !thing || isApp(listed, thing) ? { kind: 'icon', entry: is.entry } : { kind: 'icon', item: is.item, ...(is.entry !== undefined && { entry: is.entry }) }
+      const { id: _, cells: __, ...own } = thing ?? { kind: 'icon' as const }
+      const of: Omit<Icon, 'id'> = !thing || isApp(listed, thing) ? { kind: 'icon', entry: is.entry } : own
       return { app: entryOf(listed, is), thing, of, name: nameOf(listed, is), item: is.item, source, key, opener }
     }
     // What is dropped put together with what it is dropped on: the two in a new folder, or it in the folder there. None where
@@ -305,6 +323,8 @@ export function Home({ children }: { children: ReactNode }) {
       edge?.stop()
       edge = undefined
       if (press) {
+        // What was dragged out of the menu leaves it closed; it stood hidden meanwhile, as a touch goes on where it began.
+        if (moving && press.source === 'menu') setMenu(undefined)
         delete press.opener.dataset.held
         if (document.body.hasPointerCapture(press.id)) document.body.releasePointerCapture(press.id)
       }
@@ -325,7 +345,7 @@ export function Home({ children }: { children: ReactNode }) {
     const paint = () => {
       if (!press || !moving) return
       // As its icon is drawn: a file under its own name, on its app's artwork.
-      const tile = { ...press.app, name: press.name, tile: press.item.icon ?? press.app?.tile }
+      const tile = press.of?.shortcut === undefined ? { ...press.app, name: press.name, tile: press.item.icon ?? press.app?.tile } : iconTile(listed, press.of, { entry: press.of.entry, item: press.item })
       const over = target(last.x, last.y, press)
       const next = { tile, ...last, dx: press.dx, dy: press.dy, size: press.size, target: over?.box, group: !!over?.group }
       const at = (v?: { x: number; y: number; target?: Rect; group?: boolean }) => JSON.stringify([v?.x, v?.y, v?.target, v?.group])
@@ -425,7 +445,8 @@ export function Home({ children }: { children: ReactNode }) {
         announce(drop?.commit() ? (drop.group ?? `${p.name} placed`) : 'Move cancelled')
       } else if (p.touch && p.armed && !p.card) {
         // A long press without a drag shows the icon's menu, as on iOS; edit mode comes from a drag or from Edit Home.
-        setMenu({ ...p, box: rectOf(p.opener) })
+        if (p.source === 'menu') p.opener.click()
+        else setMenu({ ...p, box: rectOf(p.opener) })
       }
       const stays = panelOf() && !taken.current // dropped in the open folder, which stays open
       clear()
@@ -449,11 +470,28 @@ export function Home({ children }: { children: ReactNode }) {
         e.stopImmediatePropagation()
       }
     }
+    // Home itself, where nothing is. On a phone a hold there is edit mode (row.tsx), as on iOS.
+    const bare = (target: EventTarget | null) => {
+      const s = store.getState()
+      return (
+        !narrow && asks && !s.full && !s.overview && target instanceof Element &&
+        !!target.closest('[data-row]') && !target.closest('[data-window],[data-card-id],button,input,a')
+      )
+    }
+    const ask = (x: number, y: number) => {
+      const s = store.getState()
+      setSpot({ x, y, key: keyAt(s, s.shown), was: document.activeElement })
+    }
     const context = (e: MouseEvent) => {
       const p = pick(e.target)
+      if (!p && bare(e.target)) {
+        e.preventDefault()
+        if (!press) ask(e.clientX - view.x, e.clientY - view.y)
+        return
+      }
       if (!p || p.card) return
       e.preventDefault()
-      if (press) return // a held touch has its own release; never interrupt a drag
+      if (press || p.source === 'menu') return // a held touch has its own release; never interrupt a drag
       setMenu({ ...p, box: rectOf(p.opener) })
     }
     const key = (e: KeyboardEvent) => {
@@ -464,9 +502,15 @@ export function Home({ children }: { children: ReactNode }) {
         focusHome()
       } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
         const p = pick(e.target)
-        if (p && !p.card) {
+        if (p && !p.card && p.source !== 'menu') {
           e.preventDefault()
           setMenu({ ...p, box: rectOf(p.opener) })
+        } else if (!p && (e.target === document.body || bare(e.target)) && !narrow && asks) {
+          // Asked by the keyboard with nothing in focus: in the middle, as there is no pointer to put it at.
+          const s = store.getState()
+          if (s.full || s.overview) return
+          e.preventDefault()
+          ask(view.w / 2, view.h / 3)
         }
       }
     }
@@ -488,9 +532,9 @@ export function Home({ children }: { children: ReactNode }) {
       clear()
       stop.abort()
     }
-  }, [narrow, store, listed, shells, folders])
+  }, [narrow, store, listed, shells, folders, asks])
   const dragging = !!visual
-  const context = useMemo(() => ({ drawer, apps, grid, dragging, openFolder, announce }), [drawer, dragging, openFolder])
+  const context = useMemo(() => ({ drawer, apps, grid, dragging, openFolder, announce, addCard }), [drawer, dragging, openFolder, addCard])
   return (
     <HomeContext value={context}>
       {children}
@@ -527,6 +571,28 @@ export function Home({ children }: { children: ReactNode }) {
           view.el!,
         )}
       {opened && <OpenFolder key={opened.id} {...opened} hidden={out} close={closeFolder} />}
+      {adding && <AppPicker mode="cards" close={() => setAdding(false)} />}
+      {spot && SpotItems && (
+        <DropdownMenu open onOpenChange={() => setSpot(undefined)}>
+          <DropdownMenuTrigger
+            aria-label="Desktop options"
+            style={{ position: 'fixed', left: spot.x, top: spot.y, width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
+          />
+          <DropdownMenuContent
+            data-home-menu
+            className="w-auto min-w-56 max-w-72"
+            align="start"
+            sideOffset={2}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              // Back to what had it, unless what was chosen took it.
+              if (document.activeElement === document.body && spot.was instanceof HTMLElement) spot.was.focus({ preventScroll: true })
+            }}
+          >
+            <SpotItems workspace={spot.key} close={() => setSpot(undefined)} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {menu && (
         <DropdownMenu
           open
@@ -545,13 +611,16 @@ export function Home({ children }: { children: ReactNode }) {
             }}
           />
           <DropdownMenuContent
-            className="w-72"
+            data-icon-menu
+            className="w-auto min-w-56 max-w-72"
             align="start"
             sideOffset={6}
             onCloseAutoFocus={(e) => {
               e.preventDefault()
               // The folder it opened, or the one its icon was in and is gone from, has the focus; else the icon does again.
               if (opened && focusFolder(opened.naming, menu.opener)) return
+              // What was chosen, a host's own shortcut among it, may have taken it.
+              if (document.activeElement !== document.body) return
               menu.opener.focus({ preventScroll: true })
               if (document.activeElement !== menu.opener) document.querySelector<HTMLElement>('[data-app-launcher]')?.focus({ preventScroll: true })
             }}

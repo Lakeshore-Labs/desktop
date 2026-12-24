@@ -8,15 +8,16 @@ import { Button } from './ui/button.tsx'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog.tsx'
 import type { Action, Of, Open } from './core/index.ts'
 import { Tile } from './tile.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon, iconTile } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
-import { drawnThings, FolderFace } from './folder.tsx'
+import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
 import { Content } from './content.tsx'
 import { WindowMenu } from './windows.tsx'
 import { PageButtons, usePage } from './window.tsx'
 import type { Rect } from './desktop.tsx'
+import { Badged, says, useBadge } from './badge.tsx'
 import { AppPicker, EditBar, Workspaces } from './arrange.tsx'
 
 // A full-screen view kept mounted: of a window, by its workspace and id.
@@ -74,6 +75,8 @@ export function Phone({ status }: { status?: ReactNode }) {
     document.addEventListener('click', remember, true)
     return () => document.removeEventListener('click', remember, true)
   }, [store])
+  const openIcon = useOpenIcon(),
+    badge = useBadge()
   // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
   const openFull = (of: Of) => {
     const s = store.getState(),
@@ -137,11 +140,11 @@ export function Phone({ status }: { status?: ReactNode }) {
                         data-icon-id={icon.id}
                         data-app-source="dock"
                         aria-haspopup="dialog"
-                        aria-label={`${icon.name}, folder`}
+                        aria-label={`${icon.name}, folder${says(badge(icon))}`}
                         onClick={() => openFolder(icon.id)}
                         className="desktop-app shrink-0"
                       >
-                        <FolderFace folder={icon} size="size-[52px]" />
+                        <FolderFace folder={icon} size="size-[52px]" badge={badge(icon)} />
                       </button>
                     )
                   const of = ofIcon(listed, icon)
@@ -155,11 +158,13 @@ export function Phone({ status }: { status?: ReactNode }) {
                       data-app-icon={entry?.id ?? ''}
                       data-icon-id={icon.id}
                       data-app-source="dock"
-                      aria-label={name}
-                      onClick={() => openFull(of)}
+                      aria-label={name + says(badge(icon))}
+                      onClick={() => openIcon(icon)}
                       className="desktop-app shrink-0"
                     >
-                      <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-[52px]" />
+                      <Badged badge={badge(icon)} size="size-[52px]">
+                        <Tile {...iconTile(listed, icon, of)} size="size-full" />
+                      </Badged>
                     </button>
                   )
                 })}

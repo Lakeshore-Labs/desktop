@@ -76,7 +76,7 @@ export function WallpaperPicker({ size }: { size: 'small' | 'large' }) {
         const s = store.getState()
         s.setSkin({ ...s.doc.skin, wallpaper: name })
       }}
-      className={`grid ${large ? 'grid-cols-3 gap-3 sm:grid-cols-5' : 'grid-cols-5 gap-1.5'}`}
+      className={`grid ${large ? 'grid-cols-3 gap-3 sm:grid-cols-5' : 'grid-cols-6 gap-1.5'}`}
     >
       {wallpapers.map((w) => {
         const on = w === wallpaper,

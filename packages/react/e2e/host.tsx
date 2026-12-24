@@ -2,12 +2,17 @@
 // `window.__desktop` before the page loads (its entries, its sidebars, its first document), and reads the store back
 // from `window.store`. No address is loaded: every window is drawn by a pane that says its address.
 import { createRoot } from 'react-dom/client'
-import { Appearance, createDesktopStore, Desktop, DropdownMenuItem, HomeIcon, IconMenu, type Document, type Entry, type FolderProps, type FolderTileProps, type IconMenuProps, type RendererProps } from '../src/index.ts'
+import { Appearance, createDesktopStore, Desktop, DropdownMenuItem, HomeIcon, HomeMenu, IconMenu, type Document, type Entry, type FolderProps, type FolderTileProps, type HomeMenuProps, type IconMenuProps, type RendererProps } from '../src/index.ts'
 import { Popover, PopoverContent, PopoverTrigger } from '../src/ui/popover.tsx'
 import '../example/index.css'
 
 type Asked = {
-  listed?: (Omit<Entry, 'renderer' | 'icon'> & { appearance?: boolean; glyph?: boolean })[]
+  listed?: (Omit<Entry, 'renderer' | 'icon' | 'shortcuts'> & {
+    appearance?: boolean
+    glyph?: boolean
+    /** One of no address is run: its id is added to `window.ran`. */
+    shortcuts?: { id: string; name: string; address?: string }[]
+  })[]
   sidebars?: { left?: { address: string }; right?: { address: string } }
   doc?: Document
   /** A host's own folder, tile and menu; or no folders. */
@@ -54,16 +59,23 @@ const parts = {
         <DropdownMenuItem>Share</DropdownMenuItem>
       </IconMenu>
     ),
+    homeMenu: (props: HomeMenuProps) => (
+      <HomeMenu {...props}>
+        <DropdownMenuItem>Refresh</DropdownMenuItem>
+      </HomeMenu>
+    ),
   },
-  none: { folder: null },
+  none: { folder: null, homeMenu: null },
 }
 
-const listed: Entry[] = (asked.listed ?? []).map(({ appearance, glyph, ...entry }) => ({
+const ran: string[] = []
+const listed: Entry[] = (asked.listed ?? []).map(({ appearance, glyph, shortcuts, ...entry }) => ({
   ...entry,
+  ...(shortcuts && { shortcuts: shortcuts.map(({ address, ...s }) => (address ? { ...s, address } : { ...s, run: () => void ran.push(s.id) })) }),
   renderer: appearance ? Appearance : Pane,
   // An icon of the entry's own, drawn where the desktop shows the entry.
   ...(glyph && { icon: <svg data-glyph={entry.id} viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg> }),
 }))
 const store = createDesktopStore({ fallback: asked.doc ?? { skin: {}, dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', windows: [], home: [] }] }, entries: listed })
-Object.assign(window, { store })
+Object.assign(window, { store, ran })
 createRoot(document.getElementById('root')!).render(<Desktop store={store} renderers={{}} sidebars={asked.sidebars} {...(asked.parts && parts[asked.parts])} />)

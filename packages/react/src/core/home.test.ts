@@ -202,3 +202,20 @@ test('a card whose page went to another address is found there, and its id stays
   const d = act(doc([], [card('c')]), { type: 'card', id: 'c', address: 'https://other.example/' })!.doc
   assert.equal(act(d, { type: 'add', to: { workspace: 'w1' }, thing: { kind: 'card', id: 'new', item: { address: 'https://other.example/' } } })!.id, 'c')
 })
+
+test('a shortcut is kept by its ids alone: of an entry, and with no item', () => {
+  const keep = (more: object) => parseDocument({ ...doc([], []), dock: [{ kind: 'icon', id: 's', ...more }] }).doc!.dock!.length
+  assert.equal(keep({ entry: 'notes', shortcut: 'new' }), 1)
+  assert.equal(keep({ shortcut: 'new' }), 0)
+  assert.equal(keep({ shortcut: 'new', item: { address: 'a' } }), 0)
+  assert.equal(keep({ entry: 'notes', shortcut: 'new', item: { address: 'a' } }), 0)
+})
+
+test('the app and each of its shortcuts are different icons; the same shortcut added again is the one there', () => {
+  const d = doc([], [{ kind: 'icon', id: 'a', entry: 'notes' }])
+  const add = (from: Document, id: string, shortcut: string) => act(from, { type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', id, entry: 'notes', shortcut } })!
+  const one = add(d, 's1', 'new').doc
+  assert.equal(one.workspaces[0].home.length, 2)
+  assert.equal(add(one, 's2', 'new').id, 's1')
+  assert.equal(add(one, 's2', 'find').doc.workspaces[0].home.length, 3)
+})

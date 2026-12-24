@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, iconTile, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -188,4 +188,42 @@ test("an app's icon is one icon however it is written: by its entry alone, or wi
   assert.equal(isIcon(listed, { ...app, id: 'j' }, written), true)
   assert.equal(isIcon(listed, file, app), false)
   assert.equal(isIcon(listed, file, { ...app, item: file.item }), true)
+})
+
+test("a shortcut's icon is named and drawn as the host gives it, is not the app itself, and is none once it is not offered", () => {
+  const run = () => {}
+  const notes: Entry = { id: 'notes', name: 'Notes', address: 'https://notes.test/', shortcuts: [{ id: 'new', name: 'New note', icon: 'new.png', address: 'https://notes.test/new' }, { id: 'sync', name: 'Sync', run }] }
+  const icon = (shortcut: string) => ({ kind: 'icon' as const, id: shortcut, entry: 'notes', shortcut })
+  assert.deepEqual(ofIcon([notes], icon('new')), { entry: 'notes', item: { address: 'https://notes.test/new', name: 'New note', icon: 'new.png' } })
+  assert.equal(ofIcon([notes], icon('sync'))?.item.name, 'Sync')
+  assert.equal(ofIcon([notes], icon('gone')), undefined)
+  // Its own picture, else its app's: the app's letter and colour where that has no artwork.
+  const tile = (id: string) => iconTile([notes], icon(id), ofIcon([notes], icon(id))!)
+  assert.deepEqual([tile('new').name, tile('new').tile], ['New note', 'new.png'])
+  assert.deepEqual([tile('sync').name, tile('sync').tile], ['Notes', undefined])
+  // A glyph of its own is drawn on its app's colour, in place of the app's artwork.
+  const drawn = [{ ...notes, color: 'gold', tile: 'notes.png', shortcuts: [{ id: 'new', name: 'New note', icon: 7, address: 'x:new' }] }]
+  const glyph = iconTile(drawn, icon('new'), ofIcon(drawn, icon('new'))!)
+  assert.deepEqual([glyph.color, glyph.icon, glyph.tile], ['gold', 7, undefined])
+  assert.equal(isApp([notes], icon('new')), false)
+  assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes', shortcut: 'new' }), true)
+  assert.equal(isIcon([notes], icon('new'), icon('sync')), false)
+  assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes' }), false)
+})
+
+test("a shortcut's relative address is read from its app's, as a manifest's is; any other is as given", () => {
+  const at = (app: string, address: string) =>
+    ofIcon([{ id: 'a', name: 'A', address: app, shortcuts: [{ id: 's', name: 'S', address }] }], { entry: 'a', shortcut: 's' })!.item.address
+  assert.equal(at('https://notes.test/app/', '/notes/new'), 'https://notes.test/notes/new')
+  assert.equal(at('https://notes.test/app/', 'new?x=1'), 'https://notes.test/app/new?x=1')
+  assert.equal(at('https://notes.test/app/', 'desktop:new'), 'desktop:new')
+  assert.equal(at('desktop:notes', '/new'), '/new')
+})
+
+test('a file saved with no entry is the one saved with the entry that owns it', () => {
+  const listed: Entry[] = [{ id: 'files:Home', name: 'Home', address: 'files:/Home', scope: 'files:/Home/' }]
+  const file = { kind: 'icon' as const, id: 'i', item: { address: 'files:/Home/a.txt', name: 'a.txt' } }
+  assert.equal(isIcon(listed, file, { ...file, entry: 'files:Home' }), true)
+  assert.equal(isIcon(listed, { ...file, entry: 'files:Home' }, file), true)
+  assert.equal(isIcon(listed, file, { ...file, entry: 'other' }), false)
 })

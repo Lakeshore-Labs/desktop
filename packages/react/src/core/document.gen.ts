@@ -59,7 +59,7 @@ export interface Skin {
   [k: string]: string
 }
 /**
- * An icon on Home or in the dock. With an entry alone it is that app itself, opened at the entry's address as the host gives it now; with an item it is a file or a link, of the entry that owns its address where one does.
+ * An icon on Home or in the dock. With an entry alone it is that app itself, opened at the entry's address as the host gives it now; with an item it is a file or a link, of the entry that owns its address where one does; with an entry and a shortcut it is that shortcut of the app, whose name, picture and doing are the host's.
  *
  * This interface was referenced by `Document`'s JSON-Schema
  * via the `definition` "icon".
@@ -75,6 +75,10 @@ export interface Icon {
    */
   entry?: string
   item?: Item
+  /**
+   * The id of one of the entry's shortcuts.
+   */
+  shortcut?: string
   cells?: Cells
 }
 /**

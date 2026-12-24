@@ -122,6 +122,34 @@ test('the card picker opens over the workspaces, not over a sidebar', async ({ p
   expect(await picker.evaluate((d) => d.closest('[data-overlay]') === null)).toBe(true)
 })
 
+for (const shell of ['classic', 'island'])
+  test(`the Control Center goes as the desktop is set to be edited, and no icon is under the edit bar: ${shell}`, async ({ page }) => {
+    await desktop(page, {
+      listed: [notes],
+      doc: { skin: { shell }, dock: [], workspaces: [{ id: '1', windows: [], home: [{ kind: 'icon', id: 'n', entry: 'notes', cells: { desktop: { x: 0, y: 0, w: 1, h: 1 } } }] }] },
+    })
+    await page.getByRole('button', { name: 'Control Center' }).click()
+    await page.getByRole('button', { name: 'Edit desktop' }).click()
+    await expect(page.getByRole('button', { name: 'Edit desktop' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Done editing' })).toHaveCount(0)
+    const bar = await box(page, '.home-edit-controls'),
+      icon = await box(page, '[data-icon-id=n]')
+    expect(bar.y).toBeGreaterThan(icon.y + icon.height)
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(page.locator('.home-edit-controls')).toHaveCount(0)
+  })
+
+test("a running app's label in the dock is its name alone", async ({ page }) => {
+  await desktop(page, {
+    listed: [notes],
+    doc: { skin: { shell: 'classic' }, dock: [{ kind: 'icon', id: 'd', entry: 'notes' }], workspaces: [{ id: '1', windows: [], home: [] }] },
+  })
+  await page.locator('[data-icon-id=d]').click()
+  const running = page.getByRole('button', { name: `${notes.name}, running` })
+  await running.hover()
+  expect(await running.evaluate((b) => getComputedStyle(b, '::after').content)).toBe(JSON.stringify(notes.name))
+})
+
 test("a sidebar's form is chosen in the Control Center and kept", async ({ page }) => {
   await desktop(page, { listed: [notes], sidebars: { right: { address: notes.address } } })
   await page.getByRole('button', { name: 'Control Center' }).click()

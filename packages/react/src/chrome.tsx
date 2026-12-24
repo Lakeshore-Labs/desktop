@@ -27,12 +27,13 @@ import { QUICK, reduced } from './animate.ts'
 import { insetsFor, STRIP, type Layout } from './shell.ts'
 import { PortalContext, useDesktop, useWorkspace } from './store.ts'
 import { EditBar, Workspaces } from './arrange.tsx'
+import { Badge, Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
-import { drawnThings, FolderFace } from './folder.tsx'
-import type { Folder } from './core/index.ts'
+import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
+import type { Folder, Icon } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
-import { Ellipsis, PanelLeft, PanelRight } from 'lucide-react'
-import { entryOf, iconOpen, isApp, listedItem, nameOf, ofIcon, type Entry } from './listed.ts'
+import { Check, Ellipsis, LayoutGrid, PanelLeft, PanelRight, Plus, Search } from 'lucide-react'
+import { entryOf, isApp, listedItem, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
 import type { Of } from './core/workspace.ts'
 import { variantOf, sidebarVariants, sidebarName, sides, type SidebarVariant } from './sidebars.ts'
 
@@ -230,10 +231,15 @@ const sliders = (
 
 // The Control Center's button and its panel in a popover, for a shell with a bar.
 function ControlCenter() {
-  const { shell, controlCenter } = useDesktop()
+  const { shell, controlCenter, editing } = useDesktop()
+  const [open, setOpen] = useState(false)
+  // Out of the way of the desktop it set to be edited.
+  useEffect(() => {
+    if (editing) setOpen(false)
+  }, [editing])
   if (controlCenter === null) return null
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -247,6 +253,8 @@ function ControlCenter() {
       <PopoverContent
         side={({ top: 'bottom', bottom: 'top', left: 'right', island: 'bottom' } as const)[shell.layout.bar]}
         align="end"
+        sideOffset={8}
+        collisionPadding={8}
         className="max-h-(--radix-popover-content-available-height) w-[min(40rem,calc(100vw-1rem))] max-w-(--radix-popover-content-available-width) overflow-y-auto overscroll-contain p-3"
       >
         {controlCenter ?? <ControlPanel />}
@@ -256,10 +264,10 @@ function ControlCenter() {
 }
 
 const choice = (on: boolean) =>
-  `flex flex-col items-center gap-1 rounded-[10px] p-1.5 text-[11px] font-medium transition-colors ${on ? 'bg-primary/15 text-foreground ring-1 ring-primary/60' : 'text-muted-foreground ring-1 ring-foreground/[.06] hover:bg-foreground/[.06] hover:text-foreground'}`
-const heading = 'text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground'
+  `flex flex-col items-center gap-1.5 rounded-[calc(var(--menu-r)*.7)] p-1.5 text-[11px] font-medium transition-colors ${on ? 'bg-background text-foreground shadow-sm ring-2 ring-primary' : 'text-muted-foreground hover:bg-foreground/[.06] hover:text-foreground'}`
+const heading = 'text-[13px] font-medium text-foreground'
 const module =
-  'flex flex-col gap-2 rounded-[calc(var(--menu-r)*.8)] bg-foreground/[.05] p-2.5 ring-1 ring-foreground/[.06]'
+  'flex flex-col gap-2.5 rounded-[calc(var(--menu-r)*.9)] bg-foreground/[.04] p-3'
 // The Control Center's panel, the library's: the workspaces, the wallpaper and edit mode in one column, the shell, its
 // look and the sidebar in the other, in modules of their own; children, the host's own modules, follow in the second.
 // One column where the panel is narrow, by its own width: the island and a host's own Control Center size it, not
@@ -282,7 +290,7 @@ export function ControlPanel({ children }: { children?: ReactNode }) {
     setDocument((d) => reorder(d, from, to))
   }
   const round =
-    'size-7 rounded-full border border-foreground/10 bg-background/60 text-foreground hover:bg-foreground/10'
+    'grid size-7 place-items-center rounded-full bg-foreground/[.06] text-foreground hover:bg-foreground/[.12]'
   return (
     <div className="@container text-foreground">
       <div className="grid gap-2 @xl:grid-cols-2 @xl:items-start">
@@ -294,7 +302,7 @@ export function ControlPanel({ children }: { children?: ReactNode }) {
               <div className="flex gap-1">
                 {keys.length < MAX_WORKSPACES && (
                   <button type="button" aria-label="Add a workspace" className={round} onClick={() => setDocument((d) => addWorkspace(d, store.getState().next.id))}>
-                    +
+                    <Plus aria-hidden className="size-4" />
                   </button>
                 )}
                 {keys.length > 1 && (
@@ -316,7 +324,7 @@ export function ControlPanel({ children }: { children?: ReactNode }) {
                   type="button"
                   data-workspace={n}
                   aria-current={n === shown || undefined}
-                  className={`h-8 min-w-10 touch-none rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors ${n === shown ? 'bg-primary text-primary-foreground shadow-[0_2px_10px_-2px_var(--primary)]' : 'bg-background/60 text-foreground ring-1 ring-foreground/10 hover:bg-foreground/10'}`}
+                  className={`h-8 min-w-10 touch-none rounded-full px-3 text-[13px] font-semibold tabular-nums transition-colors ${n === shown ? 'bg-primary text-primary-foreground shadow-[0_2px_10px_-2px_var(--primary)]' : 'bg-foreground/[.06] text-foreground hover:bg-foreground/[.12]'}`}
                   onPointerDown={(e) => {
                     dragged.current = false
                     e.currentTarget.setPointerCapture(e.pointerId)
@@ -338,11 +346,12 @@ export function ControlPanel({ children }: { children?: ReactNode }) {
             </section>
           )}
           <Button
-            variant={editing ? 'default' : 'secondary'}
+            variant={editing ? 'default' : 'ghost'}
             aria-pressed={editing}
-            className="rounded-full"
+            className={`h-10 rounded-[calc(var(--menu-r)*.9)] ${editing ? '' : 'bg-foreground/[.07] hover:bg-foreground/[.12]'}`}
             onClick={() => setEditing(!editing)}
           >
+            {editing ? <Check aria-hidden /> : <LayoutGrid aria-hidden />}
             {editing ? 'Done editing' : 'Edit desktop'}
           </Button>
         </div>
@@ -674,21 +683,24 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
   const { listed, shell, store, folder: folders } = useDesktop(),
     { openFolder } = useContext(HomeContext)!,
     list = shell.layout.list
-  const { ws, front, dispatch } = useWorkspace()
-  const open = useOpen()
+  const { ws, front } = useWorkspace()
+  const open = useOpen(),
+    openIcon = useOpenIcon(),
+    badgeIn = useBadge()
   // Open: a window of it, not a card on Home, which a click on the entry does not bring forward.
   const isOpen = (l: Entry) => ws.windows.some((o) => o.entry === l.id)
   // One dock for the whole desktop (doc.dock), as macOS, Windows and GNOME have one across their desktops.
   const dock = useStore(store, (s) => s.visible.dock) ?? [],
     icons = list === 'pinned' ? drawnThings(dock, folders !== null) : []
   // `app` where the button is the app itself: what is running, and in front, is an app and not one of its files.
-  const shown: ({ key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry } | Folder)[] = [
-    ...icons.flatMap((icon): (Folder | { key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry })[] => {
+  type Shown = { key: string; icon?: Icon; of: Of; name: string; entry?: Entry; app?: Entry }
+  const shown: (Shown | Folder)[] = [
+    ...icons.flatMap((icon): (Shown | Folder)[] => {
       if (icon.kind === 'folder') return [icon]
       const of = ofIcon(listed, icon)
       if (!of) return []
       const entry = entryOf(listed, of)
-      return [{ key: icon.id, id: icon.id, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
+      return [{ key: icon.id, icon, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
     }),
     ...listed
       .filter((l) => isOpen(l) && !icons.some((i) => i.kind === 'icon' && isApp(listed, i) && i.entry === l.id))
@@ -712,7 +724,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               data-app-source="dock"
               data-magnify
               aria-haspopup="dialog"
-              aria-label={`${it.name}, folder`}
+              aria-label={`${it.name}, folder${says(badgeIn(it))}`}
               onClick={() => openFolder(it.id)}
               style={shell.layout.items === 'strips' ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
               className={
@@ -727,31 +739,32 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
                   className={`app-strip relative bg-foreground opacity-40 transition-all group-hover:opacity-100 ${vertical ? 'h-full w-1 group-hover:w-2' : 'h-1 w-full group-hover:h-2'}`}
                 />
               ) : (
-                <FolderFace folder={it} size="size-(--tile)" />
+                <FolderFace folder={it} size="size-(--tile)" badge={badgeIn(it)} />
               )}
             </button>
           )
-        const { key, id, of, name, entry, app } = it
+        const { key, icon, of, name, entry, app } = it
         const on = !!app && isOpen(app),
           isFront = !!app && front?.entry === app.id,
-          strip = shell.layout.items === 'strips'
+          strip = shell.layout.items === 'strips',
+          badge = app && badgeIn(app.id)
         const mark = place === 'bar' ? (vertical ? 'left-0' : 'bottom-0') : vertical ? '-left-1.5' : '-bottom-1.5'
         return (
           <button
             key={key}
             type="button"
             data-app-icon={entry?.id ?? ''}
-            data-icon-id={id}
+            data-icon-id={icon?.id}
             data-app-source={list === 'pinned' ? 'dock' : 'open'}
             data-entry={app?.id}
             data-magnify
             // Running in its name, as VoiceOver says of a Dock item; the front one is the current one.
-            aria-label={on ? `${name}, running` : name}
+            aria-label={`${name}${on ? ', running' : ''}${says(badge)}`}
+            data-name={name}
             aria-current={isFront || undefined}
             onClick={() => {
-              if (app) return open(app)
-              dispatch(iconOpen(listed, ws.windows, of, { w: view.w, h: view.h }))
-              turnOverview(store, false)
+              if (app) open(app)
+              else if (icon) openIcon(icon)
             }}
             style={strip ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
             className={
@@ -760,6 +773,8 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
                 : `relative flex shrink-0 items-center justify-center ${place === 'bar' ? 'h-(--item-h) w-[calc(var(--tile)+12px)] rounded-(--item-r) hover:bg-foreground/10' : ''}`
             }
           >
+            {/* A strip is too thin for a number. */}
+            {strip && <Badge badge={badge && true} />}
             {strip ? (
               <span
                 aria-hidden
@@ -771,7 +786,9 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               />
             ) : (
               <>
-                <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-(--tile)" />
+                <Badged badge={badge} size="size-(--tile)">
+                  <Tile {...iconTile(listed, icon ?? {}, of)} size="size-full" />
+                </Badged>
                 {on && <span aria-hidden className={`absolute size-1 rounded-full bg-foreground/70 ${mark}`} />}
               </>
             )}
@@ -791,7 +808,8 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   const { listed, shell } = useDesktop()
   const open = useOpen()
   const portal = useContext(PortalContext) ?? view.el
-  const grid = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null),
+    badgeIn = useBadge()
   useLayoutEffect(() => {
     if (inside && !reduced())
       animate(
@@ -824,13 +842,16 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   // Found by name (Command, cmdk): the arrow keys move the highlighted entry, Enter opens it, and a name beginning with
   // what is typed comes first.
   const field = (
+    <span className={`relative flex shrink-0 items-center ${screen ? 'mb-10 w-80 max-w-[calc(100%-2rem)] text-white' : island ? 'm-3 mb-2 min-w-0 flex-1' : 'm-3'}`}>
+    <Search aria-hidden className="pointer-events-none absolute left-3.5 size-4 opacity-60" />
     <CommandInput
       autoFocus={!island}
       onClick={(e) => e.stopPropagation()}
       placeholder={shell.labels?.search ?? 'Search'}
       aria-label="Search"
-      className={`shrink-0 ${screen ? 'mb-10 w-72 border-white/25 bg-white/15 text-white placeholder:text-white/60' : island ? 'm-3 mb-2 h-10 w-auto min-w-0 flex-1 rounded-full border-0 bg-foreground/[.07] px-4 text-[15px] shadow-none' : 'm-3 w-auto'}`}
+      className={`w-full min-w-0 border-0 pl-10 text-[15px] shadow-none ${island ? 'h-10 rounded-full' : 'h-11 rounded-[calc(var(--menu-r)*.9)]'} ${screen ? 'bg-white/15 text-white placeholder:text-white/60 focus-visible:ring-white/30' : 'bg-foreground/[.07]'}`}
     />
+    </span>
   )
   const entries = (
     <CommandList
@@ -846,11 +867,13 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           onSelect={() => pick(l)}
           data-app-icon={l.id}
           data-app-source="drawer"
-          aria-label={l.name}
-          className={`group flex items-center rounded-(--item-r) ${panel ? 'gap-3 px-3 py-2 text-left text-sm hover:bg-foreground/[.06]' : 'flex-col gap-2 p-2 text-center font-medium'} ${screen ? 'text-[13px] text-white data-[selected=true]:bg-white/15' : panel ? '' : island ? 'rounded-2xl text-[12px] hover:bg-foreground/[.07]' : 'text-[12px] hover:bg-foreground/[.05]'}`}
+          aria-label={l.name + says(badgeIn(l.id))}
+          className={`group flex items-center ${panel ? 'rounded-(--item-r)' : 'rounded-[calc(var(--item-r)*2)]'} ${panel ? 'gap-3 px-3 py-2 text-left text-sm hover:bg-foreground/[.06]' : 'flex-col gap-2 p-2 text-center font-medium'} ${screen ? 'text-[13px] text-white data-[selected=true]:bg-white/15' : panel ? '' : island ? 'text-[12px] hover:bg-foreground/[.07]' : 'text-[12px] hover:bg-foreground/[.05]'}`}
         >
           <span className="transition-transform group-hover:scale-105">
-            <Tile {...l} size={screen ? 'size-[84px]' : panel ? 'size-7' : island ? 'size-12' : 'size-11'} />
+            <Badged badge={badgeIn(l.id)} size={screen ? 'size-[84px]' : panel ? 'size-7' : island ? 'size-12' : 'size-11'}>
+              <Tile {...l} size="size-full" />
+            </Badged>
           </span>
           <span
             className={`line-clamp-1 ${island ? 'w-full' : ''} ${screen ? '[text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`}
@@ -893,7 +916,7 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           onClick={screen ? close : undefined}
           className={`pop-in fixed z-50 flex flex-col outline-none ${screen ? 'inset-0 items-center bg-black/30 backdrop-blur-3xl' : 'surface-blur overflow-hidden border border-(--surface-border) bg-(--menu-bg) text-foreground shadow-2xl'} ${panel ? 'w-[380px] max-w-[calc(100%-16px)] border-y-0 border-l-0' : screen ? '' : 'w-[460px] rounded-(--menu-r)'}`}
         >
-          <Command filter={byName} loop label="Launcher" className={`min-h-0 ${screen ? 'items-center' : ''}`}>
+          <Command filter={byName} loop label="Launcher" className={`min-h-0 ${screen ? 'items-center pt-1' : ''}`}>
             {field}
             {entries}
           </Command>
@@ -931,6 +954,10 @@ function Island({
           : notice !== undefined
             ? 'notice'
             : 'rest'
+  // Out of the way of the desktop it set to be edited, for Done.
+  useEffect(() => {
+    if (editing) setControl(false)
+  }, [editing])
   const grown = showing === 'launcher' || showing === 'control'
   const shrink = () => {
     setControl(false)

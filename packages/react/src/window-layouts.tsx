@@ -134,7 +134,9 @@ export function WindowLayouts({ id, name, geometry, zoom }: { id: string; name: 
       <PopoverContent
         aria-label={`Arrange ${name}`}
         side="bottom"
-        align="end"
+        // Under the button, at whichever end of the title bar the shell has it.
+        align="center"
+        collisionPadding={8}
         className="w-72 p-3"
         onOpenAutoFocus={(e) => {
           if (!keyboard.current) e.preventDefault()
@@ -147,13 +149,13 @@ export function WindowLayouts({ id, name, geometry, zoom }: { id: string; name: 
           if (keyboard.current) anchor.current?.querySelector('button')?.focus({ preventScroll: true })
         }}
       >
-        <p className="mb-3 text-xs font-medium text-muted-foreground">Arrange windows</p>
+        <p className="mb-3 text-[13px] font-medium">Arrange windows</p>
         <div className="grid grid-cols-2 gap-3" onPointerLeave={hide}>
           {layouts.map(([layout, label]) => {
             let at = 0
             return (
               <div key={layout}>
-                <div className="flex h-16 gap-1 rounded-md bg-muted/50 p-1" role="group" aria-label={label}>
+                <div className="flex h-16 gap-1 rounded-lg bg-foreground/[.05] p-1" role="group" aria-label={label}>
                   {presets[layout].map((rows, col) => (
                     <div key={col} className="flex min-w-0 flex-1 flex-col gap-1">
                       {Array.from({ length: rows }, (_, row) => {
@@ -163,7 +165,7 @@ export function WindowLayouts({ id, name, geometry, zoom }: { id: string; name: 
                             key={row}
                             type="button"
                             aria-label={`${label}, position ${index + 1}`}
-                            className="min-h-0 flex-1 rounded-sm border border-foreground/15 bg-foreground/10 transition-colors hover:border-primary hover:bg-primary/35 focus-visible:outline-2 focus-visible:outline-primary"
+                            className="min-h-0 flex-1 rounded-[5px] bg-foreground/15 transition-colors hover:bg-primary focus-visible:outline-2 focus-visible:outline-primary"
                             onPointerEnter={() => preview(layout, col, row)}
                             onFocus={() => preview(layout, col, row)}
                             onBlur={hide}

@@ -129,6 +129,11 @@ and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage
   its entry, else by its scheme: `frame` for `https:`, the `mcp` renderer for `ui:`, or a component of your own.
   A renderer of your own can put its own controls (a Save button, say) in its window's title bar by rendering
   them inside `<WindowActions>`.
+- **Shortcuts.** An entry may offer actions of its own, listed first in its icon's menu and dragged out of it to Home:
+  `shortcuts: [{ id: 'new', name: 'New note', address: '/notes/new' }, { id: 'sync', name: 'Sync now', run: () => sync() }]`.
+  Its `icon`, where it has one, is an image's address or a glyph, as `<SquarePen />`.
+- **Badges.** What waits in an app is shown on its icon wherever it stands, and a folder adds up its apps':
+  `store.getState().setBadge('chat', 3)`, `true` for a dot, 0 to take it away, as the web's `navigator.setAppBadge`.
 - **What may load.** `frame` loads only http(s) addresses inside a listed entry's scope and never one at the
   desktop's own origin, in a fixed sandbox.
 - **The document.** One JSON document holds the skin, the dock and the workspaces with their windows, cards,

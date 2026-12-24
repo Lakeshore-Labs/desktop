@@ -8,6 +8,7 @@ import { wallpaperNamed, type Wallpaper } from './wallpaper.ts'
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from 'react'
 import type { ComponentType } from 'react'
 import type { FolderProps, FolderTileProps } from './folder.tsx'
+import type { HomeMenuProps } from './home-menu.tsx'
 import type { IconMenuProps } from './icon-menu.tsx'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import {
@@ -26,6 +27,7 @@ import {
   visibleWorkspace,
   newId,
   normalize,
+  type Listed,
 } from './core/index.ts'
 import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
@@ -69,6 +71,11 @@ export type DesktopStore = StoreApi<{
   capture(item: Item): string | undefined
   /** The host's entries. A list equal to the one held, entry by entry, changes nothing. */
   setListed(listed: Entry[]): void
+  /** What waits in each app, by its entry's id: a number, or true for a dot. Never saved. */
+  badges: Badges
+  /** Sets an app's badge, as `navigator.setAppBadge` does: a number, or true for a dot; 0 or none takes it away. Apart from
+   * the entries, so one that changes often changes nothing else: an open menu stays, and a drag goes on. */
+  setBadge(entry: string, badge?: number | true): void
   /** The sidebars as drawn: the app the host puts in each side, with what the document keeps of it. */
   sidebars: Partial<Record<Side, Shown>>
   /** The apps the host puts in the sidebars, by side; the same again changes nothing. Never saved: a document from
@@ -110,6 +117,9 @@ export type DesktopStore = StoreApi<{
   replace(document: unknown): Document | undefined
 }>
 
+/** By an entry's id. */
+export type Badges = Record<string, number | true>
+
 export const windowAt = (s: { doc: Document }, workspace: string, id: string) =>
   s.doc.workspaces.find((w) => w.id === workspace)?.windows.find((o) => o.id === id)
 
@@ -148,13 +158,14 @@ function loaded(raw: unknown): Document | undefined {
 }
 
 // Whether two entries are the same, field by field, their artwork picture by picture: a list given again unchanged changes
-// nothing, and one changed in place is taken as changed against the store's own copy. Its glyph (a React element) and
-// its renderer (a component) are compared by identity, as React compares a prop: a host gives the same objects while
+// nothing, and one changed in place is taken as changed against the store's own copy. Its glyph (a React element), its renderer
+// (a component) and what a shortcut runs are compared by identity, as React compares a prop: a host gives the same objects while
 // they are the same (made once, or memoised), and a new one is taken as a change.
 const sameEntry = (a: Entry, b: Entry) => {
-  const { icons: ai, ...ar } = a,
-    { icons: bi, ...br } = b
-  return shallowEqual(ar, br) && ai?.length === bi?.length && (ai ?? []).every((x, i) => shallowEqual(x, bi![i]))
+  const { icons: ai, shortcuts: as, ...ar } = a,
+    { icons: bi, shortcuts: bs, ...br } = b
+  const same = <T,>(x: T[] = [], y: T[] = []) => x.length === y.length && x.every((v, i) => shallowEqual(v, y[i]))
+  return shallowEqual(ar, br) && same(ai, bi) && same(as, bs)
 }
 
 // Whether a window, card or icon of the document, open, closed or kept, has the id.
@@ -174,11 +185,14 @@ export function createDesktopStore({
 }: { document?: unknown; fallback?: Document; entries?: Entry[] } = {}): DesktopStore {
   // The host's default is checked as a document kept somewhere is: what breaks the schema, or an id taken twice, goes.
   const first = loaded(given) ?? loaded(fallback) ?? structuredClone(empty)
-  // Whether an entry is listed, and what is shown, for the entries' ids: made anew only when those change.
+  // Whether an entry is listed, and what is shown, for the entries' ids and their shortcuts': made anew only when those change.
   // The store's own copy of the entries, as of the document: a host changing its objects afterwards changes nothing here.
-  const own = (listed: Entry[]) => listed.map((l) => ({ ...l, ...(l.icons && { icons: l.icons.map((i) => ({ ...i })) }) }))
-  let ids = new Set(entries.map((l) => l.id)),
-    shown = visibleOf((entry) => ids.has(entry))
+  const own = (listed: Entry[]) => listed.map((l) => ({ ...l, ...(l.icons && { icons: l.icons.map((i) => ({ ...i })) }), ...(l.shortcuts && { shortcuts: l.shortcuts.map((s) => ({ ...s })) }) }))
+  const idOf = (entry: string, shortcut?: string) => JSON.stringify([entry, shortcut])
+  const idsOf = (listed: Entry[]) => new Set(listed.flatMap((l) => [idOf(l.id), ...(l.shortcuts ?? []).map((s) => idOf(l.id, s.id))]))
+  const isListed: Listed = (entry, shortcut) => ids.has(idOf(entry, shortcut))
+  let ids = idsOf(entries),
+    shown = visibleOf(isListed)
   // The apps the host puts in the sidebars (<Desktop sidebars>): the host's, as the entries are, never saved.
   let hostSidebars: Partial<Record<Side, Item>> = {}
   // Every document set is set with what is shown of it, its sidebars as drawn, and a new page past the last made ready
@@ -221,7 +235,7 @@ export function createDesktopStore({
     const { doc, next: ready }: ReturnType<DesktopStore['getState']> = store.getState(),
       past = n === doc.workspaces.length,
       ws = past ? ready : doc.workspaces[n]
-    const result = evaluate(ws, (entry) => ids.has(entry), a, newId)
+    const result = evaluate(ws, isListed, a, newId)
     if (!result) return
     const { ws: next, id } = result
     if (next === ws) return { ws, next, id }
@@ -248,6 +262,7 @@ export function createDesktopStore({
   const store = createStore<ReturnType<DesktopStore['getState']>>()((set, get) => ({
     ...documented(first),
     listed: own(entries),
+    badges: {},
     shown: 0,
     editing: false,
     narrow: false,
@@ -257,13 +272,18 @@ export function createDesktopStore({
     setListed(listed) {
       const was = get().listed
       if (listed.length === was.length && listed.every((l, i) => sameEntry(l, was[i]))) return
-      const next = new Set(listed.map((l) => l.id))
+      const next = idsOf(listed)
       // A name or a picture changed draws nothing new of the document: what is shown is kept while the ids are.
       if (next.size !== ids.size || [...next].some((id) => !ids.has(id))) {
         ids = next
-        shown = visibleOf((entry) => ids.has(entry))
+        shown = visibleOf(isListed)
       }
       set({ listed: own(listed), visible: shown.document(get().doc) })
+    },
+    setBadge(entry, given) {
+      const badge = given === true ? true : given && given >= 1 ? Math.floor(given) : undefined
+      const { [entry]: was, ...rest } = get().badges
+      if (was !== badge) set({ badges: badge === undefined ? rest : { ...rest, [entry]: badge } })
     },
     setSidebars(given) {
       const next = Object.fromEntries(sides.flatMap((side) => (given[side] ? [[side, { ...given[side] }]] : []))) as Partial<
@@ -317,7 +337,7 @@ export function createDesktopStore({
       const to = 'to' in a && 'workspace' in a.to && a.to.workspace === next.id
       if (to && doc.workspaces.length >= MAX_WORKSPACES) return
       const base = to ? { ...doc, workspaces: [...doc.workspaces, next] } : doc,
-        done = reduceHome(base, a, (entry) => ids.has(entry))
+        done = reduceHome(base, a, isListed)
       if (!done) return
       if (done.doc !== base) {
         if (!roundTrips(done.doc)) return
@@ -331,7 +351,7 @@ export function createDesktopStore({
         a = n >= 0 ? filled(given) : undefined
       const e = a && !sidebarOf(a) ? evaluated(n, a) : undefined
       // A copy: what the caller does with it changes nothing saved.
-      return e?.d && structuredClone(visibleWorkspace(e.next, (entry) => ids.has(entry)))
+      return e?.d && structuredClone(visibleWorkspace(e.next, isListed))
     },
     moveToWorkspace(fromKey, toKey, what) {
       const from = indexOf(fromKey),
@@ -393,6 +413,7 @@ export const DesktopContext = createContext<
       folder?: ComponentType<FolderProps> | null
       folderTile?: ComponentType<FolderTileProps>
       iconMenu?: ComponentType<IconMenuProps>
+      homeMenu?: ComponentType<HomeMenuProps> | null
     }
   | undefined
 >(undefined)

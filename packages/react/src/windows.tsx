@@ -2,6 +2,7 @@ import { view } from './view.ts'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
+import { AppWindow, ArrowRightToLine, History, LayoutGrid, Move, Plus, RotateCcw, Scaling, SquarePlus, X } from 'lucide-react'
 import { Button } from './ui/button.tsx'
 import {
   DropdownMenu,
@@ -83,8 +84,8 @@ export function WindowCommands({
     <>
       {self && keyboard && (
         <>
-          <DropdownMenuItem onSelect={keyboard.move}>Move</DropdownMenuItem>
-          <DropdownMenuItem onSelect={keyboard.resize}>Resize</DropdownMenuItem>
+          <DropdownMenuItem onSelect={keyboard.move}><Move />Move</DropdownMenuItem>
+          <DropdownMenuItem onSelect={keyboard.resize}><Scaling />Resize</DropdownMenuItem>
         </>
       )}
       {self &&
@@ -92,21 +93,25 @@ export function WindowCommands({
           (w, at) =>
             w.id !== workspace && (
               <DropdownMenuItem key={`to:${w.id}`} onSelect={() => moveTo(w.id)}>
+                <ArrowRightToLine />
                 Move to {w.name || `Workspace ${at + 1}`}
               </DropdownMenuItem>
             ),
         )}
       {self && doc.workspaces.length < MAX_WORKSPACES && (
-        <DropdownMenuItem onSelect={() => moveTo(store.getState().next.id)}>Move to a new workspace</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => moveTo(store.getState().next.id)}><SquarePlus />Move to a new workspace</DropdownMenuItem>
       )}
       {self && <DropdownMenuSeparator />}
-      {entry?.multiple && <DropdownMenuItem onSelect={() => action('open')}>New window</DropdownMenuItem>}
+      {entry?.multiple && <DropdownMenuItem onSelect={() => action('open')}><Plus />New window</DropdownMenuItem>}
       {windows.map(({ o, at, key }) => {
         const subtitle = [o.detail, key !== workspace && `Workspace ${at + 1}`, o.minimised && 'Minimised'].filter(Boolean)
         return (
-          <DropdownMenuItem key={o.id} className="flex-col items-start" onSelect={() => focus(key, o.id)}>
-            <span className="truncate">{o.title || nameOf(listed, o)}</span>
-            {subtitle.length > 0 && <small className="block text-muted-foreground">{subtitle.join(' · ')}</small>}
+          <DropdownMenuItem key={o.id} onSelect={() => focus(key, o.id)}>
+            <AppWindow />
+            <span className="min-w-0">
+              <span className="block truncate">{o.title || nameOf(listed, o)}</span>
+              {subtitle.length > 0 && <small className="block truncate font-normal text-muted-foreground">{subtitle.join(' · ')}</small>}
+            </span>
           </DropdownMenuItem>
         )
       })}
@@ -118,11 +123,12 @@ export function WindowCommands({
             finish()
           }}
         >
+          <LayoutGrid />
           Show all windows
         </DropdownMenuItem>
       )}
       {previous.length > 0 && (
-        <DropdownMenuItem onSelect={() => action('resume')}>Restore previous windows</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => action('resume')}><RotateCcw />Restore previous windows</DropdownMenuItem>
       )}
       {recent.length > 0 && (
         <>
@@ -130,9 +136,12 @@ export function WindowCommands({
           <DropdownMenuLabel>Recently closed</DropdownMenuLabel>
           <div className="max-h-40 overflow-auto">
             {recent.map((o) => (
-              <DropdownMenuItem key={o.id} className="flex-col items-start" onSelect={() => action('restore', o.id)}>
-                {o.title || nameOf(listed, o)}
-                {o.detail && <small className="block text-muted-foreground">{o.detail}</small>}
+              <DropdownMenuItem key={o.id} onSelect={() => action('restore', o.id)}>
+                <History />
+                <span className="min-w-0">
+                  <span className="block truncate">{o.title || nameOf(listed, o)}</span>
+                  {o.detail && <small className="block truncate font-normal text-muted-foreground">{o.detail}</small>}
+                </span>
               </DropdownMenuItem>
             ))}
           </div>
@@ -146,7 +155,8 @@ export function WindowCommands({
             finish()
           }}
         >
-          Close all {name} windows here
+          <X />
+          <span className="truncate">Close all {name} windows here</span>
         </DropdownMenuItem>
       )}
     </>

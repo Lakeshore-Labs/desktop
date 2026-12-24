@@ -6,8 +6,9 @@ import { Dialog } from 'radix-ui'
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Folder, HomeThing, Icon } from './core/index.ts'
+import { Badge, Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf, iconTile } from './listed.ts'
 import { turnOverview } from './overview.tsx'
 import { keyAt, useDesktop, useNarrow, windowAt } from './store.ts'
 import { Tile } from './tile.tsx'
@@ -22,13 +23,18 @@ export type FolderTileProps = { folder: Folder; icons: Icon[]; size: string }
 export const drawnThings = <T extends HomeThing>(things: T[], folders: boolean): (T | Icon)[] =>
   folders ? things : things.flatMap((t): (T | Icon)[] => (t.kind === 'folder' ? t.icons : [t]))
 
-/** Opens what an icon is of on the workspace shown: its window there brought forward, else a new one; full screen on a phone. */
+/** Does what an icon does: a shortcut the host runs is run, and nothing else; else what it is of is opened on the workspace
+ * shown, its window there brought forward, else a new one; full screen on a phone. */
 export function useOpenIcon() {
   const { store, listed } = useDesktop()
   return (icon: Icon) => {
     const of = ofIcon(listed, icon),
       s = store.getState()
     if (!of) return
+    const shortcut = shortcutOf(listed, icon)
+    if (shortcut && 'run' in shortcut) return shortcut.run()
+    // The window is the app's, at the shortcut's address: the shortcut's name and picture are not the window's.
+    if (shortcut) of.item = { address: of.item.address }
     const done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, s.visible.workspaces[s.shown]?.windows ?? [], of, { w: view.w, h: view.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
     if (!s.narrow) turnOverview(store, false)
@@ -64,7 +70,8 @@ export function Remove({ name, onClick }: { name: string; onClick(): void }) {
 export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in?: 'home' | 'folder'; open?(): void }) {
   const { listed, editing, store } = useDesktop(),
     phone = useNarrow(),
-    opened = useOpenIcon()
+    opened = useOpenIcon(),
+    badge = useBadge()(icon)
   const of = ofIcon(listed, icon)
   if (!of) return null
   const entry = entryOf(listed, of),
@@ -78,7 +85,7 @@ export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in
         data-icon-id={icon.id}
         data-icon-address={of.item.address}
         data-app-source={source}
-        aria-label={editing ? `${name} icon` : `Open ${name}`}
+        aria-label={editing ? `${name} icon` : `Open ${name}${says(badge)}`}
         onClick={() => {
           if (editing) return
           if (open) open()
@@ -86,7 +93,9 @@ export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in
         }}
         className={`${buttonClass(phone, editing)} ${source === 'home' ? 'text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`}
       >
-        <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size={tileSize(phone)} />
+        <Badged badge={badge} size={tileSize(phone)}>
+          <Tile {...iconTile(listed, icon, of)} size="size-full" />
+        </Badged>
         <span title={name} className={nameClass(phone)}>
           {name}
         </span>
@@ -104,19 +113,19 @@ export function FolderTile({ icons, size }: FolderTileProps) {
       {icons.slice(0, 4).map((icon) => {
         const of = ofIcon(listed, icon)
         if (!of) return null
-        const entry = entryOf(listed, of)
-        return <Tile key={icon.id} {...entry} name={nameOf(listed, of)} tile={of.item.icon ?? entry?.tile} size="size-full" />
+        return <Tile key={icon.id} {...iconTile(listed, icon, of)} size="size-full" />
       })}
     </span>
   )
 }
 
 /** A closed folder's tile, the host's or the library's, in a box of the size given: what a drop on it is measured by. */
-export function FolderFace({ folder, size }: { folder: Folder; size: string }) {
+export function FolderFace({ folder, size, badge }: { folder: Folder; size: string; badge?: number | true }) {
   const { folderTile: Drawn = FolderTile } = useDesktop()
   return (
-    <span data-tile className={`${size} relative block shrink-0`}>
+    <span data-tile className={`${size} @container relative block shrink-0`}>
       <Drawn folder={folder} icons={folder.icons} size="size-full" />
+      <Badge badge={badge} />
     </span>
   )
 }
@@ -125,7 +134,8 @@ export function FolderFace({ folder, size }: { folder: Folder; size: string }) {
 export function HomeFolder({ folder }: { folder: Folder }) {
   const { editing, store } = useDesktop(),
     phone = useNarrow(),
-    { openFolder } = useContext(HomeContext)!
+    { openFolder } = useContext(HomeContext)!,
+    badge = useBadge()(folder)
   return (
     <>
       <button
@@ -134,11 +144,11 @@ export function HomeFolder({ folder }: { folder: Folder }) {
         data-icon-id={folder.id}
         data-app-source="home"
         aria-haspopup="dialog"
-        aria-label={`${folder.name}, folder`}
+        aria-label={`${folder.name}, folder${says(badge)}`}
         onClick={() => openFolder(folder.id)}
         className={`${buttonClass(phone, editing)} text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)]`}
       >
-        <FolderFace folder={folder} size={tileSize(phone)} />
+        <FolderFace folder={folder} size={tileSize(phone)} badge={badge} />
         <span title={folder.name} className={nameClass(phone)}>
           {folder.name}
         </span>

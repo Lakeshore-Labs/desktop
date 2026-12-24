@@ -579,3 +579,62 @@ test('step turns to the page before or after the one shown, as a host turns it o
   store.getState().step(-1)
   assert.equal(store.getState().shown, 0)
 })
+
+test('an icon of a shortcut no longer offered is hidden and saved, in its folder too, and shown when it is offered again', () => {
+  const notes = (...ids: string[]) => ({ id: 'notes', name: 'Notes', address: 'https://notes.example/', shortcuts: ids.map((id) => ({ id, name: id, address: `https://notes.example/${id}` })) })
+  const icon = (shortcut: string) => ({ kind: 'icon' as const, id: shortcut, entry: 'notes', shortcut })
+  const store = createDesktopStore({
+    fallback: { skin: {}, workspaces: [{ id: 'w', windows: [], home: [icon('new'), { kind: 'folder', id: 'f', name: 'F', icons: [icon('find'), icon('sync')] }] }] },
+    entries: [notes('new', 'find', 'sync')],
+  })
+  const { doc, setListed } = store.getState()
+  setListed([notes('find')])
+  assert.deepEqual(store.getState().visible.workspaces[0].home, [{ kind: 'folder', id: 'f', name: 'F', icons: [icon('find')] }])
+  assert.equal(store.getState().home({ type: 'remove', id: 'new' }), undefined)
+  assert.equal(store.getState().doc, doc)
+  setListed([notes('new', 'find', 'sync')])
+  assert.deepEqual(store.getState().visible, doc)
+})
+
+test('the same shortcuts given again change nothing; another function, name or order does', () => {
+  const run = () => {}
+  const notes = (more: object = {}) => ({ id: 'notes', name: 'Notes', address: 'https://notes.example/', shortcuts: [{ id: 'new', name: 'New', run, ...more }] })
+  const store = createDesktopStore({ entries: [notes()] })
+  const was = store.getState().listed
+  store.getState().setListed([notes()])
+  assert.equal(store.getState().listed, was)
+  store.getState().setListed([notes({ run: () => {} })])
+  assert.notEqual(store.getState().listed, was)
+})
+
+test("an app's badge is a number or a dot, changes nothing where it is the same, and is no part of the document", () => {
+  const store = createDesktopStore({ document: initial }),
+    badges = () => store.getState().badges,
+    doc = store.getState().doc
+  store.getState().setBadge('notes', 3)
+  assert.deepEqual(badges(), { notes: 3 })
+  const was = badges()
+  store.getState().setBadge('notes', 3)
+  assert.equal(badges(), was)
+  store.getState().setBadge('chat', true)
+  assert.deepEqual(badges(), { notes: 3, chat: true })
+  for (const none of [0, undefined, NaN, -1]) {
+    store.getState().setBadge('notes', 2)
+    store.getState().setBadge('notes', none)
+    assert.deepEqual(badges(), { chat: true })
+  }
+  assert.equal(store.getState().doc, doc)
+})
+
+test("what waits in an app stays as the document changes: a window, an icon, the skin, another tab's document", () => {
+  const doc = { skin: {}, workspaces: [{ id: 'w', windows: [], home: [] }] }
+  const store = createDesktopStore({ document: doc, entries: [{ id: 'notes', name: 'Notes', address: 'desktop:notes' }] })
+  store.getState().setBadge('notes', 3)
+  const s = store.getState()
+  s.dispatch('w', { type: 'open', item: { address: 'desktop:notes' }, viewport: { w: 800, h: 600 } })
+  s.home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'notes' } })
+  s.setSkin({ mode: 'dark' })
+  s.replace({ ...doc, workspaces: [{ id: 'other', windows: [], home: [] }] })
+  assert.equal(store.getState().doc.workspaces[0].id, 'other')
+  assert.deepEqual(store.getState().badges, { notes: 3 })
+})

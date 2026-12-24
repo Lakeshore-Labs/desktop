@@ -10,6 +10,7 @@ import { watch } from './view.ts'
 import type { Action, Card, Item, Open } from './core/index.ts'
 import { Overview, useOverviewWays } from './overview.tsx'
 import type { FolderProps, FolderTileProps } from './folder.tsx'
+import type { HomeMenuProps } from './home-menu.tsx'
 import type { IconMenuProps } from './icon-menu.tsx'
 import { Home } from './home.tsx'
 import { Phone } from './phone.tsx'
@@ -61,6 +62,8 @@ export function Desktop(given: {
   folderTile?: ComponentType<FolderTileProps>
   /** What the menu of an icon or a folder holds: the library's `IconMenu` when not given. */
   iconMenu?: ComponentType<IconMenuProps>
+  /** What the menu of Home itself holds, where nothing is, off a phone: the library's `HomeMenu` when not given; null, no menu there. */
+  homeMenu?: ComponentType<HomeMenuProps> | null
   /** The desktop's name, shown where nothing is in front. */
   name?: string
   /** What the bar calls the front where nothing is in front and the name already stands beside the mark; "Desktop" when not given. */

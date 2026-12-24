@@ -12,6 +12,7 @@ import {
   WINDOW_MIN,
   type Box,
   type Item,
+  type Listed,
   type Open,
   type Workspace,
 } from './document.ts'
@@ -291,7 +292,7 @@ export function actedOn(before: Workspace, after: Workspace, a: WorkspaceAction)
  * each new place in an arrangement its id. */
 export function evaluate(
   ws: Workspace,
-  listed: (entry: string) => boolean,
+  listed: Listed,
   a: Action,
   newId: () => string,
 ): { ws: Workspace; id?: string } | undefined {
