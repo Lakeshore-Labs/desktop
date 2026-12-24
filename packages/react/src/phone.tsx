@@ -17,6 +17,7 @@ import { Content } from './content.tsx'
 import { WindowMenu } from './windows.tsx'
 import { PageButtons, usePage } from './window.tsx'
 import type { Rect } from './desktop.tsx'
+import { Badged, says, useBadge } from './badge.tsx'
 import { AppPicker, EditBar, Workspaces } from './arrange.tsx'
 
 // A full-screen view kept mounted: of a window, by its workspace and id.
@@ -73,7 +74,8 @@ export function Phone() {
     document.addEventListener('click', remember, true)
     return () => document.removeEventListener('click', remember, true)
   }, [store])
-  const openIcon = useOpenIcon()
+  const openIcon = useOpenIcon(),
+    badge = useBadge()
   // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
   const openFull = (of: Of) => {
     const s = store.getState(),
@@ -136,11 +138,11 @@ export function Phone() {
                         data-icon-id={icon.id}
                         data-app-source="dock"
                         aria-haspopup="dialog"
-                        aria-label={`${icon.name}, folder`}
+                        aria-label={`${icon.name}, folder${says(badge(icon))}`}
                         onClick={() => openFolder(icon.id)}
                         className="desktop-app shrink-0"
                       >
-                        <FolderFace folder={icon} size="size-[52px]" />
+                        <FolderFace folder={icon} size="size-[52px]" badge={badge(icon)} />
                       </button>
                     )
                   const of = ofIcon(listed, icon)
@@ -154,11 +156,13 @@ export function Phone() {
                       data-app-icon={entry?.id ?? ''}
                       data-icon-id={icon.id}
                       data-app-source="dock"
-                      aria-label={name}
+                      aria-label={name + says(badge(icon))}
                       onClick={() => openIcon(icon)}
                       className="desktop-app shrink-0"
                     >
-                      <Tile {...iconTile(listed, icon, of)} size="size-[52px]" />
+                      <Badged badge={badge(icon)} size="size-[52px]">
+                        <Tile {...iconTile(listed, icon, of)} size="size-full" />
+                      </Badged>
                     </button>
                   )
                 })}

@@ -44,7 +44,7 @@ test('an app open on a phone reloads, and opens in a new tab, the page it last s
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {}, addCard: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -66,7 +66,7 @@ test("an app's window stays full screen on a phone when it goes to an address ou
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {}, addCard: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -85,7 +85,7 @@ test("the phone draws no window of an entry the host does not list, though it is
   const draw = (list: typeof listed) => (
     act(() => store.getState().setListed(list)),
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {}, addCard: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -115,7 +115,7 @@ test("a window's late call, once its app is no longer listed, is refused and bri
   store.getState().setFull({ windowId: 'n', workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {}, addCard: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -135,7 +135,7 @@ test("a window full screen whose app the host stops listing leaves the screen, i
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {}, addCard: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>

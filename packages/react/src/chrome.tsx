@@ -27,6 +27,7 @@ import { QUICK, reduced } from './animate.ts'
 import { insetsFor, STRIP, type Layout } from './shell.ts'
 import { PortalContext, useDesktop, useWorkspace } from './store.ts'
 import { EditBar, Workspaces } from './arrange.tsx'
+import { Badge, Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
 import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
 import type { Folder, Icon } from './core/index.ts'
@@ -684,7 +685,8 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
     list = shell.layout.list
   const { ws, front } = useWorkspace()
   const open = useOpen(),
-    openIcon = useOpenIcon()
+    openIcon = useOpenIcon(),
+    badgeIn = useBadge()
   // Open: a window of it, not a card on Home, which a click on the entry does not bring forward.
   const isOpen = (l: Entry) => ws.windows.some((o) => o.entry === l.id)
   // One dock for the whole desktop (doc.dock), as macOS, Windows and GNOME have one across their desktops.
@@ -722,7 +724,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               data-app-source="dock"
               data-magnify
               aria-haspopup="dialog"
-              aria-label={`${it.name}, folder`}
+              aria-label={`${it.name}, folder${says(badgeIn(it))}`}
               onClick={() => openFolder(it.id)}
               style={shell.layout.items === 'strips' ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
               className={
@@ -737,14 +739,15 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
                   className={`app-strip relative bg-foreground opacity-40 transition-all group-hover:opacity-100 ${vertical ? 'h-full w-1 group-hover:w-2' : 'h-1 w-full group-hover:h-2'}`}
                 />
               ) : (
-                <FolderFace folder={it} size="size-(--tile)" />
+                <FolderFace folder={it} size="size-(--tile)" badge={badgeIn(it)} />
               )}
             </button>
           )
         const { key, icon, of, name, entry, app } = it
         const on = !!app && isOpen(app),
           isFront = !!app && front?.entry === app.id,
-          strip = shell.layout.items === 'strips'
+          strip = shell.layout.items === 'strips',
+          badge = app && badgeIn(app.id)
         const mark = place === 'bar' ? (vertical ? 'left-0' : 'bottom-0') : vertical ? '-left-1.5' : '-bottom-1.5'
         return (
           <button
@@ -756,7 +759,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
             data-entry={app?.id}
             data-magnify
             // Running in its name, as VoiceOver says of a Dock item; the front one is the current one.
-            aria-label={on ? `${name}, running` : name}
+            aria-label={`${name}${on ? ', running' : ''}${says(badge)}`}
             data-name={name}
             aria-current={isFront || undefined}
             onClick={() => {
@@ -770,6 +773,8 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
                 : `relative flex shrink-0 items-center justify-center ${place === 'bar' ? 'h-(--item-h) w-[calc(var(--tile)+12px)] rounded-(--item-r) hover:bg-foreground/10' : ''}`
             }
           >
+            {/* A strip is too thin for a number. */}
+            {strip && <Badge badge={badge && true} />}
             {strip ? (
               <span
                 aria-hidden
@@ -781,7 +786,9 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               />
             ) : (
               <>
-                <Tile {...iconTile(listed, icon ?? {}, of)} size="size-(--tile)" />
+                <Badged badge={badge} size="size-(--tile)">
+                  <Tile {...iconTile(listed, icon ?? {}, of)} size="size-full" />
+                </Badged>
                 {on && <span aria-hidden className={`absolute size-1 rounded-full bg-foreground/70 ${mark}`} />}
               </>
             )}
@@ -801,7 +808,8 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   const { listed, shell } = useDesktop()
   const open = useOpen()
   const portal = useContext(PortalContext) ?? view.el
-  const grid = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null),
+    badgeIn = useBadge()
   useLayoutEffect(() => {
     if (inside && !reduced())
       animate(
@@ -859,11 +867,13 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           onSelect={() => pick(l)}
           data-app-icon={l.id}
           data-app-source="drawer"
-          aria-label={l.name}
+          aria-label={l.name + says(badgeIn(l.id))}
           className={`group flex items-center ${panel ? 'rounded-(--item-r)' : 'rounded-[calc(var(--item-r)*2)]'} ${panel ? 'gap-3 px-3 py-2 text-left text-sm hover:bg-foreground/[.06]' : 'flex-col gap-2 p-2 text-center font-medium'} ${screen ? 'text-[13px] text-white data-[selected=true]:bg-white/15' : panel ? '' : island ? 'text-[12px] hover:bg-foreground/[.07]' : 'text-[12px] hover:bg-foreground/[.05]'}`}
         >
           <span className="transition-transform group-hover:scale-105">
-            <Tile {...l} size={screen ? 'size-[84px]' : panel ? 'size-7' : island ? 'size-12' : 'size-11'} />
+            <Badged badge={badgeIn(l.id)} size={screen ? 'size-[84px]' : panel ? 'size-7' : island ? 'size-12' : 'size-11'}>
+              <Tile {...l} size="size-full" />
+            </Badged>
           </span>
           <span
             className={`line-clamp-1 ${island ? 'w-full' : ''} ${screen ? '[text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`}
@@ -906,7 +916,7 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           onClick={screen ? close : undefined}
           className={`pop-in fixed z-50 flex flex-col outline-none ${screen ? 'inset-0 items-center bg-black/30 backdrop-blur-3xl' : 'surface-blur overflow-hidden border border-(--surface-border) bg-(--menu-bg) text-foreground shadow-2xl'} ${panel ? 'w-[380px] max-w-[calc(100%-16px)] border-y-0 border-l-0' : screen ? '' : 'w-[460px] rounded-(--menu-r)'}`}
         >
-          <Command filter={byName} loop label="Launcher" className={`min-h-0 ${screen ? 'items-center' : ''}`}>
+          <Command filter={byName} loop label="Launcher" className={`min-h-0 ${screen ? 'items-center pt-1' : ''}`}>
             {field}
             {entries}
           </Command>

@@ -280,6 +280,10 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   one is an icon of its own, which keeps the ids of the entry and the shortcut alone: its name, its picture and what it does
   are the host's as given now, and it is hidden, and kept, while the entry does not offer it. The desktop reads no manifest
   for them. A host gives the same `run` while it is the same, as it does a `renderer`: a new one is taken as a change.
+- **Badges.** What waits in an app is the host's to say, by the entry's id (`setBadge`, after the W3C Badging API: a number,
+  a dot, or none). It is on the app's icon on Home, in the dock, a folder, the launcher and the phone's apps, and said after
+  its name; a folder's is its apps' added, each once, and a shortcut or a file has none, being no app. It is kept apart from
+  the entries, whose change closes an open menu and ends a drag, and is never saved.
 - **Sidebars.** The host names an app for the left or right sidebar (`<Desktop sidebars>`): a column
   of the desktop beside the workspaces' box, shown on every workspace, which no window is ever
   under. The user may resize it, and closes and opens it with its button in the bar's status area, as

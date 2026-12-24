@@ -20,6 +20,7 @@ import { Tile } from './tile.tsx'
 import { FolderFace } from './folder.tsx'
 import { ofIcon, iconTile } from './listed.ts'
 import { insetsFor } from './shell.ts'
+import { Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
 import { useDesktop, useNarrow, keyAt } from './store.ts'
 
@@ -74,7 +75,8 @@ export function AppPicker({
 }) {
   const { listed, store, shown } = useDesktop(),
     home = useContext(HomeContext),
-    narrow = useNarrow()
+    narrow = useNarrow(),
+    badge = useBadge()
   const ws = useStore(store, (s) => s.visible.workspaces[s.shown] ?? s.next)
   const [query, setQuery] = useState(''),
     [offset, setOffset] = useState(0),
@@ -192,7 +194,7 @@ export function AppPicker({
         )}
         {!narrow && search}
         <div
-          className={`desktop-picker-scroll min-h-0 overflow-y-auto overscroll-contain px-5 ${narrow ? 'pb-4' : 'pb-6'}`}
+          className={`desktop-picker-scroll min-h-0 overflow-y-auto overscroll-contain px-5 -mt-2 pt-2 ${narrow ? 'pb-4' : 'pb-6'}`}
         >
           {mode !== 'cards' ? (
             <div className="grid grid-cols-4 content-start gap-x-3 gap-y-6 sm:grid-cols-6">
@@ -202,14 +204,16 @@ export function AppPicker({
                   type="button"
                   data-app-icon={l.id}
                   data-app-source="drawer"
-                  aria-label={l.name}
+                  aria-label={l.name + says(badge(l.id))}
                   className="desktop-app"
                   onClick={() => {
                     launching.current = true
                     open?.({ address: l.address }, l.id)
                   }}
                 >
-                  <Tile {...l} size="size-[60px]" />
+                  <Badged badge={badge(l.id)} size="size-[60px]">
+                    <Tile {...l} size="size-full" />
+                  </Badged>
                   <span className="desktop-app-name">{l.name}</span>
                 </button>
               ))}

@@ -606,3 +606,22 @@ test('the same shortcuts given again change nothing; another function, name or o
   store.getState().setListed([notes({ run: () => {} })])
   assert.notEqual(store.getState().listed, was)
 })
+
+test("an app's badge is a number or a dot, changes nothing where it is the same, and is no part of the document", () => {
+  const store = createDesktopStore({ document: initial }),
+    badges = () => store.getState().badges,
+    doc = store.getState().doc
+  store.getState().setBadge('notes', 3)
+  assert.deepEqual(badges(), { notes: 3 })
+  const was = badges()
+  store.getState().setBadge('notes', 3)
+  assert.equal(badges(), was)
+  store.getState().setBadge('chat', true)
+  assert.deepEqual(badges(), { notes: 3, chat: true })
+  for (const none of [0, undefined, NaN, -1]) {
+    store.getState().setBadge('notes', 2)
+    store.getState().setBadge('notes', none)
+    assert.deepEqual(badges(), { chat: true })
+  }
+  assert.equal(store.getState().doc, doc)
+})

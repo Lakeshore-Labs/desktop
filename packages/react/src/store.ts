@@ -71,6 +71,11 @@ export type DesktopStore = StoreApi<{
   capture(item: Item): string | undefined
   /** The host's entries. A list equal to the one held, entry by entry, changes nothing. */
   setListed(listed: Entry[]): void
+  /** What waits in each app, by its entry's id: a number, or true for a dot. Never saved. */
+  badges: Badges
+  /** Sets an app's badge, as `navigator.setAppBadge` does: a number, or true for a dot; 0 or none takes it away. Apart from
+   * the entries, so one that changes often changes nothing else: an open menu stays, and a drag goes on. */
+  setBadge(entry: string, badge?: number | true): void
   /** The sidebars as drawn: the app the host puts in each side, with what the document keeps of it. */
   sidebars: Partial<Record<Side, Shown>>
   /** The apps the host puts in the sidebars, by side; the same again changes nothing. Never saved: a document from
@@ -111,6 +116,9 @@ export type DesktopStore = StoreApi<{
    * where it cannot be loaded. */
   replace(document: unknown): Document | undefined
 }>
+
+/** By an entry's id. */
+export type Badges = Record<string, number | true>
 
 export const windowAt = (s: { doc: Document }, workspace: string, id: string) =>
   s.doc.workspaces.find((w) => w.id === workspace)?.windows.find((o) => o.id === id)
@@ -193,6 +201,7 @@ export function createDesktopStore({
     doc,
     visible: shown.document(doc),
     sidebars: sidebarsOf(doc, hostSidebars),
+    badges: {},
     next: doc.workspaces.some((w) => w.id === next.id) ? emptyWorkspace(newId()) : next,
   })
   // The action as the store takes it: a copy of what was given, as JSON keeps it, so a caller changing its objects
@@ -270,6 +279,11 @@ export function createDesktopStore({
         shown = visibleOf(isListed)
       }
       set({ listed: own(listed), visible: shown.document(get().doc) })
+    },
+    setBadge(entry, given) {
+      const badge = given === true ? true : given && given >= 1 ? Math.floor(given) : undefined
+      const { [entry]: was, ...rest } = get().badges
+      if (was !== badge) set({ badges: badge === undefined ? rest : { ...rest, [entry]: badge } })
     },
     setSidebars(given) {
       const next = Object.fromEntries(sides.flatMap((side) => (given[side] ? [[side, { ...given[side] }]] : []))) as Partial<

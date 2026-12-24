@@ -262,7 +262,7 @@
 .phone-pages .desktop-round { flex-shrink: 0; background: transparent; }
 .phone-dock { display: flex; justify-content: center; flex-shrink: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
 .phone-dock-surface { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 12px; border-radius: max(22px, var(--dock-r)); background: rgb(255 255 255 / .15); border: 1px solid rgb(255 255 255 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 12px 36px -10px rgb(0 0 0 / .25); }
-.phone-pins { display: flex; gap: 14px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px; margin: -3px; }
+.phone-pins { display: flex; gap: 14px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 9px; margin: -9px; }
 .phone-apps-button { display: flex; width: 52px; height: 52px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--tile-r); color: white; background: rgb(255 255 255 / .13); box-shadow: inset 0 1px 0 rgb(255 255 255 / .24); transition: transform .18s, background .18s; }
 .desktop-app { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 8px; transition: transform .18s; border-radius: 16px; }
 .desktop-app-name { width: calc(100% + 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12px; font-weight: 500; line-height: 1.35; }
@@ -289,6 +289,9 @@
 body:has([data-app-drag]) [data-icon-menu] { visibility: hidden; }
 body:has([data-app-drag]) [data-desktop] { pointer-events: auto; }
 
+/* What waits in an app, at its tile's corner and sized by it. --badge-bg and --badge-fg are a skin's to set. */
+.app-badge { position: absolute; top: 0; right: 0; z-index: 2; translate: 30% -30%; display: grid; place-items: center; height: clamp(14px, 36cqw, 22px); min-width: clamp(14px, 36cqw, 22px); padding-inline: clamp(3px, 9cqw, 6px); border-radius: 9999px; background: var(--badge-bg, #d92d3a); color: var(--badge-fg, white); font-size: clamp(9px, 20cqw, 12px); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: none; box-shadow: 0 1px 4px rgb(0 0 0 / .3); pointer-events: none; }
+.app-badge[data-badge=true] { height: clamp(8px, 22cqw, 14px); min-width: 0; width: clamp(8px, 22cqw, 14px); padding: 0; translate: 20% -20%; }
 /* A folder, closed: small tiles on one of the shell's shape; open: its name and its icons. --folder-tile-bg, --folder-bg, --folder-r and --folder-cols are a skin's to set. */
 .folder-tile { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8%; padding: 15%; border-radius: var(--tile-r); background: var(--folder-tile-bg, rgb(255 255 255 / .26)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 2px 8px rgb(0 0 0 / .16); }
 .folder-frame { position: fixed; z-index: 50; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow: visible; outline: none; animation: folder-in .18s cubic-bezier(.2,.8,.2,1); }
