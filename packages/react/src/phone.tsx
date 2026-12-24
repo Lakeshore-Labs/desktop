@@ -79,6 +79,8 @@ export function Phone({ status }: { status?: ReactNode }) {
     badge = useBadge()
   // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
   const openFull = (of: Of) => {
+    // A page of its own is gone to, as from an icon (folder.tsx).
+    if (entryOf(listed, of)?.page) return location.assign(of.item.address)
     const s = store.getState(),
       windows = s.visible.workspaces[s.shown]?.windows ?? [],
       done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, windows, of, { w: desktopView.w, h: desktopView.h }))
