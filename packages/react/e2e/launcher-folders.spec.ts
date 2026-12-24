@@ -53,11 +53,24 @@ for (const shell of ['classic', 'hal', 'bar', 'island'])
       await expect.poll(lit).toEqual(['System, folder'])
       expect(await opened(page)).toEqual([])
     }
+    // From its last app as well, which goes with the folder.
+    for (const key of ['Escape', 'Backspace']) {
+      await folder.click()
+      await page.keyboard.press('ArrowDown')
+      await expect.poll(lit).toEqual(['Files'])
+      await page.keyboard.press(key)
+      await expect.poll(() => names(page)).toEqual(all)
+      await expect.poll(lit).toEqual(['System, folder'])
+      await page.keyboard.press('Enter')
+      await expect.poll(() => names(page)).toEqual(['Admin', 'Files'])
+      await page.keyboard.press('Escape')
+    }
     // A double-click opens the folder and nothing in it.
     await folder.dblclick()
     await expect.poll(() => names(page)).toEqual(['Admin', 'Files'])
     await page.waitForTimeout(200)
     expect(await opened(page)).toEqual([])
+    await expect(field).toBeFocused()
     // Escape leaves the folder alone from the island's own buttons too.
     if (shell === 'island') {
       await page.locator('[data-island]').getByRole('button', { name: 'Control Center' }).focus()

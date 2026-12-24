@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { useStore } from 'zustand'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { DismissableLayer, FocusScope } from 'radix-ui/internal'
@@ -816,8 +817,9 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   const leave = () => {
     if (within === undefined) return
     left.current = within
+    // Before the folder's entries go: Command highlights the first entry as the highlighted one goes.
+    flushSync(() => choose(folderId(within)))
     enter(undefined)
-    choose(folderId(within))
     input.current?.focus()
   }
   // Each list from its top, but for the folder just left, which is brought into view.
@@ -910,6 +912,8 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
       ref={grid}
       // A folder is opened in the launcher, which a press on an entry closes.
       onClickCapture={once}
+      // A double-click's second press leaves the keyboard in the field too.
+      onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
       onClick={(e) => (e.target as Element).closest('[data-launcher-folder]') && e.stopPropagation()}
       className={`min-h-0 ${screen ? 'w-full max-w-5xl px-8 *:grid *:grid-cols-4 *:gap-x-6 *:gap-y-8 sm:*:grid-cols-6 lg:*:grid-cols-7' : panel ? 'flex-1 px-2 pb-3 *:flex *:flex-col' : island ? 'max-h-[min(56vh,440px)] px-3 pb-3 *:grid *:grid-cols-5 *:gap-1' : 'px-3 pb-3 *:grid *:grid-cols-4 *:gap-1'}`}
     >
