@@ -47,7 +47,7 @@ export function Desktop(given: {
   children?: ReactNode
   /** The shells to choose from; the library's own when not given. */
   shells?: Shell[]
-  /** What the host puts at the end of the bar: an account's avatar and its menu, say. */
+  /** What the host puts at the end of the bar, and on a narrow screen beside the pages' controls: an account's avatar and its menu, say. */
   status?: ReactNode
   /** What the Control Center holds: the library's `ControlPanel` when not given; null, no Control Center. */
   controlCenter?: ReactNode
@@ -179,7 +179,7 @@ export function Desktop(given: {
           {given.children}
           <Row />
           {narrow ? (
-            <Phone />
+            <Phone status={p.status} />
           ) : (
             <WorkspaceContext value={{ n: shown, key }}>
               <Overview n={shown} />
