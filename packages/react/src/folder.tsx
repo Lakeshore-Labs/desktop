@@ -7,7 +7,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Folder, HomeThing, Icon } from './core/index.ts'
 import { HomeContext } from './home.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf } from './listed.ts'
 import { turnOverview } from './overview.tsx'
 import { keyAt, useDesktop, useNarrow, windowAt } from './store.ts'
 import { Tile } from './tile.tsx'
@@ -22,13 +22,18 @@ export type FolderTileProps = { folder: Folder; icons: Icon[]; size: string }
 export const drawnThings = <T extends HomeThing>(things: T[], folders: boolean): (T | Icon)[] =>
   folders ? things : things.flatMap((t): (T | Icon)[] => (t.kind === 'folder' ? t.icons : [t]))
 
-/** Opens what an icon is of on the workspace shown: its window there brought forward, else a new one; full screen on a phone. */
+/** Does what an icon does: a shortcut the host runs is run, and nothing else; else what it is of is opened on the workspace
+ * shown, its window there brought forward, else a new one; full screen on a phone. */
 export function useOpenIcon() {
   const { store, listed } = useDesktop()
   return (icon: Icon) => {
     const of = ofIcon(listed, icon),
       s = store.getState()
     if (!of) return
+    const shortcut = shortcutOf(listed, icon)
+    if (shortcut && 'run' in shortcut) return shortcut.run()
+    // The window is the app's, at the shortcut's address: the shortcut's name and picture are not the window's.
+    if (shortcut) of.item = { address: of.item.address }
     const done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, s.visible.workspaces[s.shown]?.windows ?? [], of, { w: view.w, h: view.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
     if (!s.narrow) turnOverview(store, false)

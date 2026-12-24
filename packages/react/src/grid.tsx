@@ -209,7 +209,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
       }
       // The icon dropped, by its own id where it has one (one from the dock or another page keeps it); else
       // the one here that it is; else a new one with an id of its own.
-      const existing = icons.find((i) => (of.id ? i.id === of.id : isIcon(store.getState().listed, i, { kind: 'icon', entry: of.entry, item: of.item }))),
+      const existing = icons.find((i) => (of.id ? i.id === of.id : isIcon(store.getState().listed, i, { kind: 'icon', entry: of.entry, item: of.item, shortcut: of.shortcut }))),
         iconId = existing?.id ?? of.id ?? newId()
       const id = JSON.stringify(['icon', iconId])
       const to = land(id, 1, 1)
@@ -234,7 +234,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           // that has gone since is not moved, and nothing comes back.
           const to = { workspace: key },
             place = { bp, cell: cellOf(target) }
-          const thing = { kind: 'icon' as const, id: iconId, ...(of.entry !== undefined && { entry: of.entry }), ...(of.item && { item: of.item }) }
+          const thing = { kind: 'icon' as const, id: iconId, ...(of.entry !== undefined && { entry: of.entry }), ...(of.item && { item: of.item }), ...(of.shortcut !== undefined && { shortcut: of.shortcut }) }
           const done = store.getState().home(of.id ? { type: 'move', id: of.id, to, at: place } : { type: 'add', to, at: place, thing })
           if (!done?.workspace) return false
           save(next.filter((l) => l.i !== id), layout, id)

@@ -28,11 +28,11 @@ import { insetsFor, STRIP, type Layout } from './shell.ts'
 import { PortalContext, useDesktop, useWorkspace } from './store.ts'
 import { EditBar, Workspaces } from './arrange.tsx'
 import { HomeContext } from './home.tsx'
-import { drawnThings, FolderFace } from './folder.tsx'
-import type { Folder } from './core/index.ts'
+import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
+import type { Folder, Icon } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
 import { Ellipsis, PanelLeft, PanelRight } from 'lucide-react'
-import { entryOf, iconOpen, isApp, listedItem, nameOf, ofIcon, type Entry } from './listed.ts'
+import { entryOf, isApp, listedItem, nameOf, ofIcon, type Entry } from './listed.ts'
 import type { Of } from './core/workspace.ts'
 import { variantOf, sidebarVariants, sidebarName, sides, type SidebarVariant } from './sidebars.ts'
 
@@ -674,21 +674,23 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
   const { listed, shell, store, folder: folders } = useDesktop(),
     { openFolder } = useContext(HomeContext)!,
     list = shell.layout.list
-  const { ws, front, dispatch } = useWorkspace()
-  const open = useOpen()
+  const { ws, front } = useWorkspace()
+  const open = useOpen(),
+    openIcon = useOpenIcon()
   // Open: a window of it, not a card on Home, which a click on the entry does not bring forward.
   const isOpen = (l: Entry) => ws.windows.some((o) => o.entry === l.id)
   // One dock for the whole desktop (doc.dock), as macOS, Windows and GNOME have one across their desktops.
   const dock = useStore(store, (s) => s.visible.dock) ?? [],
     icons = list === 'pinned' ? drawnThings(dock, folders !== null) : []
   // `app` where the button is the app itself: what is running, and in front, is an app and not one of its files.
-  const shown: ({ key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry } | Folder)[] = [
-    ...icons.flatMap((icon): (Folder | { key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry })[] => {
+  type Shown = { key: string; icon?: Icon; of: Of; name: string; entry?: Entry; app?: Entry }
+  const shown: (Shown | Folder)[] = [
+    ...icons.flatMap((icon): (Shown | Folder)[] => {
       if (icon.kind === 'folder') return [icon]
       const of = ofIcon(listed, icon)
       if (!of) return []
       const entry = entryOf(listed, of)
-      return [{ key: icon.id, id: icon.id, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
+      return [{ key: icon.id, icon, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
     }),
     ...listed
       .filter((l) => isOpen(l) && !icons.some((i) => i.kind === 'icon' && isApp(listed, i) && i.entry === l.id))
@@ -731,7 +733,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               )}
             </button>
           )
-        const { key, id, of, name, entry, app } = it
+        const { key, icon, of, name, entry, app } = it
         const on = !!app && isOpen(app),
           isFront = !!app && front?.entry === app.id,
           strip = shell.layout.items === 'strips'
@@ -741,7 +743,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
             key={key}
             type="button"
             data-app-icon={entry?.id ?? ''}
-            data-icon-id={id}
+            data-icon-id={icon?.id}
             data-app-source={list === 'pinned' ? 'dock' : 'open'}
             data-entry={app?.id}
             data-magnify
@@ -749,9 +751,8 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
             aria-label={on ? `${name}, running` : name}
             aria-current={isFront || undefined}
             onClick={() => {
-              if (app) return open(app)
-              dispatch(iconOpen(listed, ws.windows, of, { w: view.w, h: view.h }))
-              turnOverview(store, false)
+              if (app) open(app)
+              else if (icon) openIcon(icon)
             }}
             style={strip ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
             className={

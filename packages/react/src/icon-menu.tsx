@@ -16,6 +16,7 @@ import { useOpenIcon } from './folder.tsx'
 import { HomeContext } from './home.tsx'
 import { entryOf, isApp, isIcon, nameOf, ofIcon } from './listed.ts'
 import { useDesktop, useNarrow } from './store.ts'
+import { Tile } from './tile.tsx'
 import { WindowCommands } from './windows.tsx'
 
 /** `of`: the folder or the icon it is of; an app in the launcher is an icon of no id. `workspace`: the key of the one shown. */
@@ -67,11 +68,39 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
   // The app itself is kept by its entry alone.
   const { id: _, cells: __, ...thing } = of
   const kept: Omit<Icon, 'id'> = isApp(listed, of) ? { kind: 'icon', entry: of.entry } : thing
+  // The app's own icon offers its shortcuts, first; a shortcut's icon does what it does, and is no window's.
+  const shortcuts = isApp(listed, of) ? (entry?.shortcuts ?? []) : []
+  const iconOfShortcut = (shortcut: string) => ({ kind: 'icon' as const, entry: of.entry, shortcut })
+  const onHome = (shortcut: string) => there.some((t) => isIcon(listed, t, iconOfShortcut(shortcut)))
   return (
     <>
       <DropdownMenuLabel>{entry && isApp(listed, of) ? entry.name : name}</DropdownMenuLabel>
       <DropdownMenuSeparator />
-      {entry ? (
+      {shortcuts.map((s) => (
+        <DropdownMenuItem key={s.id} data-shortcut={s.id} data-shortcut-of={entry!.id} onSelect={() => open({ ...iconOfShortcut(s.id), id: '' })}>
+          {s.icon && <Tile name={s.name} tile={s.icon} size="size-5" />}
+          {s.name}
+        </DropdownMenuItem>
+      ))}
+      {shortcuts.some((s) => !onHome(s.id)) && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Add shortcut to Home</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
+            {shortcuts
+              .filter((s) => !onHome(s.id))
+              .map((s) => (
+                <DropdownMenuItem
+                  key={s.id}
+                  onSelect={() => home({ type: 'add', to: { workspace }, thing: iconOfShortcut(s.id) }) && announce(`${s.name} added to Home`)}
+                >
+                  {s.name}
+                </DropdownMenuItem>
+              ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      {shortcuts.length > 0 && <DropdownMenuSeparator />}
+      {entry && of.shortcut === undefined ? (
         <WindowCommands of={what} workspace={workspace} finish={close} />
       ) : (
         <DropdownMenuItem onSelect={() => open({ ...of, id: of.id ?? '' })}>Open</DropdownMenuItem>

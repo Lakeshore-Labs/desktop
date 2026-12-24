@@ -12,7 +12,7 @@ import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
-import { drawnThings, FolderFace } from './folder.tsx'
+import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
 import { Content } from './content.tsx'
 import { WindowMenu } from './windows.tsx'
 import { PageButtons, usePage } from './window.tsx'
@@ -73,6 +73,7 @@ export function Phone() {
     document.addEventListener('click', remember, true)
     return () => document.removeEventListener('click', remember, true)
   }, [store])
+  const openIcon = useOpenIcon()
   // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
   const openFull = (of: Of) => {
     const s = store.getState(),
@@ -154,7 +155,7 @@ export function Phone() {
                       data-icon-id={icon.id}
                       data-app-source="dock"
                       aria-label={name}
-                      onClick={() => openFull(of)}
+                      onClick={() => openIcon(icon)}
                       className="desktop-app shrink-0"
                     >
                       <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-[52px]" />

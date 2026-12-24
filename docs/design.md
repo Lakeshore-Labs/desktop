@@ -271,6 +271,12 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   What an open folder, a closed one and the menu draw is the host's to give (`folder`, `folderTile`, `iconMenu`; the
   library's `FolderPanel`, `FolderTile` and `IconMenu` when not given, and `HomeIcon` for an icon in a folder of its own);
   where it stands, its focus, how it closes and the drag are the desktop's. `folder={null}` makes none.
+- **App shortcuts.** An entry may offer `shortcuts`, each an `id`, a `name`, an `icon` where it has one, and an `address`
+  or a function, `run`. They come first in the menu of the app's icon. One of an address opens it as that app, by the one
+  rule for an icon (`iconOpen`); one with `run` calls it and does nothing else. Dragged out of the menu, or added from it,
+  one is an icon of its own, which keeps the ids of the entry and the shortcut alone: its name, its picture and what it does
+  are the host's as given now, and it is hidden, and kept, while the entry does not offer it. The desktop reads no manifest
+  for them. A host gives the same `run` while it is the same, as it does a `renderer`: a new one is taken as a change.
 - **Sidebars.** The host names an app for the left or right sidebar (`<Desktop sidebars>`): a column
   of the desktop beside the workspaces' box, shown on every workspace, which no window is ever
   under. The user may resize it, and closes and opens it with its button in the bar's status area, as

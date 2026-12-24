@@ -29,12 +29,12 @@ type HomeDrop = {
   /** What it would put together with what is dropped: said as it is done. */
   group?: string
 }
-/** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry and address; or a
+/** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry, address and shortcut; or a
  * card, at its size. */
 export type HomeGrid = (
   x: number,
   y: number,
-  of: { id?: string; entry?: string; item?: Item } | { card: Card; dx: number; dy: number },
+  of: { id?: string; entry?: string; item?: Item; shortcut?: string } | { card: Card; dx: number; dy: number },
 ) => HomeDrop | undefined
 export const HomeContext = createContext<
   | {
@@ -119,6 +119,13 @@ export function Home({ children }: { children: ReactNode }) {
       }
       // An app's entry from the dock or the launcher; or any icon on Home, an app's or a bookmark of none, as a home
       // screen moves every icon.
+      // A shortcut in an icon's menu: dragged out of it, an icon of its own.
+      const offered = target.closest<HTMLElement>('[data-shortcut]')
+      if (offered) {
+        const of = { kind: 'icon' as const, entry: offered.dataset.shortcutOf, shortcut: offered.dataset.shortcut },
+          is = ofIcon(listed, of)
+        return is && { app: entryOf(listed, is), of, name: nameOf(listed, is), item: is.item, source: 'menu', key: keyAt(s, s.shown), opener: offered }
+      }
       const opener = target.closest<HTMLElement>('[data-app-icon], [data-home-icon], [data-folder]')
       if (!opener || target.closest('[data-remove]')) return
       const n = s.shown,
@@ -132,8 +139,8 @@ export function Home({ children }: { children: ReactNode }) {
       const app = listed.find((l) => l.id === opener.dataset.appIcon)
       const is = thing ? ofIcon(listed, thing) : app && { entry: app.id, item: { address: app.address } }
       if (!is) return
-      const of: Omit<Icon, 'id'> =
-        !thing || isApp(listed, thing) ? { kind: 'icon', entry: is.entry } : { kind: 'icon', item: is.item, ...(is.entry !== undefined && { entry: is.entry }) }
+      const { id: _, cells: __, ...own } = thing ?? { kind: 'icon' as const }
+      const of: Omit<Icon, 'id'> = !thing || isApp(listed, thing) ? { kind: 'icon', entry: is.entry } : own
       return { app: entryOf(listed, is), thing, of, name: nameOf(listed, is), item: is.item, source, key, opener }
     }
     // What is dropped put together with what it is dropped on: the two in a new folder, or it in the folder there. None where
@@ -305,6 +312,8 @@ export function Home({ children }: { children: ReactNode }) {
       edge?.stop()
       edge = undefined
       if (press) {
+        // What was dragged out of the menu leaves it closed; it stood hidden meanwhile, as a touch goes on where it began.
+        if (moving && press.source === 'menu') setMenu(undefined)
         delete press.opener.dataset.held
         if (document.body.hasPointerCapture(press.id)) document.body.releasePointerCapture(press.id)
       }
@@ -425,7 +434,8 @@ export function Home({ children }: { children: ReactNode }) {
         announce(drop?.commit() ? (drop.group ?? `${p.name} placed`) : 'Move cancelled')
       } else if (p.touch && p.armed && !p.card) {
         // A long press without a drag shows the icon's menu, as on iOS; edit mode comes from a drag or from Edit Home.
-        setMenu({ ...p, box: rectOf(p.opener) })
+        if (p.source === 'menu') p.opener.click()
+        else setMenu({ ...p, box: rectOf(p.opener) })
       }
       const stays = panelOf() && !taken.current // dropped in the open folder, which stays open
       clear()
@@ -453,7 +463,7 @@ export function Home({ children }: { children: ReactNode }) {
       const p = pick(e.target)
       if (!p || p.card) return
       e.preventDefault()
-      if (press) return // a held touch has its own release; never interrupt a drag
+      if (press || p.source === 'menu') return // a held touch has its own release; never interrupt a drag
       setMenu({ ...p, box: rectOf(p.opener) })
     }
     const key = (e: KeyboardEvent) => {
@@ -464,7 +474,7 @@ export function Home({ children }: { children: ReactNode }) {
         focusHome()
       } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
         const p = pick(e.target)
-        if (p && !p.card) {
+        if (p && !p.card && p.source !== 'menu') {
           e.preventDefault()
           setMenu({ ...p, box: rectOf(p.opener) })
         }
@@ -545,6 +555,7 @@ export function Home({ children }: { children: ReactNode }) {
             }}
           />
           <DropdownMenuContent
+            data-icon-menu
             className="w-72"
             align="start"
             sideOffset={6}

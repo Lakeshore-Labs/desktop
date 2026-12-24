@@ -189,3 +189,16 @@ test("an app's icon is one icon however it is written: by its entry alone, or wi
   assert.equal(isIcon(listed, file, app), false)
   assert.equal(isIcon(listed, file, { ...app, item: file.item }), true)
 })
+
+test("a shortcut's icon is named and drawn as the host gives it, is not the app itself, and is none once it is not offered", () => {
+  const run = () => {}
+  const notes: Entry = { id: 'notes', name: 'Notes', address: 'https://notes.test/', shortcuts: [{ id: 'new', name: 'New note', icon: 'new.png', address: 'https://notes.test/new' }, { id: 'sync', name: 'Sync', run }] }
+  const icon = (shortcut: string) => ({ kind: 'icon' as const, id: shortcut, entry: 'notes', shortcut })
+  assert.deepEqual(ofIcon([notes], icon('new')), { entry: 'notes', item: { address: 'https://notes.test/new', name: 'New note', icon: 'new.png' } })
+  assert.equal(ofIcon([notes], icon('sync'))?.item.name, 'Sync')
+  assert.equal(ofIcon([notes], icon('gone')), undefined)
+  assert.equal(isApp([notes], icon('new')), false)
+  assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes', shortcut: 'new' }), true)
+  assert.equal(isIcon([notes], icon('new'), icon('sync')), false)
+  assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes' }), false)
+})

@@ -81,16 +81,19 @@
     },
     "icon": {
       "title": "Icon",
-      "description": "An icon on Home or in the dock. With an entry alone it is that app itself, opened at the entry's address as the host gives it now; with an item it is a file or a link, of the entry that owns its address where one does.",
+      "description": "An icon on Home or in the dock. With an entry alone it is that app itself, opened at the entry's address as the host gives it now; with an item it is a file or a link, of the entry that owns its address where one does; with an entry and a shortcut it is that shortcut of the app, whose name, picture and doing are the host's.",
       "type": "object",
       "required": ["kind", "id"],
       "if": { "not": { "required": ["entry"] } },
       "then": { "required": ["item"] },
+      "dependentRequired": { "shortcut": ["entry"] },
+      "not": { "required": ["item", "shortcut"] },
       "properties": {
         "kind": { "const": "icon" },
         "id": { "type": "string", "minLength": 1, "description": "Its own, unique in the document: what every action on it names." },
         "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry it is of." },
         "item": { "$ref": "#/$defs/item" },
+        "shortcut": { "type": "string", "minLength": 1, "description": "The id of one of the entry's shortcuts." },
         "cells": { "$ref": "#/$defs/cells" }
       }
     },

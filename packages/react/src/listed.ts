@@ -7,6 +7,16 @@ import type { RendererProps } from './desktop.tsx'
 /** The W3C Image Resource a Web App Manifest's `icons` holds. `theme` is MCP's, for an icon drawn in that mode alone. */
 export type ImageResource = { src: string; sizes?: string; type?: string; purpose?: string; theme?: 'light' | 'dark' }
 
+/** What an app offers beside itself, as "New note": listed first in its icon's menu, and an icon of its own where the user puts
+ * one. Its id is one of its entry's and stays while it means the same: an icon keeps that alone, so a function is never
+ * saved. It opens an address as that app, or does what the host's function does and nothing else. */
+export type Shortcut = {
+  id: string
+  name: string
+  /** The address of an image; its app's own picture when not given. */
+  icon?: string
+} & ({ address: string } | { run(): void })
+
 /** An entry of the host's: what the dock and the launcher list. */
 export type Entry = {
   id: string
@@ -28,6 +38,8 @@ export type Entry = {
   /** What draws its items, where it is not the renderer of their address's scheme. It draws every window the entry
    * opened, wherever that window's address has gone since, so it does not trust the address it is given. */
   renderer?: ComponentType<RendererProps>
+  /** What it offers beside itself, in the order given. */
+  shortcuts?: Shortcut[]
 }
 
 // The entry's scope: its own; else, for an address that has an origin, its folder, as a Web App Manifest's default is.
@@ -56,17 +68,25 @@ export const entryOf = (listed: Entry[], of: Of) =>
 export const nameOf = (listed: Entry[], of: Of) =>
   of.item.name ?? entryOf(listed, of)?.name ?? (URL.parse(of.item.address)?.host || of.item.address)
 
-/** What an icon opens, as an item and the entry it is of: its own item; else its entry's address, as the host gives it
- * now. None where its entry alone is kept and is not listed. */
-export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item }): Of | undefined {
-  const address = listed.find((l) => l.id === i.entry)?.address,
-    item = i.item ?? (address === undefined ? undefined : { address })
+/** The shortcut an icon is, as its entry offers it now. */
+export const shortcutOf = (listed: Entry[], i: { entry?: string; shortcut?: string }): Shortcut | undefined =>
+  i.shortcut === undefined ? undefined : listed.find((l) => l.id === i.entry)?.shortcuts?.find((s) => s.id === i.shortcut)
+
+/** What an icon is of, as an item and its entry: its own item; its shortcut, under its name and picture; else its entry's
+ * address, as the host gives it now. None where its entry is not listed or does not offer the shortcut. */
+export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item; shortcut?: string }): Of | undefined {
+  const address = listed.find((l) => l.id === i.entry)?.address
+  if (i.shortcut !== undefined) {
+    const s = shortcutOf(listed, i)
+    return s && { entry: i.entry, item: { address: 'address' in s ? s.address : address!, name: s.name, ...(s.icon && { icon: s.icon }) } }
+  }
+  const item = i.item ?? (address === undefined ? undefined : { address })
   return item && { ...(i.entry !== undefined && { entry: i.entry }), item }
 }
-/** Whether an icon is a listed app itself, not one of its files or a link: of its entry, at its entry's own address. */
-export const isApp = (listed: Entry[], i: { entry?: string; item?: Item }) => {
+/** Whether an icon is a listed app itself, not one of its files or shortcuts or a link: of its entry, at its entry's own address. */
+export const isApp = (listed: Entry[], i: { entry?: string; item?: Item; shortcut?: string }) => {
   const entry = listed.find((l) => l.id === i.entry)
-  return !!entry && (!i.item || normalize(i.item.address) === normalize(entry.address))
+  return !!entry && i.shortcut === undefined && (!i.item || normalize(i.item.address) === normalize(entry.address))
 }
 
 /** Whether what stands there is the icon given: the same thing, or both the same app itself, whether written with its

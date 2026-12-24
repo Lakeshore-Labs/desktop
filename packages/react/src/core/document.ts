@@ -174,10 +174,12 @@ function tidy<T extends HomeThing>(things: T[], first: (t: { id: string }) => bo
   return kept.length === things.length && kept.every((t, i) => t === things[i]) ? things : kept
 }
 
+/** Whether the host lists an entry, and, where one is named, offers that shortcut of it. */
+export type Listed = (entry: string, shortcut?: string) => boolean
 /** What is shown of a list: the icons and cards of an entry listed and those of none, and a folder with those of its
  * icons, while it has any. The list itself where nothing is left out. */
-export function shownThings<T extends HomeThing>(things: T[], listed: (entry: string) => boolean): T[] {
-  const shown = (t: { entry?: string }) => t.entry === undefined || listed(t.entry)
+export function shownThings<T extends HomeThing>(things: T[], listed: Listed): T[] {
+  const shown = (t: { entry?: string; shortcut?: string }) => t.entry === undefined || listed(t.entry, t.shortcut)
   const kept = things.flatMap((t): T[] => {
     if (t.kind !== 'folder') return shown(t) ? [t] : []
     const icons = t.icons.filter(shown)
@@ -205,7 +207,7 @@ function withoutStaleOccupants(ws: Workspace): Workspace {
 /** What is shown of a workspace: everything of an entry the host lists, and every link (what keeps no entry). The
  * workspace itself is the user's and is not changed: an entry listed again is shown again. A hidden window is out of the
  * arrangement shown, its place empty, as a closed window's is. The workspace itself where nothing is left out. */
-export function visibleWorkspace(ws: Workspace, listed: (entry: string) => boolean): Workspace {
+export function visibleWorkspace(ws: Workspace, listed: Listed): Workspace {
   const shown = (of: { entry?: string }) => of.entry === undefined || listed(of.entry)
   const home = shownThings(ws.home, listed),
     windows = ws.windows.filter(shown),
@@ -221,7 +223,7 @@ export function visibleWorkspace(ws: Workspace, listed: (entry: string) => boole
 
 /** What is shown of a document for one set of the host's entries, each workspace worked out once per saved one, so what
  * is drawn from it is the same object until the saved one changes. */
-export function visibleOf(listed: (entry: string) => boolean) {
+export function visibleOf(listed: Listed) {
   const workspaces = new WeakMap<Workspace, Workspace>(),
     documents = new WeakMap<Document, Document>()
   const workspace = (ws: Workspace) => {

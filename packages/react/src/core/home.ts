@@ -14,6 +14,7 @@ import {
   type HomeThing,
   type Icon,
   type Item,
+  type Listed,
 } from './document.ts'
 import { hasCell, overlaps, sameCell } from './layout.ts'
 
@@ -41,10 +42,10 @@ export type HomeAction =
   /** What a card's renderer reports of it. */
   | { type: 'card'; id: string; state?: Record<string, unknown>; title?: string; detail?: string; address?: string }
 
-type Of = { kind: HomeThing['kind']; entry?: string; item?: Item }
-/** Whether two are the same thing to add twice: the same kind, entry and address. A folder is only itself. */
+type Of = { kind: HomeThing['kind']; entry?: string; item?: Item; shortcut?: string }
+/** Whether two are the same thing to add twice: the same kind, entry, address and shortcut. A folder is only itself. */
 export const sameThing = (a: Of, b: Of) =>
-  a.kind !== 'folder' && a.kind === b.kind && a.entry === b.entry && (a.item && normalize(a.item.address)) === (b.item && normalize(b.item.address))
+  a.kind !== 'folder' && a.kind === b.kind && a.entry === b.entry && a.shortcut === b.shortcut && (a.item && normalize(a.item.address)) === (b.item && normalize(b.item.address))
 
 /** The things of a list and the icons in its folders, each folder before its own. */
 export const flat = (things: HomeThing[]): HomeThing[] => things.flatMap((t): HomeThing[] => (t.kind === 'folder' ? [t, ...t.icons] : [t]))
@@ -124,7 +125,7 @@ function put(d: Document, to: Container, thing: HomeThing, at: Position | undefi
 export function reduceHome(
   d: Document,
   a: HomeAction,
-  listed: (entry: string) => boolean,
+  listed: Listed,
 ): { doc: Document; id: string } | undefined {
   const shown = (t: Omit<HomeThing, 'id'>): boolean => shownThings([t as HomeThing], listed).length > 0
   if (a.type === 'add') {
