@@ -1,4 +1,4 @@
-// The desktop's document: the skin and a row of workspaces, each with its open items and icons. Its types are generated
+// The desktop's document: the skin and a row of workspaces, each with its open items and what stands on its Home. Its types are generated
 // from document.schema.json, the one declaration of its shape; here its loading (`parseDocument`, `roundTrips`), what of it is
 // shown for the entries listed (`visibleWorkspace`), and the rules every part compares and orders its items by.
 import type { Bp, Document, Item, Open, Workspace } from './document.gen.ts'
@@ -21,7 +21,6 @@ export type {
   Place,
   Card,
   HomeThing,
-  OldIcon,
 } from './document.gen.ts'
 export type { Fault } from './schema.ts'
 
@@ -35,11 +34,29 @@ const later = (a: Path, b: Path) => {
   return b.length - a.length
 }
 
+// A document from before Home and the dock held one kind of thing: the icons and pins it kept are not read, and what it
+// lacks is empty. The value itself where there is nothing to do, so a sound document is loaded as the object it is.
+function current(value: unknown): unknown {
+  const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  if (!record(value)) return value
+  const { pinned, ...rest } = value
+  const saved = Array.isArray(value.workspaces) ? (value.workspaces as unknown[]) : undefined
+  const workspaces = saved?.map((w) => {
+    if (!record(w) || !('icons' in w)) return w
+    const { icons: _, ...ws } = w
+    return { ...ws, home: ws.home ?? [] }
+  })
+  return pinned === undefined && (!workspaces || workspaces.every((w, i) => w === saved![i]))
+    ? value
+    : { ...rest, ...(workspaces && { workspaces }) }
+}
+
 /** The document as a storage holds it, every entry that breaks document.schema.json dropped: a window,
  * a card, an icon, a pin or a skin's entry, a workspace whose own fields break it, a workspace past the
  * tenth, a field beside the workspaces that is broken whole (the skin then empty); and the faults that
  * dropped them. No document when it is not an object, or when no workspace is left. */
-export function parseDocument(value: unknown): { doc?: Document; dropped: Fault[] } {
+export function parseDocument(given: unknown): { doc?: Document; dropped: Fault[] } {
+  const value = current(given)
   const faults = faultsOf(schema, value, 'document').map((f) =>
     f.at[0] === 'workspaces' && f.at[2] === 'arrangement'
       ? { ...f, entry: f.at.slice(0, 3) }
@@ -92,7 +109,7 @@ function validSlots(doc: Document): Document {
   const kept = doc.workspaces.filter((ws) => !named.has(ws.id) && !!named.add(ws.id))
   // What is open, and the icons, first across the whole document; then the history, whose ids none of those may have.
   const dock = doc.dock?.filter(first)
-  const live = kept.map((ws) => ({ open: ws.open.filter(first), icons: ws.icons.filter(first), home: ws.home?.filter(first) }))
+  const live = kept.map((ws) => ({ open: ws.open.filter(first), home: ws.home.filter(first) }))
   const history = new Map<string, number>()
   // A place's id is one place's in the whole document, and no window's, card's or icon's: an arrangement with one taken
   // goes, as one broken does, its windows kept.
@@ -108,7 +125,7 @@ function validSlots(doc: Document): Document {
     return rest
   }
   const workspaces = kept.map((ws, n) => {
-    const { open, icons, home } = live[n]
+    const { open, home } = live[n]
     // A closed window may also be a previous one, the same window kept for both: each list is checked on its own, and
     // a window kept in one workspace's history is in no other's.
     const listOf = (list?: Open[]) => {
@@ -121,11 +138,10 @@ function validSlots(doc: Document): Document {
       previous = listOf(ws.previous)
     const same =
       open.length === ws.open.length &&
-      icons.length === ws.icons.length &&
-      home?.length === ws.home?.length &&
+      home.length === ws.home.length &&
       closed?.length === ws.closed?.length &&
       previous?.length === ws.previous?.length
-    return withoutStaleOccupants(same ? ws : { ...ws, open, icons, ...(home && { home }), ...(closed && { closed }), ...(previous && { previous }) })
+    return withoutStaleOccupants(same ? ws : { ...ws, open, home, ...(closed && { closed }), ...(previous && { previous }) })
   }).map(withUniquePlaceIds) // once every window's, icon's, history's and workspace's id is known
   return dock?.length !== doc.dock?.length || workspaces.length !== doc.workspaces.length || workspaces.some((w, i) => w !== doc.workspaces[i])
     ? { ...doc, workspaces, ...(dock && { dock }) }
@@ -152,18 +168,16 @@ function withoutStaleOccupants(ws: Workspace): Workspace {
  * arrangement shown, its place empty, as a closed window's is. The workspace itself where nothing is left out. */
 export function visibleWorkspace(ws: Workspace, listed: (entry: string) => boolean): Workspace {
   const shown = (of: { entry?: string }) => of.entry === undefined || listed(of.entry)
-  const icons = ws.icons.filter(shown),
-    home = ws.home?.filter(shown),
+  const home = ws.home.filter(shown),
     open = ws.open.filter(shown),
     closed = ws.closed?.filter(shown),
     previous = ws.previous?.filter(shown)
-  return icons.length === ws.icons.length &&
-    home?.length === ws.home?.length &&
+  return home.length === ws.home.length &&
     open.length === ws.open.length &&
     closed?.length === ws.closed?.length &&
     previous?.length === ws.previous?.length
     ? ws
-    : withoutStaleOccupants({ ...ws, icons, open, ...(home && { home }), ...(closed && { closed }), ...(previous && { previous }) })
+    : withoutStaleOccupants({ ...ws, home, open, ...(closed && { closed }), ...(previous && { previous }) })
 }
 
 /** What is shown of a document for one set of the host's entries, each workspace worked out once per saved one, so what
@@ -193,7 +207,7 @@ export function visibleOf(listed: (entry: string) => boolean) {
   return { document }
 }
 
-export const emptyWorkspace = (id: string): Workspace => ({ id, open: [], icons: [], home: [] })
+export const emptyWorkspace = (id: string): Workspace => ({ id, open: [], home: [] })
 /** A document of one empty workspace. */
 export const empty: Document = { skin: {}, workspaces: [emptyWorkspace('1')] }
 

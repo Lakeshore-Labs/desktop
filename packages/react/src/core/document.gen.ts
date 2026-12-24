@@ -107,7 +107,7 @@ export interface Size {
   h: number
 }
 /**
- * One workspace: its name, its open items in depth order, the last in front, and its icons.
+ * One workspace: its name, its open items in depth order, the last in front, and what stands on its Home.
  *
  * This interface was referenced by `Document`'s JSON-Schema
  * via the `definition` "workspace".
@@ -129,11 +129,10 @@ export interface Workspace {
    * @maxItems 20
    */
   closed?: Open[]
-  icons: OldIcon[]
   /**
    * What stands on the workspace's grid: icons and cards.
    */
-  home?: HomeThing[]
+  home: HomeThing[]
   /**
    * The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order.
    */
@@ -209,22 +208,6 @@ export interface Box {
 export interface Weight {
   w?: number
   h?: number
-}
-/**
- * This interface was referenced by `Document`'s JSON-Schema
- * via the `definition` "oldIcon".
- */
-export interface OldIcon {
-  /**
-   * The icon's own, as a window's: what every action on it names.
-   */
-  id: string
-  item: Item
-  /**
-   * The id of the host's entry the icon is of, as a window keeps the entry that opened it; none for a link.
-   */
-  entry?: string
-  cells?: Cells
 }
 /**
  * An item drawn in place on a workspace's grid, with what its renderer keeps.

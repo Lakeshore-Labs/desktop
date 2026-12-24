@@ -18,7 +18,7 @@ beforeAll(() => {
 const draw = (bar: string, p: { controlCenter?: ReactNode; wallpapers?: Wallpaper[] } = {}) =>
   render(
     <Desktop
-      store={createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })}
+      store={createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })}
       renderers={{}}
       shells={shells.filter((s) => s.layout.bar === bar)}
       {...p}
@@ -56,7 +56,7 @@ test("the dock opens an app as its Home icon does: one with one window that a si
   const box = { x: 0, y: 0, w: 400, h: 300 }
   const window = { id: 'n', item: { address: 'desktop:notes' }, entry: 'notes', mode: 'window' as const, minimised: false, box }
   const store = createDesktopStore({
-    fallback: { skin: {}, sidebars: { right: { closed: true } }, workspaces: [{ id: 'w1', icons: [], open: [window] }] },
+    fallback: { skin: {}, sidebars: { right: { closed: true } }, workspaces: [{ id: 'w1', home: [], open: [window] }] },
     entries: [notes],
   })
   render(<Desktop store={store} renderers={{}} shells={shells.filter((s) => s.layout.bar === 'top')} sidebars={{ right: { address: 'desktop:notes' } }} />)
@@ -65,7 +65,7 @@ test("the dock opens an app as its Home icon does: one with one window that a si
 })
 
 test('a workspace added is the one kept ready past the last, so what was aimed at that page lands on it', async () => {
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   render(<Desktop store={store} renderers={{}} shells={shells.filter((s) => s.layout.bar === 'top')} />)
   const ready = store.getState().next.id
   fireEvent.click(screen.getByRole('button', { name: 'Control Center' }))
@@ -76,7 +76,7 @@ test('a workspace added is the one kept ready past the last, so what was aimed a
 
 test("a shell's look is offered where the skin is not already it, and applied in one click", async () => {
   const shell = shells.find((s) => s.suggests?.wallpaper === 'dawn')!
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   render(<Desktop store={store} renderers={{}} shells={[shell]} />)
   fireEvent.click(screen.getByRole('button', { name: 'Control Center' }))
   fireEvent.click(await screen.findByRole('button', { name: `Apply ${shell.title}'s look` }))
@@ -90,7 +90,7 @@ test('the dock holds a file or a link too: named as it names itself, opened at i
     fallback: {
       skin: {},
       dock: [{ kind: 'icon', id: 'a', entry: 'files' }, { kind: 'icon', id: 'f', entry: 'files', item: { address: 'files:/plan.txt', name: 'Plan' } }, { kind: 'icon', id: 'l', item: { address: 'https://x.example/', name: 'X' } }],
-      workspaces: [{ id: 'w1', icons: [], open: [] }],
+      workspaces: [{ id: 'w1', home: [], open: [] }],
     },
     entries: [files],
   })

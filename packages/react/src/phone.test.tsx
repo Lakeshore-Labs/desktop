@@ -40,7 +40,7 @@ test('an app open on a phone reloads, and opens in a new tab, the page it last s
     minimised: false,
     box: { x: 0, y: 0, w: 400, h: 600 },
   }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [open] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [open] }] } })
   store.getState().setListed(listed)
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
@@ -62,7 +62,7 @@ test('an app open on a phone reloads, and opens in a new tab, the page it last s
 
 test("an app's window stays full screen on a phone when it goes to an address outside the app's scope", () => {
   const open: Open = { id: 'window:1', entry: 'books', item: { address: books }, mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', icons: [], open: [open] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', home: [], open: [open] }] } })
   store.getState().setListed(listed)
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
@@ -82,7 +82,7 @@ test("an app's window stays full screen on a phone when it goes to an address ou
 test("the phone draws no window of an entry the host does not list, though it is the one full screen; a link it does", () => {
   const hidden: Open = { id: 'window:1', item: { address: `${books}x` }, entry: 'hidden', mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
   const link: Open = { id: 'window:2', item: { address: 'https://link.example/' }, mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', icons: [], open: [hidden, link] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', home: [], open: [hidden, link] }] } })
   const draw = (list: typeof listed) => (
     act(() => store.getState().setListed(list)),
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
@@ -110,7 +110,7 @@ test("a window's late call, once its app is no longer listed, is refused and bri
   const box = { x: 0, y: 0, w: 400, h: 600 }
   const notes: Open = { id: 'n', item: { address: `${books}notes` }, entry: 'notes', mode: 'window', minimised: false, box }
   const other: Open = { id: 'o', item: { address: `${books}other` }, entry: 'books', mode: 'window', minimised: false, box }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w4', icons: [], open: [other, notes] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w4', home: [], open: [other, notes] }] } })
   const entries = [...listed, { id: 'notes', name: 'Notes', address: `${books}notes`, multiple: true }]
   store.getState().setListed(entries)
   store.getState().setFull({ windowId: 'n', workspace: store.getState().doc.workspaces[0].id })
@@ -132,7 +132,7 @@ test("a window's late call, once its app is no longer listed, is refused and bri
 
 test("a window full screen whose app the host stops listing leaves the screen, its content no longer drawn", () => {
   const open: Open = { id: 'window:1', item: { address: books }, entry: 'books', mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w5', icons: [], open: [open] }] }, entries: listed })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w5', home: [], open: [open] }] }, entries: listed })
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>

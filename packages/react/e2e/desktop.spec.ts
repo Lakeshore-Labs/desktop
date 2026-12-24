@@ -16,7 +16,7 @@ type Dock = { dock?: { id: string; entry?: string; item?: { address: string } }[
 const docked = (...ids: string[]) => ids.map((entry) => ({ kind: 'icon', id: `dock-${entry}`, entry }))
 const entries = (d: unknown) => (d as Dock).dock?.map((i) => i.entry)
 async function desktop(page: Page, asked: { listed: Entry[]; sidebars?: object; shell?: string; skin?: Record<string, string>; icons?: string[]; doc?: Document }) {
-  const doc = asked.doc ?? { skin: { ...asked.skin, ...(asked.shell && { shell: asked.shell }) }, dock: asked.listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', open: [], icons: (asked.icons ?? []).map((address) => ({ id: address, item: { address } })) }] }
+  const doc = asked.doc ?? { skin: { ...asked.skin, ...(asked.shell && { shell: asked.shell }) }, dock: asked.listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', open: [], home: (asked.icons ?? []).map((address) => ({ kind: 'icon', id: address, item: { address } })) }] }
   // No animation: what is measured is where things end.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { ...asked, doc })
@@ -179,7 +179,7 @@ test("a window's edge dragged past the sidebar stops at it, and its other edge s
 
 test('a window held at the side of the screen stays in its workspace: the edge is for tiling, as on Windows and GNOME', async ({ page }) => {
   await desktop(page, { listed: [notes, books], sidebars: { right: { address: notes.address } } })
-  await page.evaluate(() => (window as unknown as { store: { getState(): { setDocument(f: (d: any) => any): void } } }).store.getState().setDocument((d) => ({ ...d, workspaces: [...d.workspaces, { id: 'w1', open: [], icons: [] }] })))
+  await page.evaluate(() => (window as unknown as { store: { getState(): { setDocument(f: (d: any) => any): void } } }).store.getState().setDocument((d) => ({ ...d, workspaces: [...d.workspaces, { id: 'w1', open: [], home: [] }] })))
   await page.locator('[data-app-icon="books"][data-app-source="dock"]').click()
   const win = page.locator('[data-window]').first()
   const title = (await win.locator('header').boundingBox())!,
@@ -234,12 +234,12 @@ test("a sidebar's button whose image fails to load shows the app's glyph", async
 
 test("one shell draws every workspace's icons and the sidebar's button alike, whichever workspace is shown", async ({ page }) => {
   const glyphs = { ...classic, name: 'glyphs', layout: { ...classic.layout, icons: 'glyph' } }
-  const ws = { id: 'w2', open: [], icons: [{ id: 'notes', item: { address: notes.address } }] }
+  const ws = { id: 'w2', open: [], home: [{ kind: 'icon', id: 'notes', item: { address: notes.address } }] }
   const src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>')
   await desktop(page, {
     listed: [{ ...notes, glyph: true, icons: [{ src, theme: 'dark' }] }],
     sidebars: { right: { address: notes.address } },
-    doc: { skin: { mode: 'dark', shell: glyphs.name }, shells: [glyphs], workspaces: [ws, { ...ws, id: 'other', icons: [{ id: 'notes 2', item: { address: notes.address } }] }] },
+    doc: { skin: { mode: 'dark', shell: glyphs.name }, shells: [glyphs], workspaces: [ws, { ...ws, id: 'other', home: [{ kind: 'icon', id: 'notes 2', item: { address: notes.address } }] }] },
   })
   const button = page.getByRole('button', { name: 'Notes, in the right sidebar' })
   await expect(button.locator('[data-glyph]')).toBeVisible()
@@ -259,7 +259,7 @@ test("a transparent strip and its glow take the name's hue", async ({ page }) =>
   const strips = { ...classic, name: 'strips', layout: { ...classic.layout, items: 'strips' } }
   await desktop(page, {
     listed: [notes, { ...chat, name: notes.name, color: 'transparent' }],
-    doc: { skin: { shell: strips.name }, shells: [strips], dock: docked(notes.id, chat.id), workspaces: [{ id: 'w3', open: [], icons: [] }] },
+    doc: { skin: { shell: strips.name }, shells: [strips], dock: docked(notes.id, chat.id), workspaces: [{ id: 'w3', open: [], home: [] }] },
   })
   const byName = await page.locator('[data-app-icon=notes] > span').evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(byName).not.toBe('rgba(0, 0, 0, 0)')
@@ -323,9 +323,9 @@ test('two icons of one entry are two icons: the one dragged moves and the one re
   await desktop(page, { listed: [files], icons: [a, b] })
   const icons = () =>
     page.evaluate(() =>
-      (window as unknown as { store: { getState(): { doc: { workspaces: { icons: { item: { address: string } }[] }[] } } } }).store
+      (window as unknown as { store: { getState(): { doc: { workspaces: { home: { item: { address: string } }[] }[] } } } }).store
         .getState()
-        .doc.workspaces[0].icons.map((i) => JSON.stringify(i)),
+        .doc.workspaces[0].home.map((i) => JSON.stringify(i)),
     )
   const tiles = page.locator('[data-home-icon]')
   await expect(tiles).toHaveCount(2)
@@ -347,10 +347,10 @@ test('an icon let go where it was says the move was cancelled, though the icons 
   // A phone places no icon until one is moved: the drop places the others too, which is not the drop.
   await page.setViewportSize({ width: 390, height: 800 })
   const files: Entry = { id: 'files', name: 'Files', address: 'files:/home', scope: 'files:/home/' }
-  const icon = (id: string, cells?: object) => ({ id, item: { address: `files:/home/${id}.txt` }, ...(cells && { cells }) })
+  const icon = (id: string, cells?: object) => ({ kind: 'icon', id, item: { address: `files:/home/${id}.txt` }, ...(cells && { cells }) })
   await desktop(page, {
     listed: [files],
-    doc: { skin: {}, workspaces: [{ id: '1', open: [], icons: [icon('a'), icon('b', { phone: { x: 1, y: 0, w: 1, h: 1 } })] }] },
+    doc: { skin: {}, workspaces: [{ id: '1', open: [], home: [icon('a'), icon('b', { phone: { x: 1, y: 0, w: 1, h: 1 } })] }] },
   })
   const tile = page.locator('[data-home-icon]').nth(1)
   const from = (await tile.boundingBox())!
@@ -382,7 +382,7 @@ const title = async (page: Page, id: string) => {
 }
 
 test('in the automatic arrangement a floating window let go at a side joins it; at a corner, it begins a chosen one, as its outline showed', async ({ page }) => {
-  const doc = { skin: { shell: 'island' }, workspaces: [{ id: '1', icons: [], open: [win('a', notes), win('f', chat, { floating: true })], order: ['a', 'f'] }] }
+  const doc = { skin: { shell: 'island' }, workspaces: [{ id: '1', home: [], open: [win('a', notes), win('f', chat, { floating: true })], order: ['a', 'f'] }] }
   await desktop(page, { listed: [notes, chat], shell: 'island', doc: doc as unknown as Document })
   const view = page.viewportSize()!
   const saved = async () => (await state(page)).workspaces[0] as unknown as { open: { id: string; floating?: boolean }[]; arrangement?: { rows: { window?: string }[] }[] }
@@ -409,7 +409,7 @@ test('a window dropped into an empty place of a chosen arrangement leaves a zoom
     workspaces: [
       {
         id: '1',
-        icons: [],
+        home: [],
         open: [win('a', notes, { zoomed: true }), win('f', chat)],
         arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pe' }] }],
       },
@@ -432,7 +432,7 @@ test('a window dropped into an empty place of a chosen arrangement leaves a zoom
 
 test("an app dragged from the dock onto its own icon on Home stays in the dock, though that icon's place is saved then", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons: [{ id: 'n', entry: 'notes', item: { address: notes.address } }] }] }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], home: [{ kind: 'icon', id: 'n', entry: 'notes', item: { address: notes.address } }] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const icon = await box(page, '[data-home-icon]')
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]')
@@ -449,7 +449,7 @@ const storeCall = (page: Page, f: string) =>
   )
 
 test('a window held at the top while another tab zooms it, and let go there, stays zoomed', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const from = await title(page, 'a')
   await drag(page, from, { x: from.x, y: 2 })
@@ -464,7 +464,7 @@ test('cards keep their saved cells on a narrow screen: what it draws to fit them
   await page.setViewportSize({ width: 1000, height: 860 })
   // One past the twelfth column, as no grid draws, and one a narrow screen draws moved.
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false, cells: { desktop: { x: 10, y: 0, w: 4, h: 2 } } }
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [card] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [card] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await page.waitForTimeout(300)
   const saved = (await state(page)).workspaces[0] as unknown as { open: { cells: { desktop: object } }[] }
@@ -499,7 +499,7 @@ test("the desktop's styles stay on the desktop: a host's own menu outside it, an
 })
 
 test("a skin's bar height moves the windows under the bar: what is kept for the chrome is what the chrome draws", async ({ page }) => {
-  const doc = { skin: { '--bar-h': '60px' }, workspaces: [{ id: '1', icons: [], open: [win('a', notes, { box: { x: 200, y: 0, w: 500, h: 400 } })] }] }
+  const doc = { skin: { '--bar-h': '60px' }, workspaces: [{ id: '1', home: [], open: [win('a', notes, { box: { x: 200, y: 0, w: 500, h: 400 } })] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const bar = await box(page, '[data-bar]'),
     w = await box(page, '[data-window-id="a"]')
@@ -510,7 +510,7 @@ test("a skin's bar height moves the windows under the bar: what is kept for the 
 test('in a chosen arrangement a floating window let go in the middle stays where it is put; at a side it takes a place', async ({ page }) => {
   const doc = {
     skin: {},
-    workspaces: [{ id: '1', icons: [], open: [win('a', notes), win('f', chat)], arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pe' }] }] }],
+    workspaces: [{ id: '1', home: [], open: [win('a', notes), win('f', chat)], arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pe' }] }] }],
   }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const view = page.viewportSize()!
@@ -525,7 +525,7 @@ test('in a chosen arrangement a floating window let go in the middle stays where
 
 test('a window let go at a side of a narrow screen takes that half, the halves narrower than a window is, as Windows snaps', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 860 })
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes, { box: { x: 200, y: 200, w: 450, h: 400 } })] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes, { box: { x: 200, y: 200, w: 450, h: 400 } })] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const from = await title(page, 'a')
   await drag(page, from, { x: 3, y: from.y + 40 })
@@ -557,7 +557,7 @@ test("the island grown, a press in a sidebar shrinks it as a press anywhere else
 
 test('an app with only a card on Home is not an open window in a taskbar of open apps', async ({ page }) => {
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false }
-  const doc = { skin: { shell: 'ninetyfive' }, workspaces: [{ id: '1', icons: [], open: [card] }] }
+  const doc = { skin: { shell: 'ninetyfive' }, workspaces: [{ id: '1', home: [], open: [card] }] }
   await desktop(page, { listed: [notes], shell: 'ninetyfive', doc: doc as unknown as Document })
   // A taskbar of open apps lists its entries as `open`.
   await expect(page.locator('[data-app-icon="notes"][data-app-source="open"]:visible')).toHaveCount(0)
@@ -598,7 +598,7 @@ test('the overview opens and closes with F3, not with a pinch; its windows are p
   await expect.poll(overview).toBe(false)
 })
 
-const homeDoc = (more: object = {}) => ({ skin: {}, ...more, workspaces: [{ id: '1', open: [], icons: [{ id: 'n', entry: 'notes', item: { address: notes.address } }] }] })
+const homeDoc = (more: object = {}) => ({ skin: {}, ...more, workspaces: [{ id: '1', open: [], home: [{ kind: 'icon', id: 'n', entry: 'notes', item: { address: notes.address } }] }] })
 const editing = (page: Page) => page.evaluate(() => (window as unknown as { store: { getState(): { editing: boolean } } }).store.getState().editing)
 
 test('a Home icon dragged to the dock with a mouse is pinned and stays on Home, as the macOS Dock keeps a reference', async ({ page }) => {
@@ -607,9 +607,9 @@ test('a Home icon dragged to the dock with a mouse is pinned and stays on Home, 
     dock = await box(page, '[data-app-dock]')
   await drag(page, { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 }, { x: dock.x + dock.width - 8, y: dock.y + dock.height / 2 })
   await page.mouse.up()
-  const saved = (await state(page)) as unknown as Dock & { workspaces: { icons: { id: string }[] }[] }
+  const saved = (await state(page)) as unknown as Dock & { workspaces: { home: { id: string }[] }[] }
   expect(entries(saved)).toContain('notes')
-  expect(saved.workspaces[0].icons.map((i) => i.id)).toEqual(['n'])
+  expect(saved.workspaces[0].home.map((i) => i.id)).toEqual(['n'])
 })
 
 test('a Home icon dragged with a mouse is moved without edit mode, and the grid stays where it is', async ({ page }) => {
@@ -625,7 +625,7 @@ test('a Home icon dragged with a mouse is moved without edit mode, and the grid 
 
 test('a card held at the side of the screen turns to the next page, goes on being dragged, and is placed there when let go, as a home screen does', async ({ page }) => {
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false, cells: { desktop: { x: 2, y: 0, w: 4, h: 2 } } }
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [card] }, { id: '2', icons: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [card] }, { id: '2', home: [], open: [] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await storeCall(page, 'store.getState().setEditing(true)')
   const c = await box(page, '.react-grid-item'),
@@ -642,7 +642,7 @@ test('a card held at the side of the screen turns to the next page, goes on bein
 })
 
 test('a window held over a place of the automatic arrangement keeps its size; the place is outlined', async ({ page }) => {
-  const doc = { skin: { shell: 'island' }, workspaces: [{ id: '1', icons: [], open: [win('a', notes), win('f', chat, { floating: true })], order: ['a', 'f'] }] }
+  const doc = { skin: { shell: 'island' }, workspaces: [{ id: '1', home: [], open: [win('a', notes), win('f', chat, { floating: true })], order: ['a', 'f'] }] }
   await desktop(page, { listed: [notes, chat], shell: 'island', doc: doc as unknown as Document })
   const before = await box(page, '[data-window-id="f"]')
   await drag(page, await title(page, 'f'), { x: 3, y: page.viewportSize()!.height / 2 })
@@ -653,7 +653,7 @@ test('a window held over a place of the automatic arrangement keeps its size; th
 })
 
 test('Ctrl+Alt with an arrow snaps, maximises and restores the front window, as Rectangle does; Alt with an arrow is the browser\'s', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const saved = async () => (await state(page)).workspaces[0] as unknown as { open: { zoomed?: boolean; minimised: boolean }[]; arrangement?: { rows: { window?: string }[] }[] }
   const open = async () => (await saved()).open[0]
@@ -676,7 +676,7 @@ test('Ctrl+Alt with an arrow snaps, maximises and restores the front window, as 
 })
 
 test('Alt with ` brings the next window to the front, as GNOME does among an app\'s windows', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes), win('b', chat, { box: { x: 600, y: 150, w: 500, h: 400 } })] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes), win('b', chat, { box: { x: 600, y: 150, w: 500, h: 400 } })] }] }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const front = async () => ((await state(page)).workspaces[0] as unknown as { open: { id: string }[] }).open.at(-1)!.id
   expect(await front()).toBe('b')
@@ -693,7 +693,7 @@ test('a chosen arrangement too wide for the screen is still tiled, its places na
     workspaces: [
       {
         id: '1',
-        icons: [],
+        home: [],
         open: [win('a', notes), win('b', chat), win('c', books)],
         arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pb', window: 'b' }] }, { rows: [{ id: 'pc', window: 'c' }] }],
       },
@@ -709,7 +709,7 @@ test('a chosen arrangement too wide for the screen is still tiled, its places na
 
 test('a card dragged in edit mode to another place on its page is saved there; out of edit mode it is not taken up', async ({ page }) => {
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false, cells: { desktop: { x: 0, y: 0, w: 4, h: 2 } } }
-  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', icons: [], open: [card] }] } as unknown as Document })
+  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', home: [], open: [card] }] } as unknown as Document })
   const cell = async () => ((await state(page)).workspaces[0] as unknown as { open: { cells: { desktop: { x: number; y: number } } }[] }).open[0].cells.desktop
   const c = await box(page, '.react-grid-item')
   const from = { x: c.x + c.width / 2, y: c.y + c.height / 2 }
@@ -726,7 +726,7 @@ test('a card dragged in edit mode to another place on its page is saved there; o
 test("a gesture's preview is drawn by each window from the store, and the saved boxes once it ends", async ({ page }) => {
   const doc = {
     skin: {},
-    workspaces: [{ id: '1', icons: [], open: [win('a', notes), win('b', chat)], arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pb', window: 'b' }] }] }],
+    workspaces: [{ id: '1', home: [], open: [win('a', notes), win('b', chat)], arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pb', window: 'b' }] }] }],
   }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const saved = await box(page, '[data-window-id="b"]')
@@ -770,7 +770,7 @@ test("the island's Control Center keeps the keyboard while open, and Escape give
 })
 
 test("removing a workspace asks in an alert dialog, which keeps the keyboard until it is answered", async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [] }, { id: '2', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [] }, { id: '2', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await storeCall(page, 'store.getState().show(1)')
   await page.locator('[aria-label="Control Center"]').first().click()
@@ -819,7 +819,7 @@ test('Ctrl+Alt with an arrow snaps a floating window into the layout there, as W
     workspaces: [
       {
         id: '1',
-        icons: [],
+        home: [],
         open: [win('a', notes), win('b', chat), win('f', books)],
         arrangement: [{ rows: [{ id: 'pa', window: 'a' }] }, { rows: [{ id: 'pb', window: 'b' }] }],
       },
@@ -832,20 +832,20 @@ test('Ctrl+Alt with an arrow snaps a floating window into the layout there, as W
 })
 
 // Home defects from the review of the audit's fixes.
-type Cells = { workspaces: { open: { id: string; cells?: { desktop?: { x?: number; y?: number; w?: number; h?: number } } }[]; icons: { id: string; cells?: { phone?: object; desktop?: { x: number; y: number } } }[] }[] } & Dock
+type Cells = { workspaces: { open: { id: string; cells?: { desktop?: { x?: number; y?: number; w?: number; h?: number } } }[]; home: { id: string; cells?: { phone?: object; desktop?: { x: number; y: number } } }[] }[] } & Dock
 const saved = async (page: Page) => (await state(page)) as unknown as Cells
 
 test("a card with no place is saved at its own size on a screen too narrow for it, never at the narrower width it is drawn", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 })
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false, cells: { desktop: { w: 10, h: 2 } } }
-  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', icons: [], open: [card] }] } as unknown as Document })
+  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', home: [], open: [card] }] } as unknown as Document })
   await expect.poll(async () => (await saved(page)).workspaces[0].open[0].cells?.desktop?.x).toBe(0)
   expect((await saved(page)).workspaces[0].open[0].cells?.desktop).toMatchObject({ w: 10, h: 2 })
 })
 
 test("a card's resize handle sizes it in place, and does not move it too", async ({ page }) => {
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false, cells: { desktop: { x: 0, y: 0, w: 4, h: 2 } } }
-  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', icons: [], open: [card] }] } as unknown as Document })
+  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', home: [], open: [card] }] } as unknown as Document })
   await storeCall(page, 'store.getState().setEditing(true)')
   const handle = await box(page, '.react-grid-item .react-resizable-handle')
   await drag(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, { x: handle.x + 240, y: handle.y + handle.height / 2 })
@@ -858,7 +858,7 @@ test("a card's resize handle sizes it in place, and does not move it too", async
 
 test('a card taken up away from its corner and moved a little lands where its outline was, not a jump away', async ({ page }) => {
   const card = { id: 'c', item: { address: notes.address }, entry: 'notes', mode: 'card', minimised: false, cells: { desktop: { x: 0, y: 0, w: 4, h: 3 } } }
-  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', icons: [], open: [card] }] } as unknown as Document })
+  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', home: [], open: [card] }] } as unknown as Document })
   await storeCall(page, 'store.getState().setEditing(true)')
   const c = await box(page, '.react-grid-item')
   const from = { x: c.x + c.width - 40, y: c.y + c.height - 40 }
@@ -868,43 +868,43 @@ test('a card taken up away from its corner and moved a little lands where its ou
 })
 
 test("a bookmark on Home of no listed app's can be moved, as any icon", async ({ page }) => {
-  const icon = { id: 'b', item: { address: 'https://elsewhere.test/page', name: 'Elsewhere' }, cells: { desktop: { x: 0, y: 0, w: 1, h: 1 } } }
-  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', open: [], icons: [icon] }] } as unknown as Document })
+  const icon = { kind: 'icon', id: 'b', item: { address: 'https://elsewhere.test/page', name: 'Elsewhere' }, cells: { desktop: { x: 0, y: 0, w: 1, h: 1 } } }
+  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', open: [], home: [icon] }] } as unknown as Document })
   const tile = await box(page, '[data-home-icon]')
   await drag(page, { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 }, { x: tile.x + tile.width * 3.5, y: tile.y + tile.height / 2 })
   await page.mouse.up()
-  await expect.poll(async () => (await saved(page)).workspaces[0].icons[0].cells?.desktop?.x).toBeGreaterThan(0)
+  await expect.poll(async () => (await saved(page)).workspaces[0].home[0].cells?.desktop?.x).toBeGreaterThan(0)
 })
 
 test("a dock app let go over a window is not dropped on the Home behind it: no icon, and its pin stays", async ({ page }) => {
-  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', icons: [], open: [win('a', chat, { box: { x: 200, y: 100, w: 900, h: 560 } })] }] }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', home: [], open: [win('a', chat, { box: { x: 200, y: 100, w: 900, h: 560 } })] }] }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]'),
     w = await box(page, '[data-window-id="a"]')
   await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: w.x + w.width / 2, y: w.y + w.height / 2 })
   await page.mouse.up()
   const s = await saved(page)
-  expect(s.workspaces[0].icons).toHaveLength(0)
+  expect(s.workspaces[0].home).toHaveLength(0)
   expect(entries(s)).toEqual(['notes'])
 })
 
 test("a phone's Home that is full refuses a drop that would push an icon off the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  const icons = Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, item: { address: `https://x.test/${i}`, name: `B${i}` }, cells: { phone: { x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 } } }))
-  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons }] }
+  const icons = Array.from({ length: 40 }, (_, i) => ({ kind: 'icon', id: `b${i}`, item: { address: `https://x.test/${i}`, name: `B${i}` }, cells: { phone: { x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 } } }))
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], home: icons }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]'),
     first = await box(page, '[data-home-icon]')
   await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: first.x + first.width / 2, y: first.y + first.height / 2 })
   await page.mouse.up()
   await expect(page.getByRole('status').filter({ hasText: /Notes|cancelled/ })).toHaveText('Move cancelled')
-  expect((await saved(page)).workspaces[0].icons).toHaveLength(40)
+  expect((await saved(page)).workspaces[0].home).toHaveLength(40)
 })
 
 test("a phone's Home in edit mode counts its rows from the grid's own box: a drop that would push an icon under the controls is refused", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
-  const icons = Array.from({ length: 20 }, (_, i) => ({ id: `b${i}`, item: { address: `https://x.test/${i}`, name: `B${i}` }, cells: { phone: { x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 } } }))
-  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons }] }
+  const icons = Array.from({ length: 20 }, (_, i) => ({ kind: 'icon', id: `b${i}`, item: { address: `https://x.test/${i}`, name: `B${i}` }, cells: { phone: { x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 } } }))
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], home: icons }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await storeCall(page, 'store.getState().setEditing(true)')
   await page.locator('.home-edit-controls').waitFor()
@@ -914,7 +914,7 @@ test("a phone's Home in edit mode counts its rows from the grid's own box: a dro
   await page.mouse.up()
   await expect(page.getByRole('status').filter({ hasText: /Notes|cancelled/ })).toHaveText('Move cancelled')
   const s = await saved(page)
-  expect(s.workspaces[0].icons).toHaveLength(20)
+  expect(s.workspaces[0].home).toHaveLength(20)
   expect(entries(s)).toEqual(['notes'])
 })
 
@@ -925,25 +925,25 @@ test("a Home that arranged windows cover takes no drop, even in the gap at their
   await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: 1, y: 240 })
   await page.mouse.up()
   const s = await saved(page)
-  expect(s.workspaces[0].icons).toHaveLength(0)
+  expect(s.workspaces[0].home).toHaveLength(0)
   expect(entries(s)).toEqual(['books'])
 })
 
 test("on a phone a Home shortcut to a document dragged to the dock moves there, as any icon does: the document, not its app", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  const icon = { id: 'd', entry: 'notes', item: { address: 'desktop:notes/doc/42' }, cells: { phone: { x: 0, y: 0, w: 1, h: 1 } } }
-  const doc = { skin: {}, dock: docked('chat'), workspaces: [{ id: '1', open: [], icons: [icon] }] }
+  const icon = { kind: 'icon', id: 'd', entry: 'notes', item: { address: 'desktop:notes/doc/42' }, cells: { phone: { x: 0, y: 0, w: 1, h: 1 } } }
+  const doc = { skin: {}, dock: docked('chat'), workspaces: [{ id: '1', open: [], home: [icon] }] }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const tile = await box(page, '[data-home-icon]'),
     dock = await box(page, '[data-app-dock]')
   await drag(page, { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 }, { x: dock.x + dock.width - 20, y: dock.y + dock.height / 2 })
   await page.mouse.up()
   await expect.poll(async () => (await saved(page)).dock?.at(-1)?.item?.address).toBe('desktop:notes/doc/42')
-  expect((await saved(page)).workspaces[0].icons).toHaveLength(0)
+  expect((await saved(page)).workspaces[0].home).toHaveLength(0)
 })
 
 test('a maximised window moves under a bar a skin makes taller, as the bar is drawn', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes, { zoomed: true })] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes, { zoomed: true })] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await storeCall(page, "const s = store.getState(); s.setSkin({ ...s.doc.skin, '--bar-h': '100px' })")
   await expect.poll(async () => (await box(page, '[data-bar] > *')).height).toBeGreaterThan(90)
@@ -954,7 +954,7 @@ test('a maximised window moves under a bar a skin makes taller, as the bar is dr
 const halves = { rows: [{ id: 'pa', window: 'a' }] }
 const halvesDoc = () => ({
   skin: {},
-  workspaces: [{ id: '1', icons: [], open: [win('a', notes), win('b', chat)], arrangement: [halves, { rows: [{ id: 'pb', window: 'b' }] }] }],
+  workspaces: [{ id: '1', home: [], open: [win('a', notes), win('b', chat)], arrangement: [halves, { rows: [{ id: 'pb', window: 'b' }] }] }],
 })
 
 test('Ctrl+Alt+Shift with an arrow moves the line that way, from the last tile too', async ({ page }) => {
@@ -1048,7 +1048,7 @@ test("the island's Control Center button, pressed with the launcher open, shows 
 })
 
 test("a window's menu moves it to another workspace, as a menu's Move to Workspace does", async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }, { id: '2', icons: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }, { id: '2', home: [], open: [] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await page.getByRole('button', { name: 'Windows for Notes' }).first().click()
   await page.getByRole('menuitem', { name: /Move to Workspace 2/ }).click()
@@ -1056,7 +1056,7 @@ test("a window's menu moves it to another workspace, as a menu's Move to Workspa
 })
 
 test("a floating window is moved and sized from the keyboard, as GNOME's Move and Resize: the arrows, Enter to keep, Escape to undo", async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const saved = async () => ((await state(page)).workspaces[0] as unknown as { open: { box: { x: number; y: number; w: number; h: number } }[] }).open[0].box
   const was = await saved()
@@ -1076,7 +1076,7 @@ test("a floating window is moved and sized from the keyboard, as GNOME's Move an
 })
 
 test('a window moved by the keyboard stays inside the workspace, as one put down by the pointer does', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes, { box: { x: 0, y: 200, w: 500, h: 400 } })] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes, { box: { x: 0, y: 200, w: 500, h: 400 } })] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const saved = async () => ((await state(page)).workspaces[0] as unknown as { open: { box: { x: number } }[] }).open[0].box
   const before = (await page.locator('[data-window]').boundingBox())!
@@ -1090,7 +1090,7 @@ test('a window moved by the keyboard stays inside the workspace, as one put down
 })
 
 test('a window sized by the keyboard stops at the workspace edge, as an edge dragged by the pointer does', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const saved = async () => ((await state(page)).workspaces[0] as unknown as { open: { box: { x: number; w: number } }[] }).open[0].box
   const before = (await page.locator('[data-window]').boundingBox())!
@@ -1115,7 +1115,7 @@ const hostField = (page: Page) =>
   })
 
 test("keyboard Move ends when the window loses focus: the arrows and Enter are the field's that has it", async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await hostField(page)
   const saved = async () => ((await state(page)).workspaces[0] as unknown as { open: { box: object }[] }).open[0].box
@@ -1133,7 +1133,7 @@ test("keyboard Move ends when the window loses focus: the arrows and Enter are t
 })
 
 test('keyboard Move ended by the overview taking the focus leaves the window in its overview place', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const saved = async () => ((await state(page)).workspaces[0] as unknown as { open: { box: object }[] }).open[0].box
   const was = await saved()
@@ -1152,7 +1152,7 @@ test('keyboard Move ended by the overview taking the focus leaves the window in 
 })
 
 test('keyboard Move ends when its workspace stops being shown', async ({ page }) => {
-  const doc = { skin: {}, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }, { id: '2', icons: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }, { id: '2', home: [], open: [] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const saved = async () => ((await state(page)).workspaces[0] as unknown as { open: { box: object }[] }).open[0].box
   const was = await saved()
@@ -1198,7 +1198,7 @@ test("Escape in the island's launcher gives the keyboard back to the island's ow
 
 test("Escape from the island's Control Center gives the keyboard back to its button after a sheet launcher was opened from the island", async ({ page }) => {
   const isle = { ...classic, name: 'isle', layout: { ...classic.layout, bar: 'island', launcher: 'sheet' } }
-  await desktop(page, { listed: [notes], doc: { skin: { shell: isle.name }, shells: [isle], workspaces: [{ id: '1', open: [], icons: [] }] } as unknown as Document })
+  await desktop(page, { listed: [notes], doc: { skin: { shell: isle.name }, shells: [isle], workspaces: [{ id: '1', open: [], home: [] }] } as unknown as Document })
   await page.locator('[data-island] [data-app-launcher]').click()
   await expect(page.locator('[data-launcher=sheet]')).toHaveCount(1)
   // Closed by picking an app in it (cmdk's Enter), not by Escape, which in the first frames after it opens can reach the
@@ -1215,7 +1215,7 @@ test("Escape from the island's Control Center gives the keyboard back to its but
 })
 
 test("the island's tucked dock stays out of sight when a skin makes its tiles larger", async ({ page }) => {
-  const doc = { skin: { shell: 'island', '--tile': '48px' }, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: { shell: 'island', '--tile': '48px' }, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const dock = page.locator('nav[aria-label=Dock] > div')
   await expect(page.locator('nav[aria-label=Dock]')).toHaveAttribute('data-risen', 'false')
@@ -1228,7 +1228,7 @@ test("the island's tucked dock stays out of sight when a skin makes its tiles la
 })
 
 test("the island's tucked dock stays out of sight when a skin raises it from the edge", async ({ page }) => {
-  const doc = { skin: { shell: 'island', '--dock-inset': '48px', '--dock-pad': '32px' }, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: { shell: 'island', '--dock-inset': '48px', '--dock-pad': '32px' }, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await expect(page.locator('nav[aria-label=Dock]')).toHaveAttribute('data-risen', 'false')
   await page.waitForTimeout(400)
@@ -1236,7 +1236,7 @@ test("the island's tucked dock stays out of sight when a skin raises it from the
 })
 
 test("the overview places its windows below the workspaces' strip after a skin makes the bar taller", async ({ page }) => {
-  const doc = { skin: { '--bar-h': '40px' }, workspaces: [{ id: '1', icons: [], open: [win('a', notes)] }] }
+  const doc = { skin: { '--bar-h': '40px' }, workspaces: [{ id: '1', home: [], open: [win('a', notes)] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const overview = (on: boolean) => storeCall(page, `store.getState().setOverview(${on})`)
   await overview(true)
@@ -1297,7 +1297,7 @@ test("F3 on the phone, which has no overview, is left to the page", async ({ pag
 
 test('a window given back while it goes is drawn whole again', async ({ page }) => {
   const open = { id: 'n1', item: { address: notes.address }, entry: notes.id, mode: 'window' as const, minimised: false, box: { x: 80, y: 80, w: 500, h: 360 } }
-  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', open: [open], icons: [], order: ['n1'] }] } })
+  await desktop(page, { listed: [notes], doc: { skin: {}, workspaces: [{ id: '1', open: [open], home: [], order: ['n1'] }] } })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   // The host's list emptied and given back within the window's way out.
   await page.evaluate(
@@ -1319,8 +1319,8 @@ test('a window given back while it goes is drawn whole again', async ({ page }) 
 })
 
 test('a link dragged from Home stands in the dock, and dragged out of it goes back to Home', async ({ page }) => {
-  const link = { id: 'l', item: { address: 'https://link.test/', name: 'Link' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
-  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons: [link] }] }
+  const link = { kind: 'icon', id: 'l', item: { address: 'https://link.test/', name: 'Link' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], home: [link] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const middle = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
   const home = middle(await box(page, '[data-home-icon]')),
@@ -1328,17 +1328,17 @@ test('a link dragged from Home stands in the dock, and dragged out of it goes ba
   await drag(page, home, { x: dock.x + dock.width - 8, y: dock.y + dock.height / 2 })
   await page.mouse.up()
   await expect.poll(async () => (await saved(page)).dock?.map((i) => i.entry ?? i.item?.address)).toEqual(['notes', 'https://link.test/'])
-  expect((await saved(page)).workspaces[0].icons).toHaveLength(0)
+  expect((await saved(page)).workspaces[0].home).toHaveLength(0)
   await expect(page.getByRole('button', { name: 'Link', exact: true })).toBeVisible()
   await drag(page, middle(await box(page, '[data-app-dock] [aria-label="Link"]')), home)
   await page.mouse.up()
-  await expect.poll(async () => (await saved(page)).workspaces[0].icons).toHaveLength(1)
+  await expect.poll(async () => (await saved(page)).workspaces[0].home).toHaveLength(1)
   expect(entries(await saved(page))).toEqual(['notes'])
 })
 
 test('a file dragged is drawn as its icon is, under its own name and not its app\'s', async ({ page }) => {
-  const file = { id: 'f', entry: 'notes', item: { address: 'desktop:notes/plan', name: 'Plan' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
-  const doc = { skin: {}, workspaces: [{ id: '1', open: [], icons: [file] }] }
+  const file = { kind: 'icon', id: 'f', entry: 'notes', item: { address: 'desktop:notes/plan', name: 'Plan' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
+  const doc = { skin: {}, workspaces: [{ id: '1', open: [], home: [file] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const b = await box(page, '[data-home-icon]')
   await drag(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, { x: b.x + 200, y: b.y + 150 })

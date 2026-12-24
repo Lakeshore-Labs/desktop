@@ -136,7 +136,7 @@ const store = createDesktopStore({
       {
         id: '1',
         open: [],
-        icons: listed.map((l) => ({ id: newId(), item: { address: l.address }, entry: l.id })), // newId: crypto.randomUUID is HTTPS-only
+        home: listed.map((l) => ({ kind: 'icon', id: newId(), entry: l.id })), // newId: crypto.randomUUID is HTTPS-only
       },
     ],
   },

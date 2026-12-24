@@ -19,7 +19,7 @@ async function look(page: import('@playwright/test').Page, shell: string, mode: 
     workspaces: [
       {
         id: '1',
-        icons: [],
+        home: [],
         order: ['window:1'],
         open: [{ id: 'window:1', entry: 'books', item: { address: 'desktop:books', name: 'Books' }, mode: 'window', minimised: false }],
       },

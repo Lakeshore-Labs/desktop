@@ -43,7 +43,7 @@ const base: Skin = first.name === 'halcyon' ? { mode: 'dark', wallpaper: lake.na
 const store = createDesktopStore({ document: asked === null ? storage.load() : undefined, fallback: {
   skin: { ...base, ...first.suggests, shell: first.name } as Skin,
   dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
-  workspaces: [{ id: '1', open: [], icons: [] }],
+  workspaces: [{ id: '1', open: [], home: [] }],
 }, entries: listed })
 if (asked === null) connect(store, storage)
 const lakeShown = () => {

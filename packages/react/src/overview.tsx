@@ -202,7 +202,7 @@ export function Overview({ n }: { n: number }) {
   const on = useStore(store, (s) => s.overview)
   const workspaces = useStore(store, (s) => (s.overview ? s.visible.workspaces : none))
   useViewport()
-  const ws = workspaces[n] ?? { id: '', open: [], icons: [] }
+  const ws = workspaces[n] ?? { id: '', open: [], home: [] }
   const shell = shellNamed(shells, useStore(store, (s) => s.doc.skin))
   const box = useRef<HTMLDivElement>(null)
   // The workspace a drag is over, by its key: what is lit is what a release delivers to.

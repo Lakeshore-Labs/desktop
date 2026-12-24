@@ -195,7 +195,7 @@ function Page() {
   return (
     <>
       <Grid onOpen={narrow ? (o, workspace) => setFull({ workspace, windowId: o.id }) : undefined} covered={covered} />
-      {narrow && !ws.icons.length && !ws.open.some((o) => o.mode === 'card') && (
+      {narrow && !ws.home.length && !ws.open.some((o) => o.mode === 'card') && (
         <div className="phone-empty">
           <span aria-hidden className="phone-empty-mark">
             <svg viewBox="0 0 48 48" className="size-10 fill-none stroke-current stroke-[1.5]">

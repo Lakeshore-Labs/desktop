@@ -19,7 +19,7 @@ test('each tool changes the store as the same click does, and is gone when the s
     },
   })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   store.getState().setListed([notes])
   const registration = new AbortController()
   const amber = { name: 'amber', title: 'Amber', skin: { '--primary': 'orange', '--accent': 'gold' } }
@@ -108,7 +108,7 @@ test("open_app for the app a sidebar shows says it showed the sidebar, and opens
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', home: [], open: [] }] } })
   // As <Desktop> sets them from the host's entries.
   store.getState().setListed([notes])
   store.getState().setSidebars({ right: { address: notes.address } })
@@ -126,7 +126,7 @@ test("open_app's arguments are the saved state of what it opened, not of the win
   const a = { id: 'a', name: 'A', address: 'https://a.example/' },
     b = { id: 'b', name: 'B', address: 'https://b.example/' }
   const drafted = { id: 'x', item: { address: a.address }, entry: 'a', mode: 'window' as const, minimised: false, state: { draft: 'kept' } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [drafted] }] }, entries: [a, b] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [drafted] }] }, entries: [a, b] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   await tools.get('open_app')!.execute({ app: 'b', card: true, arguments: { q: 1 } })
   const open = store.getState().doc.workspaces[0].open
@@ -141,7 +141,7 @@ test("open_app's arguments go to the card the store chose, though another of the
   const card = (id: string) => ({ id, item: { address: b.address }, entry: 'b', mode: 'card' as const, minimised: false })
   // As a move leaves them: after a window that was there.
   const win = { id: 'w1', item: { address: 'https://a.example/' }, mode: 'window' as const, minimised: false }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [win, card('c1'), card('c2')] }] }, entries: [b] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [win, card('c1'), card('c2')] }] }, entries: [b] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   await tools.get('open_app')!.execute({ app: 'b', card: true, arguments: { q: 1 } })
   const open = store.getState().doc.workspaces[0].open
@@ -153,7 +153,7 @@ test('a tool says what it did, or throws: one that changed nothing, is not allow
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', icons: [], open: [] }] }, entries: [notes] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', home: [], open: [] }] }, entries: [notes] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   const run = (name: string, a: object = {}) => tools.get(name)!.execute(a)
   // A card alone on the workspace is no window: minimise, zoom and focus with no app named do nothing to it.
@@ -175,7 +175,7 @@ test('a window is addressed by the id list_windows gives, though another of the 
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
   const win = (id: string) => ({ id, item: { address: notes.address }, entry: 'notes', mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [win('first'), win('second')] }] }, entries: [notes] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [win('first'), win('second')] }] }, entries: [notes] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   const listed = await tools.get('list_windows')!.execute({})
   expect(listed).toContain('- Notes, a window (id first)')
@@ -189,7 +189,7 @@ test("open_app with arguments runs the host's call and opens the window with its
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const weather = { id: 'weather', name: 'Weather', address: 'mcp://weather' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] }, entries: [weather] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] }, entries: [weather] })
   const calls: unknown[] = []
   const call = async (app: string, args: Record<string, unknown>) => (
     calls.push([app, args]), { address: weather.address, name: 'Weather', result: { content: [{ type: 'text', text: 'sunny' }] } }
@@ -225,7 +225,7 @@ test('a registration ended by its signal is no error; any other failure is repor
 const registered = (entries: object[], call?: Parameters<typeof registerTools>[1]['call'], doc?: object) => {
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
-  const store = createDesktopStore({ fallback: (doc ?? { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] }) as never, entries: entries as never })
+  const store = createDesktopStore({ fallback: (doc ?? { skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] }) as never, entries: entries as never })
   registerTools(store, { shells: () => shells, wallpapers: () => presets, call }, new AbortController().signal)
   return { store, run: (name: string, a: object = {}) => tools.get(name)!.execute(a) }
 }
@@ -247,7 +247,7 @@ test('open_app opens where the agent asked, though the user turns to another wor
   const weather = { id: 'weather', name: 'Weather', address: 'mcp://weather' }
   let answer!: (r: object) => void
   const call = () => new Promise<{ address: string; name: string; result: unknown }>((ok) => (answer = (result) => ok({ address: weather.address, name: 'Weather', result })))
-  const doc = { skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }, { id: 'b', icons: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }, { id: 'b', home: [], open: [] }] }
   const { store, run } = registered([weather], call, doc)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
   store.getState().show(1)
@@ -317,7 +317,7 @@ test('open_app asked on the blank page follows the workspace made there, though 
     notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
   let answer!: () => void
   const call = () => new Promise<{ address: string; name: string; result: unknown }>((ok) => (answer = () => ok({ address: weather.address, name: 'Weather', result: { content: [] } })))
-  const { store, run } = registered([weather, notes], call, { skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }] })
+  const { store, run } = registered([weather, notes], call, { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }] })
   store.getState().show(1)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
   store.getState().dispatch(store.getState().next.id, { type: 'open', item: { address: notes.address }, mode: 'window', activate: true, viewport: { w: 800, h: 600 } })
@@ -382,7 +382,7 @@ test('on a phone, a window open_app opens after the user turned to another works
   const weather = { id: 'weather', name: 'Weather', address: 'mcp://weather' }
   let answer!: () => void
   const call = () => new Promise<{ address: string; name: string; result: unknown }>((ok) => (answer = () => ok({ address: weather.address, name: 'Weather', result: { content: [] } })))
-  const doc = { skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }, { id: 'b', icons: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }, { id: 'b', home: [], open: [] }] }
   const { store, run } = registered([weather], call, doc)
   store.getState().setNarrow(true)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
@@ -399,7 +399,7 @@ test('snap_window in a layout keeps the window in its row, as Ctrl+Alt with an a
     { rows: [{ id: 'pa', window: 'A' }, { id: 'pb', window: 'B' }] },
     { rows: [{ id: 'pc', window: 'C' }, { id: 'pd', window: 'D' }] },
   ]
-  const doc = { skin: {}, workspaces: [{ id: 'w', icons: [], open: ['A', 'B', 'C', 'D'].map(win), arrangement }] }
+  const doc = { skin: {}, workspaces: [{ id: 'w', home: [], open: ['A', 'B', 'C', 'D'].map(win), arrangement }] }
   const { store, run } = registered([], undefined, doc)
   run('snap_window', { id: 'B', side: 'right' })
   expect(store.getState().doc.workspaces[0].arrangement?.map((c) => c.rows.map((r) => r.window))).toEqual([['A', 'D'], ['C', 'B']])
@@ -410,7 +410,7 @@ test('snap_window in the automatic arrangement does what Ctrl+Alt with an arrow 
   Object.assign(view, { w: 1600, h: 900 })
   try {
     const win = (id: string) => ({ id, item: { address: `https://${id}.example/` }, mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
-    const doc = { skin: { shell: 'island' }, workspaces: [{ id: 'w', icons: [], open: ['A', 'B', 'C', 'D'].map(win), order: ['A', 'B', 'C', 'D'] }] }
+    const doc = { skin: { shell: 'island' }, workspaces: [{ id: 'w', home: [], open: ['A', 'B', 'C', 'D'].map(win), order: ['A', 'B', 'C', 'D'] }] }
     const { store, run } = registered([], undefined, doc)
     const geometry = geometryOf(shellNamed(shells, { shell: 'island' }))
     const columns = () => resolveColumns(store.getState().doc.workspaces[0], geometry.area, geometry.gap, true)?.map((c) => c.rows.map((r) => r.window))
@@ -440,7 +440,7 @@ test('two apps opened at once from the blank page land on the one workspace made
   const tools = withTools()
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' },
     calendar = { id: 'calendar', name: 'Calendar', address: 'https://calendar.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   store.getState().setListed([notes, calendar])
   store.getState().show(1)
   const registration = new AbortController()
@@ -454,7 +454,7 @@ test("an app's listed name finds its window though the window is a shortcut with
   const tools = withTools()
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' },
     calendar = { id: 'calendar', name: 'Calendar', address: 'https://calendar.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   store.getState().setListed([notes, calendar])
   const registration = new AbortController()
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, registration.signal)

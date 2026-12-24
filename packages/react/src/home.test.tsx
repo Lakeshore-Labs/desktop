@@ -12,7 +12,7 @@ const desktop = (home?: string) => {
   // A desktop's size, so it draws its bar and not the phone's layout (jsdom lays nothing out)
   HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: 1440, height: 900, right: 1440, bottom: 900, toJSON() {} }) as DOMRect
   // Classic: the bar at the top and the dock at the bottom, so the name stands beside the mark
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   return render(<Desktop store={store} renderers={{}} shells={shells} name="Acme" home={home} />)
 }
 
@@ -37,7 +37,7 @@ test("a card with no size placed first on a three-column desktop is saved at the
   // The grid's own width (react-grid-layout reads clientWidth): three columns.
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   const card = { id: 'c', item: { address: 'desktop:notes' }, mode: 'card' as const, minimised: false }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [card] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [card] }] } })
   render(<Desktop store={store} renderers={{ 'desktop:': () => null }} shells={shells} />)
   expect(store.getState().doc.workspaces[0].open[0].cells?.desktop).toMatchObject({ x: 0, y: 0, w: 4, h: 3 })
   vi.restoreAllMocks()

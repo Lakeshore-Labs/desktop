@@ -30,7 +30,7 @@ export function findThing(d: Document, id: string): { thing: HomeThing; in: Cont
   const icon = d.dock?.find((t) => t.id === id)
   if (icon) return { thing: icon, in: { dock: true } }
   for (const ws of d.workspaces) {
-    const thing = ws.home?.find((t) => t.id === id)
+    const thing = ws.home.find((t) => t.id === id)
     if (thing) return { thing, in: { workspace: ws.id } }
   }
 }

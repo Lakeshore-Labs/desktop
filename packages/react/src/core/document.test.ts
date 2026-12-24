@@ -24,11 +24,11 @@ const doc = (): Document => ({
     {
       id: 'work',
       name: 'Work',
-      icons: [{ id: 'icon:1', item: { address: 'https://1.example' } }],
+      home: [{ kind: 'icon', id: 'icon:1', item: { address: 'https://1.example' } }],
       open: [card, win(1, { weight: { w: 1.5 } }), win(2, { floating: true })],
       order: ['window:1', 'window:2'],
     },
-    { id: 'w1', icons: [], open: [win(3, { zoomed: true, snapped: 'left' })] },
+    { id: 'w1', home: [], open: [win(3, { zoomed: true, snapped: 'left' })] },
   ],
 })
 // The stored value with `f` done to a copy of it.
@@ -84,9 +84,9 @@ test('a broken window, card or icon is dropped and the rest kept, each fault nam
   assert.deepEqual(
     parseDocument(
       broken((d) => {
-        d.workspaces[0].icons[0].item.address = ''
+        d.workspaces[0].home[0].item.address = ''
       }),
-    ).doc!.workspaces[0].icons,
+    ).doc!.workspaces[0].home,
     [],
   )
 })
@@ -104,7 +104,7 @@ test('a workspace whose own fields break it is dropped, and one past the tenth',
   )
   const eleven = parseDocument(
     broken((d) => {
-      d.workspaces = Array.from({ length: 11 }, (_, i) => ({ id: `w${i}`, open: [], icons: [] }))
+      d.workspaces = Array.from({ length: 11 }, (_, i) => ({ id: `w${i}`, open: [], home: [] }))
     }),
   )
   assert.equal(eleven.doc!.workspaces.length, 10)
@@ -242,7 +242,7 @@ test("a place's id is one place's in the whole document, and no window's: an arr
     const result = parseDocument(
       broken((d) => {
         d.workspaces[0].arrangement = [{ rows: ids.map((id) => ({ id })) }]
-        d.workspaces.push({ id: 'w9', icons: [], open: [], closed: [{ id: 'closed:1', item: { address: 'https://x.example/' }, mode: 'window', minimised: false }] })
+        d.workspaces.push({ id: 'w9', home: [], open: [], closed: [{ id: 'closed:1', item: { address: 'https://x.example/' }, mode: 'window', minimised: false }] })
       }),
     )
     assert.equal(result.doc!.workspaces[0].arrangement, undefined, ids.join())
@@ -269,10 +269,10 @@ test("what is shown is what the host lists: an entry's icons and windows only wh
     workspaces: [
       {
         id: 'w3',
-        icons: [
-          { id: 'i1', item: { address: 'https://notes.example' }, entry: 'notes' },
-          { id: 'i2', item: { address: 'terminal' }, entry: 'terminal' },
-          { id: 'i3', item: { address: 'https://link.example' } },
+        home: [
+          { kind: 'icon', id: 'i1', item: { address: 'https://notes.example' }, entry: 'notes' },
+          { kind: 'icon', id: 'i2', item: { address: 'terminal' }, entry: 'terminal' },
+          { kind: 'icon', id: 'i3', item: { address: 'https://link.example' } },
         ],
         open: [win(1, { entry: 'notes' }), win(2, { entry: 'terminal' }), win(3)],
         closed: [win(4, { entry: 'terminal' }), win(5, { entry: 'notes' })],
@@ -284,7 +284,7 @@ test("what is shown is what the host lists: an entry's icons and windows only wh
   const ws = visibleWorkspace(saved.workspaces[0], (entry) => entry === 'notes')
   // One dock for the desktop: its icons of an entry listed, and its links.
   assert.deepEqual(visibleOf((entry) => entry === 'notes').document(saved).dock?.map((i) => i.id), ['dock:notes', 'dock:link'])
-  assert.deepEqual(ws.icons.map((i) => i.item.address), ['https://notes.example', 'https://link.example'])
+  assert.deepEqual(ws.home.map((i) => i.id), ['i1', 'i3'])
   assert.deepEqual(ws.open.map((o) => o.id), ['window:1', 'window:3'])
   assert.deepEqual(ws.closed?.map((o) => o.id), ['window:5'])
   assert.deepEqual(ws.previous, [])
@@ -294,12 +294,12 @@ test("what is shown is what the host lists: an entry's icons and windows only wh
 })
 
 test('what is shown of a saved workspace is worked out once for one set of entries: the same object until the saved one changes', () => {
-  const hidden: Document['workspaces'][number] = { id: 'w4', icons: [{ id: 't', item: { address: 'terminal' }, entry: 'terminal' }], open: [] }
-  const other: Document['workspaces'][number] = { id: 'w5', icons: [], open: [] }
+  const hidden: Document['workspaces'][number] = { id: 'w4', home: [{ kind: 'icon', id: 't', item: { address: 'terminal' }, entry: 'terminal' }], open: [] }
+  const other: Document['workspaces'][number] = { id: 'w5', home: [], open: [] }
   const visible = visibleOf(() => false)
   const doc: Document = { skin: {}, workspaces: [hidden, other] }
   const shown = visible.document(doc).workspaces[0]
-  assert.deepEqual(shown.icons, [])
+  assert.deepEqual(shown.home, [])
   assert.equal(visible.document(doc), visible.document(doc))
   // Another document holding the same saved workspaces: each worked out once.
   assert.deepEqual(visible.document({ ...doc, workspaces: [other, hidden] }).workspaces, [other, shown])
@@ -314,24 +314,24 @@ test("an id is one thing's in the whole document: a window, card or icon whose i
     workspaces: [
       {
         id: 'w6',
-        icons: [{ id: 'i', item: { address: 'a' } }],
+        home: [{ kind: 'icon', id: 'i', item: { address: 'a' } }],
         open: [win(1), win(1, { item: { address: 'https://other.example' } })],
         // The same window may be both closed and previous; a closed one an open one has the id of is dropped.
         closed: [win(2), win(1)],
         previous: [win(2)],
       },
-      { id: 'w7', icons: [{ id: 'i', item: { address: 'b' } }], open: [win(1), win(3)] },
+      { id: 'w7', home: [{ kind: 'icon', id: 'i', item: { address: 'b' } }], open: [win(1), win(3)] },
     ],
   })
   const [first, second] = doc!.workspaces
-  assert.deepEqual([first.open.length, first.icons.length, first.closed?.length, first.previous?.length], [1, 1, 1, 1])
-  assert.deepEqual([second.open.map((o) => o.id), second.icons.length], [['window:3'], 0])
+  assert.deepEqual([first.open.length, first.home.length, first.closed?.length, first.previous?.length], [1, 1, 1, 1])
+  assert.deepEqual([second.open.map((o) => o.id), second.home.length], [['window:3'], 0])
   // A closed window of another workspace whose id an open window has is dropped too.
   const across = parseDocument({
     skin: {},
     workspaces: [
-      { id: 'a', icons: [], open: [win(7)] },
-      { id: 'b', icons: [], open: [], closed: [win(7, { item: { address: 'https://other.example' } })] },
+      { id: 'a', home: [], open: [win(7)] },
+      { id: 'b', home: [], open: [], closed: [win(7, { item: { address: 'https://other.example' } })] },
     ],
   })
   assert.deepEqual(across.doc!.workspaces[1].closed, [])
@@ -339,12 +339,12 @@ test("an id is one thing's in the whole document: a window, card or icon whose i
   const twice = parseDocument({
     skin: {},
     workspaces: [
-      { id: 'a', icons: [], open: [], closed: [win(8)] },
-      { id: 'b', icons: [], open: [], closed: [win(8, { item: { address: 'https://other.example' } })] },
+      { id: 'a', home: [], open: [], closed: [win(8)] },
+      { id: 'b', home: [], open: [], closed: [win(8, { item: { address: 'https://other.example' } })] },
     ],
   })
   assert.deepEqual(twice.doc!.workspaces.map((w) => w.closed?.length), [1, 0])
-  const repeated = parseDocument({ skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }, { id: 'a', name: 'again', icons: [], open: [] }] })
+  const repeated = parseDocument({ skin: {}, workspaces: [{ id: 'a', home: [], open: [] }, { id: 'a', name: 'again', home: [], open: [] }] })
   assert.deepEqual(repeated.doc!.workspaces.map((w) => w.name), [undefined]) // a workspace's id is one workspace's
 })
 
@@ -364,10 +364,15 @@ test('a new id is made where crypto.randomUUID is not, as on a page served over 
 })
 
 test("one skin value a reload would drop, under a key of any letters, is dropped alone: the workspaces stay", () => {
-  const value = { skin: { mode: 'dark', '--café': 3 }, workspaces: [{ id: 'w', icons: [], open: [] }] }
+  const value = { skin: { mode: 'dark', '--café': 3 }, workspaces: [{ id: 'w', home: [], open: [] }] }
   const result = parseDocument(value)
   assert.ok(result.doc, JSON.stringify(result.dropped))
   assert.deepEqual(result.doc.workspaces.map((w) => w.id), ['w'])
   assert.equal(result.doc.skin.mode, 'dark')
   assert.equal(Object.hasOwn(result.doc.skin, '--café'), false)
+})
+
+test('a document from before Home and the dock held one kind of thing loads, without the icons and pins it kept', () => {
+  const old = { skin: { wallpaper: 'ink' }, pinned: ['notes'], workspaces: [{ id: 'w', open: [win(1)], icons: [{ id: 'i', item: { address: 'a' } }] }] }
+  assert.deepEqual(parseDocument(old), { doc: { skin: { wallpaper: 'ink' }, workspaces: [{ id: 'w', open: [win(1)], home: [] }] }, dropped: [] })
 })

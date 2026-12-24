@@ -117,20 +117,6 @@ test('an action that changes nothing returns the same workspace', () => {
   assert.notEqual(placed, card)
   assert.equal(reduce(placed, place), placed)
   assert.equal(reduce(ws, { type: 'close', id: 'nothing' }), ws)
-  assert.equal(reduce(ws, { type: 'removeIcon', id: 'x' }), ws)
-})
-
-test('icons: one per entry and address, each with its id, placed per screen size and removed by it', () => {
-  let ws = run(
-    { type: 'addIcon', item: books, id: 'a' },
-    { type: 'addIcon', item: { ...books, address: 'http://127.0.0.1:8311/books/' }, id: 'b' },
-    { type: 'addIcon', item: books, entry: 'shelf', id: 'c' },
-  )
-  assert.deepEqual(ws.icons.map((i) => i.id), ['a', 'c'])
-  assert.equal(reduce(ws, { type: 'addIcon', item: goals, id: 'a' }), ws) // an id here already: no second icon of it
-  ws = reduce(ws, { type: 'placeIcon', id: 'a', bp: 'phone', cell: { x: 1, y: 2, w: 1, h: 1 } })
-  assert.deepEqual(ws.icons[0].cells, { phone: { x: 1, y: 2, w: 1, h: 1 } })
-  assert.deepEqual(reduce(ws, { type: 'removeIcon', id: 'a' }).icons.map((i) => i.id), ['c'])
 })
 
 test('float takes a window out of the arrangement at its own box or the one given, and back; the same float changes nothing', () => {
@@ -241,14 +227,6 @@ test('a window with no box is given one by a size', () => {
   const opened = reduce(ws, open(books, 'window', { box: { w: 700 } }))
   assert.equal(opened.open[0].box!.w, 700)
   assert.deepEqual(holds(opened), [])
-})
-
-test('placing an icon in its saved cell preserves the workspace and the other layout', () => {
-  const cell = { x: 1, y: 2, w: 1, h: 1 }
-  const ws = run({ type: 'addIcon', item: books, id: 'a' }, { type: 'placeIcon', id: 'a', bp: 'desktop', cell })
-  assert.equal(reduce(ws, { type: 'placeIcon', id: 'a', bp: 'desktop', cell: { ...cell } }), ws)
-  const phone = reduce(ws, { type: 'placeIcon', id: 'a', bp: 'phone', cell })
-  assert.deepEqual(phone.icons[0].cells, { desktop: cell, phone: cell })
 })
 
 test('explicit new windows stay separate and a closed window restores with its id, state and placement', () => {
@@ -420,19 +398,17 @@ test('an action naming what is not shown is not applied, however late it comes',
   const hidden = { id: 'window:2', item: site, entry: 'site', mode: 'window' as const, minimised: false, box }
   const saved: Workspace = {
     id: 'w1',
-    icons: [{ id: 'i1', item: books, entry: 'books' }, { id: 'i2', item: site, entry: 'site' }],
+    home: [{ kind: 'icon', id: 'i1', entry: 'books' }, { kind: 'icon', id: 'i2', entry: 'site' }],
     open: [shown, hidden],
     closed: [{ ...hidden, id: 'window:3' }],
   }
   const listed = (entry: string) => entry !== 'site'
-  const visible: Workspace = { id: 'w2', icons: [saved.icons[0]], open: [shown], closed: [] }
+  const visible: Workspace = { id: 'w2', home: [saved.home[0]], open: [shown], closed: [] }
   const valid = (a: Action) => validAction(a, visible, listed)
   for (const a of [
     { type: 'close', id: 'window:2' },
     { type: 'focus', id: 'window:2' },
     { type: 'size', id: 'window:2', box: { x: 1, y: 1, w: 600, h: 400 } },
-    { type: 'removeIcon', id: 'i2' },
-    { type: 'placeIcon', id: 'i2', bp: 'desktop', cell: { x: 0, y: 0, w: 1, h: 1 } },
     { type: 'restore', item: site, id: 'window:3' },
     { type: 'open', item: site, entry: 'site', mode: 'window', viewport: { w: 800, h: 600 } },
   ] as Action[])
@@ -445,20 +421,20 @@ test('what an action acted on is what it made or the reducer chose, found before
   const card = (id: string) => ({ id, item: books, mode: 'card' as const, minimised: false })
   // Two cards of one entry and address: opening it again with a cell changes the last, and that is what it says.
   // As a move leaves them: after a window that was there.
-  const before: Workspace = { id: 'w', icons: [], open: [{ ...card('c'), mode: 'window', item: site }, card('a'), card('b')] }
+  const before: Workspace = { id: 'w', home: [], open: [{ ...card('c'), mode: 'window', item: site }, card('a'), card('b')] }
   const a: Action = { type: 'open', id: 'new', item: books, mode: 'card', cell: { w: 6, h: 3 }, viewport }
   const after = reduced(before, a)
   const changed = after.open.find((o) => o.cells?.desktop?.w === 6)!.id
   assert.equal(actedOn(before, after, a), changed)
   // A restore or resume of what has no history leaves the workspace as it was, and acts on nothing.
-  const open: Workspace = { id: 'w', icons: [], open: [{ id: 'x', item: books, mode: 'window', minimised: false }] }
+  const open: Workspace = { id: 'w', home: [], open: [{ id: 'x', item: books, mode: 'window', minimised: false }] }
   for (const r of [{ type: 'restore', item: books }, { type: 'resume', item: books }] as const)
     assert.equal(actedOn(open, reduced(open, r), r), undefined)
 })
 
 test('a restore that cannot bring its window back (its id open again) leaves the record, and its draft, in the history', () => {
   const kept = { id: 'x', item: books, mode: 'window' as const, minimised: false, state: { draft: 'kept' } }
-  const ws: Workspace = { id: 'w', icons: [], open: [{ ...kept, state: undefined }], closed: [kept] }
+  const ws: Workspace = { id: 'w', home: [], open: [{ ...kept, state: undefined }], closed: [kept] }
   const after = reduce(ws, { type: 'restore', item: books, id: 'x' })
   assert.equal(after, ws)
   assert.deepEqual(after.closed, [kept])

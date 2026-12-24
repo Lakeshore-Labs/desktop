@@ -17,7 +17,7 @@ import {
 import { drawn } from './wallpaper.ts'
 import { sameGroup } from './core/workspace.ts'
 import { Tile } from './tile.tsx'
-import { entryOf, nameOf } from './listed.ts'
+import { entryOf, nameOf, ofIcon } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { HomeContext } from './home.tsx'
 import { useDesktop, useNarrow, keyAt } from './store.ts'
@@ -307,14 +307,16 @@ export function Workspaces({ close }: { close(): void }) {
             >
               <span aria-hidden className={`desktop-workspace-picture ${picture.className}`} style={picture.style}>
                 <span className="grid grid-cols-3 content-start gap-2 p-3">
-                  {w.icons.slice(0, 6).map((i) => {
-                    const l = entryOf(listed, i)
+                  {w.home.filter((t) => t.kind === 'icon').slice(0, 6).map((i) => {
+                    const of = ofIcon(listed, i)
+                    if (!of) return null
+                    const l = entryOf(listed, of)
                     return (
                       <Tile
                         key={i.id}
                         {...l}
-                        name={nameOf(listed, i)}
-                        tile={i.item.icon ?? l?.tile}
+                        name={nameOf(listed, of)}
+                        tile={of.item.icon ?? l?.tile}
                         size="size-6"
                       />
                     )
@@ -409,7 +411,7 @@ export function Workspaces({ close }: { close(): void }) {
                 onClick={() => {
                   // Asked of the saved workspace: what a hidden entry left in it moves with the rest.
                   const saved = store.getState().doc.workspaces[shown]
-                  if (saved.icons.length || saved.open.length || saved.closed?.length || saved.previous?.length) setRemoving(saved.id)
+                  if (saved.home.length || saved.open.length || saved.closed?.length || saved.previous?.length) setRemoving(saved.id)
                   else remove(saved.id)
                 }}
               >

@@ -21,7 +21,7 @@ const withOpen = (d: Document, n: number, item: Item, mode: 'window' | 'card' = 
 })
 const named = (...names: string[]): Document => ({
   skin: {},
-  workspaces: names.map((name) => ({ id: name, name, open: [], icons: [] })),
+  workspaces: names.map((name) => ({ id: name, name, open: [], home: [] })),
 })
 
 test('add stops at the cap', () => {
@@ -42,12 +42,12 @@ test('close moves the later workspaces down; the only one is not closed', () => 
 
 test("a workspace closed moves its windows, cards and icons to the one before it, or after it for the first, as a Space's do", () => {
   let d = withOpen(withOpen(named('a', 'b', 'c'), 1, books), 1, goals, 'card')
-  d = { ...d, workspaces: d.workspaces.map((w, i) => (i === 1 ? { ...w, icons: [{ id: 'icon:b', item: books }] } : w)) }
+  d = { ...d, workspaces: d.workspaces.map((w, i) => (i === 1 ? { ...w, home: [{ kind: 'icon' as const, id: 'icon:b', item: books }] } : w)) }
   const moved = d.workspaces[1]
   const closedMiddle = closeWorkspace(d, 1)
   assert.deepEqual(closedMiddle.workspaces.map((w) => w.name), ['a', 'c'])
   assert.deepEqual(closedMiddle.workspaces[0].open.map((o) => o.id), moved.open.map((o) => o.id))
-  assert.deepEqual(closedMiddle.workspaces[0].icons.map((i) => i.id), ['icon:b'])
+  assert.deepEqual(closedMiddle.workspaces[0].home.map((i) => i.id), ['icon:b'])
   const first = { ...d, workspaces: [d.workspaces[1], d.workspaces[0], d.workspaces[2]] }
   assert.deepEqual(closeWorkspace(first, 0).workspaces[0].open.map((o) => o.id), moved.open.map((o) => o.id))
 })
@@ -79,34 +79,16 @@ test('a moved card keeps its id and replaces nothing there: one of the same addr
   assert.deepEqual(d.workspaces[1].open.map((o) => o.item.address), [books.address, goals.address, books.address])
 })
 
-test('a moved icon, by its id, keeps it and replaces nothing there; past the last makes a workspace', () => {
-  const placed = { id: 'a', item: books, cells: { desktop: { x: 1, y: 1, w: 1, h: 1 } } }
-  const same = { id: 'b', item: books }
-  let d: Document = {
-    skin: {},
-    workspaces: [
-      { id: 'w1', open: [], icons: [placed] },
-      { id: 'w2', open: [], icons: [same, { id: 'g', item: goals }] },
-    ],
-  }
-  d = moveTo(d, 0, 1, { icon: 'a' })
-  assert.equal(d.workspaces[0].icons.length, 0)
-  assert.deepEqual(d.workspaces[1].icons, [same, { id: 'g', item: goals }, placed])
-  const past = moveTo({ skin: {}, workspaces: [{ id: 'w3', open: [], icons: [placed] }] }, 0, 1, { icon: 'a' })
-  assert.equal(past.workspaces.length, 2)
-  assert.equal(past.workspaces[1].icons[0], placed)
-})
-
 test('an item whose id the destination has already is not moved: no id names two', () => {
   const win = (id: string) => ({ id, item: books, mode: 'window' as const, minimised: false })
-  const d: Document = { skin: {}, workspaces: [{ id: 'a', icons: [], open: [win('x')] }, { id: 'b', icons: [], open: [win('x')] }] }
+  const d: Document = { skin: {}, workspaces: [{ id: 'a', home: [], open: [win('x')] }, { id: 'b', home: [], open: [win('x')] }] }
   assert.equal(moveTo(d, 0, 1, { id: 'x' }), d)
 })
 
 test('a moved card that would cover one already there loses its place and keeps its size', () => {
   const at = (n: number, x: number): Document['workspaces'][number] => ({
     id: 'w4',
-    icons: [],
+    home: [],
     open: [
       {
         id: `card:${n}`,
@@ -130,8 +112,8 @@ test('a moved window keeps its id, leaves the tiling order it was in, and is las
     mode: 'window' as const,
     minimised: false,
   })
-  const from = { id: 'w5', icons: [], open: [win('a'), win('b')], order: ['b', 'a'] }
-  const d = moveTo({ skin: {}, workspaces: [from, { id: 'w6', icons: [], open: [win('c'), win('d')], order: ['d', 'c'] }] }, 0, 1, { id: 'a' })
+  const from = { id: 'w5', home: [], open: [win('a'), win('b')], order: ['b', 'a'] }
+  const d = moveTo({ skin: {}, workspaces: [from, { id: 'w6', home: [], open: [win('c'), win('d')], order: ['d', 'c'] }] }, 0, 1, { id: 'a' })
   assert.deepEqual(d.workspaces[0].order, ['b'])
   assert.deepEqual(d.workspaces[1].order, ['d', 'c', 'a'])
   assert.deepEqual(d.workspaces[1].open.at(-1)!.id, 'a')
@@ -145,13 +127,13 @@ test('a moved card also gives up a cell occupied by a destination icon', () => {
     minimised: false,
     cells: { desktop: { x: 0, y: 0, w: 2, h: 2 }, phone: { x: 0, y: 3, w: 4, h: 2 } },
   }
-  const icon = { id: 'i', item: books, cells: { desktop: { x: 1, y: 1, w: 1, h: 1 } } }
+  const icon = { kind: 'icon' as const, id: 'i', item: books, cells: { desktop: { x: 1, y: 1, w: 1, h: 1 } } }
   const d = moveTo(
     {
       skin: {},
       workspaces: [
-        { id: 'w8', icons: [], open: [card] },
-        { id: 'w9', icons: [icon], open: [] },
+        { id: 'w8', home: [], open: [card] },
+        { id: 'w9', home: [icon], open: [] },
       ],
     },
     0,
@@ -159,7 +141,7 @@ test('a moved card also gives up a cell occupied by a destination icon', () => {
     { id: card.id },
   )
   assert.deepEqual(d.workspaces[1].open[0].cells, { desktop: { w: 2, h: 2 }, phone: card.cells!.phone })
-  assert.equal(d.workspaces[1].icons[0], icon)
+  assert.equal(d.workspaces[1].home[0], icon)
 })
 
 test('moving clears the source slot and preserves existing destination windows', () => {
@@ -203,17 +185,14 @@ test("a window moved to another workspace leaves its place empty, and the arrang
   const d: Document = {
     skin: {},
     workspaces: [
-      { id: 'a', icons: [], open: [win('l', 'notes'), win('h', 'terminal')], arrangement: [{ rows: [{ id: 'pl', window: 'l' }] }, { rows: [{ id: 'ph', window: 'h' }] }] },
-      { id: 'b', icons: [], open: [] },
+      { id: 'a', home: [], open: [win('l', 'notes'), win('h', 'terminal')], arrangement: [{ rows: [{ id: 'pl', window: 'l' }] }, { rows: [{ id: 'ph', window: 'h' }] }] },
+      { id: 'b', home: [], open: [] },
     ],
   }
   // As shown, with Terminal not listed: the hidden window's place empty.
   const shown = [{ rows: [{ id: 'pl', window: 'l' }] }, { rows: [{ id: 'ph' }] }]
   const moved = moveToWorkspace(d, 0, 1, { id: 'l' }, 'x', shown)
   assert.deepEqual(moved.workspaces[0].arrangement, [{ rows: [{ id: 'pl' }] }, { rows: [{ id: 'ph' }] }])
-  // An icon moved changes no layout: the hidden window keeps its place.
-  const withIcon = { ...d, workspaces: [{ ...d.workspaces[0], icons: [{ id: 'i', item: { address: 'x' } }] }, d.workspaces[1]] }
-  assert.deepEqual(moveToWorkspace(withIcon, 0, 1, { icon: 'i' }, 'x', shown).workspaces[0].arrangement, d.workspaces[0].arrangement)
 })
 
 test("closing a workspace puts its closed windows behind the receiving one's own, so the cap drops the removed one's oldest", () => {

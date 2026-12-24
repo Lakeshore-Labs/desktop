@@ -9,7 +9,7 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({ kind: 'card', id
 const doc = (dock: Icon[], ...homes: (Icon | Card)[][]): Document => ({
   skin: {},
   dock,
-  workspaces: homes.map((home, i) => ({ id: `w${i + 1}`, open: [], icons: [], home })),
+  workspaces: homes.map((home, i) => ({ id: `w${i + 1}`, open: [], home })),
 })
 const act = (d: Document, a: HomeAction, listed: (e: string) => boolean = all) => reduceHome(d, a, listed)
 const dockOf = (d?: Document) => d?.dock?.map((t) => t.id)

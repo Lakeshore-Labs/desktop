@@ -6,7 +6,7 @@ import { connect } from './index.ts'
 import { memoryStorage } from '../test/memory-storage.ts'
 
 const item = { address: 'notes' }
-const first: Document = { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] }
+const first: Document = { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] }
 
 test('a document the host replaces the store with while a change waits is saved', () => {
   mock.timers.enable({ apis: ['setTimeout'] })
@@ -14,12 +14,12 @@ test('a document the host replaces the store with while a change waits is saved'
     const storage = memoryStorage(),
       store = createDesktopStore({ document: storage.load(), fallback: first }),
       stop = connect(store, storage)
-    store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+    store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
     mock.timers.tick(100)
     const doc = store.getState().doc
     const joined: Document = {
       ...doc,
-      workspaces: [{ ...doc.workspaces[0], icons: [...doc.workspaces[0].icons, { id: 'folder', item: { address: 'folder' } }] }],
+      workspaces: [{ ...doc.workspaces[0], home: [...doc.workspaces[0].home, { kind: 'icon', id: 'folder', item: { address: 'folder' } }] }],
     }
     store.getState().replace(joined)
     stop()
@@ -40,7 +40,7 @@ test('the document is saved when the page is hidden, as a page may be left witho
     const storage = memoryStorage(),
       store = createDesktopStore({ document: storage.load(), fallback: first }),
       stop = connect(store, storage)
-    store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+    store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
     ;(globalThis.document as { visibilityState: string }).visibilityState = 'hidden'
     listeners.visibilitychange?.()
     assert.deepEqual(storage.saved.at(-1), store.getState().doc)
@@ -57,8 +57,8 @@ test('two changes from elsewhere close together are both taken; a later edit her
     const storage = memoryStorage(),
       store = createDesktopStore({ document: storage.load(), fallback: first }),
       stop = connect(store, storage)
-    const a: Document = { skin: { wallpaper: 'ink' }, workspaces: [{ id: 'w1', icons: [], open: [] }] }
-    const b: Document = { skin: { wallpaper: 'ember' }, workspaces: [{ id: 'w1', icons: [], open: [] }] }
+    const a: Document = { skin: { wallpaper: 'ink' }, workspaces: [{ id: 'w1', home: [], open: [] }] }
+    const b: Document = { skin: { wallpaper: 'ember' }, workspaces: [{ id: 'w1', home: [], open: [] }] }
     storage.change!(structuredClone(a))
     mock.timers.tick(100)
     storage.change!(structuredClone(b))
@@ -66,7 +66,7 @@ test('two changes from elsewhere close together are both taken; a later edit her
     // Neither is written back: they are what the storage holds.
     mock.timers.tick(1000)
     assert.equal(storage.saved.length, 0)
-    store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+    store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
     mock.timers.tick(1000)
     assert.equal(storage.saved.at(-1)?.skin.wallpaper, 'ember')
     stop()
@@ -92,7 +92,7 @@ test('a second store connected to a storage that takes one listener is refused b
       b = createDesktopStore({ document: undefined, fallback: first })
     const stop = connect(a, one)
     assert.throws(() => connect(b, one), /one listener/)
-    b.getState().dispatch(keyAt(b.getState(), 0), { type: 'addIcon', item })
+    b.getState().home({ type: 'add', to: { workspace: keyAt(b.getState(), 0) }, thing: { kind: 'icon', item } })
     mock.timers.tick(1000)
     assert.equal(storage.saved.length, 0)
     stop()
@@ -107,7 +107,7 @@ test("server wins: a change of this page's not yet saved gives way to a document
     const storage = memoryStorage(),
       store = createDesktopStore({ document: first, fallback: first }),
       stop = connect(store, storage)
-    store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+    store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
     const theirs: Document = { ...first, skin: { wallpaper: 'ember' } }
     storage.change!(structuredClone(theirs))
     mock.timers.tick(1000)
@@ -153,14 +153,14 @@ test('a save that failed is made again by the next save, as nothing was stored',
     console.error = () => {}
     const store = createDesktopStore({ document: first, fallback: first }),
       stop = connect(store, quota)
-    store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+    store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
     mock.timers.tick(1000)
     for (let i = 0; i < 5; i++) await Promise.resolve()
     full = false
     stop()
     for (let i = 0; i < 5; i++) await Promise.resolve()
     console.error = was
-    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].icons.map((i) => i.item.address), ['notes'])
+    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.item?.address), ['notes'])
   } finally {
     mock.timers.reset()
   }
@@ -210,14 +210,14 @@ test('an edit a host makes as a document arrives is saved, whenever the host sub
     const off = store.subscribe((s, was) => {
       if (s.doc.skin.wallpaper === 'ember' && was.doc.skin.wallpaper !== 'ember') {
         off()
-        s.dispatch(keyAt(s, 0), { type: 'addIcon', item })
+        s.home({ type: 'add', to: { workspace: keyAt(s, 0) }, thing: { kind: 'icon', item } })
       }
     })
     const stop = connect(store, storage)
     storage.change!({ ...first, skin: { wallpaper: 'ember' } })
     mock.timers.tick(1000)
     stop()
-    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].icons.map((i) => i.item.address), ['notes'])
+    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.item?.address), ['notes'])
   } finally {
     mock.timers.reset()
   }

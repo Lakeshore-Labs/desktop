@@ -4,7 +4,7 @@ import { createDesktopStore } from '../store.ts'
 
 const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
 const files = { id: 'files', name: 'Files', address: 'files:/', scope: 'files:/' }
-const start = (more: object = {}) => ({ skin: {}, dock: [], workspaces: [{ id: 'w1', open: [], icons: [], home: [] }], ...more })
+const start = (more: object = {}) => ({ skin: {}, dock: [], workspaces: [{ id: 'w1', open: [], home: [] }], ...more })
 const make = (document: unknown = start()) => createDesktopStore({ document, entries: [notes, files] })
 
 test("an app's own address is kept by its entry alone; one of its items keeps its address", () => {
@@ -28,7 +28,7 @@ test('a thing moved past the last page makes that workspace, once', () => {
 })
 
 test('what an unlisted entry holds is saved and not shown, in the dock and on Home, and comes back', () => {
-  const s = make(start({ dock: [{ kind: 'icon', id: 'n', entry: 'notes' }], workspaces: [{ id: 'w1', open: [], icons: [], home: [{ kind: 'icon', id: 'm', entry: 'notes' }] }] }))
+  const s = make(start({ dock: [{ kind: 'icon', id: 'n', entry: 'notes' }], workspaces: [{ id: 'w1', open: [], home: [{ kind: 'icon', id: 'm', entry: 'notes' }] }] }))
   s.getState().setListed([files])
   assert.deepEqual([s.getState().visible.dock, s.getState().visible.workspaces[0].home], [[], []])
   assert.equal(s.getState().home({ type: 'remove', id: 'n' }), undefined)
@@ -38,7 +38,7 @@ test('what an unlisted entry holds is saved and not shown, in the dock and on Ho
 })
 
 test('an id is one thing’s in the whole document: a repeated one is dropped on load, and adds nothing', () => {
-  const s = make(start({ dock: [{ kind: 'icon', id: 'n', entry: 'notes' }], workspaces: [{ id: 'w1', open: [], icons: [], home: [{ kind: 'icon', id: 'n', entry: 'files' }] }] }))
-  assert.equal(s.getState().doc.workspaces[0].home!.length, 0)
+  const s = make(start({ dock: [{ kind: 'icon', id: 'n', entry: 'notes' }], workspaces: [{ id: 'w1', open: [], home: [{ kind: 'icon', id: 'n', entry: 'files' }] }] }))
+  assert.equal(s.getState().doc.workspaces[0].home.length, 0)
   assert.equal(s.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', id: 'n', entry: 'files' } }), undefined)
 })

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, isApp, listedItem, nameOf, ofIcon, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -176,5 +176,16 @@ test("an icon of an entry alone opens at the entry's address as it is now; one w
   assert.deepEqual(ofIcon([notes], { entry: 'notes' }), { entry: 'notes', item: { address: 'https://notes.example/new' } })
   assert.deepEqual(ofIcon([notes], { item: { address: 'files:/a' } }), { item: { address: 'files:/a' } })
   assert.equal(ofIcon([], { entry: 'notes' }), undefined)
-  assert.deepEqual([{ entry: 'notes' }, { entry: 'notes', item: { address: 'x' } }, { item: { address: 'x' } }].map(isApp), [true, false, false])
+  assert.deepEqual([{ entry: 'notes' }, { entry: 'notes', item: { address: 'x' } }, { item: { address: 'x' } }].map((i) => isApp([notes], i)), [true, false, false])
+})
+
+test("an app's icon is one icon however it is written: by its entry alone, or with its entry's own address", () => {
+  const listed: Entry[] = [{ id: 'notes', name: 'Notes', address: 'desktop:notes' }]
+  const app = { kind: 'icon' as const, entry: 'notes' },
+    written = { ...app, id: 'i', item: { address: 'desktop:notes' } },
+    file = { ...app, id: 'f', item: { address: 'desktop:notes/plan' } }
+  assert.equal(isIcon(listed, written, app), true)
+  assert.equal(isIcon(listed, { ...app, id: 'j' }, written), true)
+  assert.equal(isIcon(listed, file, app), false)
+  assert.equal(isIcon(listed, file, { ...app, item: file.item }), true)
 })

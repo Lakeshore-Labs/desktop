@@ -6,14 +6,14 @@ import { connect } from './index.ts'
 import { memoryStorage } from '../test/memory-storage.ts'
 
 const item = { address: 'notes' }
-const initial: Document = { skin: {}, dock: [{ kind: 'icon', id: 'dock:notes', entry: 'notes' }], workspaces: [{ id: 'w1', icons: [{ id: 'i', item }], open: [] }] }
+const initial: Document = { skin: {}, dock: [{ kind: 'icon', id: 'dock:notes', entry: 'notes' }], workspaces: [{ id: 'w1', home: [{ kind: 'icon', id: 'i', item }], open: [] }] }
 
 test('replace keeps the key of an equal workspace and needs no storage', () => {
-  const two: Document = { skin: {}, workspaces: [initial.workspaces[0], { id: 'w2', icons: [], open: [] }] }
+  const two: Document = { skin: {}, workspaces: [initial.workspaces[0], { id: 'w2', home: [], open: [] }] }
   const store = createDesktopStore({ document: two })
   assert.deepEqual(store.getState().doc, two)
   const [kept] = store.getState().doc.workspaces.map((w) => w.id)
-  store.getState().dispatch(keyAt(store.getState(), 1), { type: 'addIcon', item })
+  store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 1) }, thing: { kind: 'icon', item } })
   const next: Document = { skin: { wallpaper: 'ink' }, workspaces: [structuredClone(initial.workspaces[0])] }
   store.getState().replace(next)
   assert.deepEqual(store.getState().doc, next)
@@ -30,11 +30,11 @@ test('stopping saves the last change without waiting for the debounce, once', ()
   const storage = memoryStorage(),
     store = createDesktopStore({ document: storage.load() }),
     stop = connect(store, storage)
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+  store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
   stop()
-  assert.deepEqual(storage.saved.at(-1)?.workspaces[0].icons.map((i) => i.item), [item])
+  assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.item), [item])
   stop()
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item: { address: 'other' } })
+  store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item: { address: 'other' } } })
   assert.equal(storage.saved.length, 1)
 })
 
@@ -43,14 +43,14 @@ test('a change is saved a moment after the last of several, once', async (t) => 
   const storage = memoryStorage(),
     store = createDesktopStore({ document: storage.load() }),
     stop = connect(store, storage)
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item })
+  store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
   t.mock.timers.tick(200)
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item: { address: 'other' } })
+  store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item: { address: 'other' } } })
   t.mock.timers.tick(200)
   assert.equal(storage.saved.length, 0)
   t.mock.timers.tick(100)
   assert.equal(storage.saved.length, 1)
-  assert.equal(storage.saved[0].workspaces[0].icons.length, 2)
+  assert.equal(storage.saved[0].workspaces[0].home.length, 2)
   stop()
   assert.equal(storage.saved.length, 1)
 })
@@ -110,8 +110,8 @@ test('a retained phone window follows its workspace key through reorder and remo
   const store = createDesktopStore({ fallback: {
     skin: {},
     workspaces: [
-      { id: 'w3', icons: [], open: [] },
-      { id: 'w4', icons: [], open: [] },
+      { id: 'w3', home: [], open: [] },
+      { id: 'w4', home: [], open: [] },
     ],
   } })
   const viewport = { w: 420, h: 800 },
@@ -136,8 +136,8 @@ test('the active phone window retains its workspace through reorder and names no
     store = createDesktopStore({ fallback: {
       skin: {},
       workspaces: [
-        { id: 'w5', icons: [], open: [] },
-        { id: 'w6', icons: [], open: [] },
+        { id: 'w5', home: [], open: [] },
+        { id: 'w6', home: [], open: [] },
       ],
     } }),
     stop = connect(store, storage)
@@ -178,10 +178,10 @@ test('entries given again, equal entry by entry, change nothing: no update, so a
 
 test("what is shown follows the entries given, and the saved document is not changed by it", () => {
   const hidden = { id: 'window:1', item: { address: 'terminal' }, entry: 'terminal', mode: 'window' as const, minimised: false, box }
-  const store = createDesktopStore({ document: { skin: {}, dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }], workspaces: [{ id: 'w7', icons: [{ id: 't', item: { address: 'terminal' }, entry: 'terminal' }], open: [hidden] }] } })
+  const store = createDesktopStore({ document: { skin: {}, dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }], workspaces: [{ id: 'w7', home: [{ kind: 'icon', id: 't', entry: 'terminal' }], open: [hidden] }] } })
   const saved = store.getState().doc
   store.getState().setListed([notes])
-  assert.deepEqual(store.getState().visible.workspaces[0], { id: 'w7', icons: [], open: [] })
+  assert.deepEqual(store.getState().visible.workspaces[0], { id: 'w7', home: [], open: [] })
   assert.equal(store.getState().doc, saved)
   store.getState().setListed([notes, terminal])
   assert.equal(store.getState().visible, saved)
@@ -192,21 +192,21 @@ test("an action on what is hidden is refused, however late; one on what is shown
   const store = createDesktopStore({ document: {
     skin: {},
     dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }, { kind: 'icon', id: 'dock:notes', entry: 'notes' }],
-    workspaces: [{ id: 'w9', icons: [{ id: 't', item: { address: 'x' }, entry: 'terminal' }], open: [hidden] }, { id: 'w10', icons: [], open: [] }],
+    workspaces: [{ id: 'w9', home: [{ kind: 'icon', id: 't', item: { address: 'x' }, entry: 'terminal' }], open: [hidden] }, { id: 'w10', home: [], open: [] }],
   } })
   store.getState().setListed([notes])
   store.getState().dispatch(keyAt(store.getState(), 0), { type: 'close', id: 'window:1' })
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'removeIcon', id: 't' })
+  store.getState().home({ type: 'remove', id: 't' })
   store.getState().moveToWorkspace(store.getState().doc.workspaces[0].id, store.getState().doc.workspaces[1].id, { id: 'window:1' })
   store.getState().dispatch(keyAt(store.getState(), 0), { type: 'open', item: { address: 'terminal' }, entry: 'terminal', mode: 'window', viewport: { w: 800, h: 600 } })
   assert.deepEqual(store.getState().doc.workspaces[0].open, [hidden])
   assert.deepEqual(store.getState().doc.workspaces[1].open, [])
   // An icon added is its entry's, with its own id; one of the same address but another entry is another icon.
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item: { address: 'x' } })
-  const added = store.getState().doc.workspaces[0].icons[1]
+  store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item: { address: 'x' } } })
+  const added = store.getState().doc.workspaces[0].home[1]
   assert.equal(added.entry, undefined) // no listed entry owns 'x': a link
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'removeIcon', id: added.id })
-  assert.deepEqual(store.getState().doc.workspaces[0].icons, [{ id: 't', item: { address: 'x' }, entry: 'terminal' }])
+  store.getState().home({ type: 'remove', id: added.id })
+  assert.deepEqual(store.getState().doc.workspaces[0].home, [{ kind: 'icon', id: 't', item: { address: 'x' }, entry: 'terminal' }])
   // The dock's icons change one by one: a hidden one is not taken out, one of an unlisted entry is not put in, and one
   // moved where it is shown already leaves the hidden one where it is saved.
   assert.equal(store.getState().home({ type: 'remove', id: 'dock:terminal' }), undefined)
@@ -216,13 +216,13 @@ test("an action on what is hidden is refused, however late; one on what is shown
 })
 
 test("a document the host gives is the store's own copy, by either argument; one that cannot be copied is not loaded", () => {
-  const raw: Document = { skin: {}, workspaces: [{ id: 'w11', icons: [], open: [] }] }
-  const otherwise: Document = { skin: {}, workspaces: [{ id: 'w12', icons: [], open: [] }] }
+  const raw: Document = { skin: {}, workspaces: [{ id: 'w11', home: [], open: [] }] }
+  const otherwise: Document = { skin: {}, workspaces: [{ id: 'w12', home: [], open: [] }] }
   const store = createDesktopStore({ document: raw }),
     fallback = createDesktopStore({ fallback: otherwise })
-  raw.workspaces[0].icons.push({ id: 't', item: { address: 'terminal' }, entry: 'terminal' })
+  raw.workspaces[0].home.push({ kind: 'icon', id: 't', item: { address: 'terminal' }, entry: 'terminal' })
   ;(otherwise.dock ??= []).push({ kind: 'icon', id: 'dock:terminal', entry: 'terminal' })
-  assert.deepEqual(store.getState().doc.workspaces[0].icons, [])
+  assert.deepEqual(store.getState().doc.workspaces[0].home, [])
   assert.equal(fallback.getState().doc.dock, undefined)
   const was = store.getState().doc
   store.getState().replace({ ...raw, extra: 1n })
@@ -233,14 +233,14 @@ test('a document the host gives is loaded as JSON keeps it, as a reload of it wo
   const at = new Date(0)
   const store = createDesktopStore({ document: {
     skin: {},
-    workspaces: [{ id: 'w', icons: [], open: [{ id: 'x', item: { address: 'https://a.example/' }, mode: 'window', minimised: false, state: { at } }] }],
+    workspaces: [{ id: 'w', home: [], open: [{ id: 'x', item: { address: 'https://a.example/' }, mode: 'window', minimised: false, state: { at } }] }],
   } })
   assert.deepEqual(store.getState().doc.workspaces[0].open[0].state, { at: at.toJSON() })
 })
 
 test("an action sent to a workspace by its key lands there though the workspaces moved since, and nowhere once it is gone", async () => {
   const { reorder, closeWorkspace } = await import('../core/index.ts')
-  const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'w13', icons: [], open: [] }, { id: 'w14', name: 'second', icons: [], open: [] }] } })
+  const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'w13', home: [], open: [] }, { id: 'w14', name: 'second', home: [], open: [] }] } })
   const second = store.getState().doc.workspaces[1].id,
     open = { type: 'open', item: { address: 'https://a.example/' }, mode: 'window', viewport: { w: 800, h: 600 } } as const
   store.getState().setDocument((d) => reorder(d, 1, 0))
@@ -262,9 +262,9 @@ test('an action on the page past the last makes the workspace it acts on, in one
 })
 
 test("entries given with the store are what it first shows; a name changed keeps what is shown the same object", () => {
-  const icon = { id: 't', item: { address: 'terminal' }, entry: 'terminal' }
-  const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'w15', icons: [icon], open: [] }] }, entries: [notes] })
-  assert.deepEqual(store.getState().visible.workspaces[0].icons, [])
+  const icon = { kind: 'icon' as const, id: 't', item: { address: 'terminal' }, entry: 'terminal' }
+  const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'w15', home: [icon], open: [] }] }, entries: [notes] })
+  assert.deepEqual(store.getState().visible.workspaces[0].home, [])
   const shown = store.getState().visible
   store.getState().setListed([{ ...notes, name: 'Notes 2' }])
   assert.equal(store.getState().visible, shown)
@@ -272,7 +272,7 @@ test("entries given with the store are what it first shows; a name changed keeps
 
 test("entries the host changes in place, and given again, are taken as changed: the store holds its own copy", () => {
   const listed = [{ ...notes }, { ...terminal }]
-  const store = createDesktopStore({ document: { skin: {}, dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }], workspaces: [{ id: 'w16', icons: [], open: [] }] }, entries: listed })
+  const store = createDesktopStore({ document: { skin: {}, dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }], workspaces: [{ id: 'w16', home: [], open: [] }] }, entries: listed })
   listed.pop()
   store.getState().setListed(listed)
   assert.deepEqual(store.getState().visible.dock, [])
@@ -290,7 +290,7 @@ test("an entry's artwork changed in place, given again, is taken as changed; the
 })
 
 test('a change that does nothing answers nothing: a resume or restore with no history, here or on the page past the last', () => {
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] } })
   assert.equal(store.getState().dispatch(store.getState().next.id, { type: 'resume', item }), undefined)
   assert.equal(store.getState().dispatch('w', { type: 'restore', item }), undefined)
   assert.deepEqual(store.getState().doc.workspaces.map((w) => w.id), ['w'])
@@ -301,8 +301,8 @@ test("the host's default document is checked as a document kept somewhere is: a 
   const doc: Document = {
     skin: {},
     workspaces: [
-      { id: 'a', icons: [], open: [], closed: [closed('https://a.example/')] },
-      { id: 'b', icons: [], open: [], closed: [closed('https://b.example/')] },
+      { id: 'a', home: [], open: [], closed: [closed('https://a.example/')] },
+      { id: 'b', home: [], open: [], closed: [closed('https://b.example/')] },
     ],
   }
   for (const store of [createDesktopStore({ document: doc }), createDesktopStore({ fallback: doc })])
@@ -327,7 +327,7 @@ const hiddenLayout = () => {
       workspaces: [
         {
           id: 'w',
-          icons: [],
+          home: [],
           open: [layoutWin('l', 'notes'), layoutWin('h', 'terminal', { zoomed: true }), layoutWin('n', 'notes')],
           arrangement: [{ rows: [{ id: 'pl', window: 'l' }] }, { rows: [{ id: 'ph', window: 'h' }] }, { rows: [{ id: 'pe' }] }],
         },
@@ -344,7 +344,7 @@ const automaticLayout = () => {
       workspaces: [
         {
           id: 'w',
-          icons: [],
+          home: [],
           open: [layoutWin('a', 'notes'), layoutWin('h', 'terminal'), layoutWin('b', 'notes'), layoutWin('f', 'notes', { floating: true })],
           order: ['a', 'h', 'b', 'f'],
         },
@@ -459,11 +459,11 @@ test('an action JSON cannot keep, a cycle or a bigint, is no action and throws n
 })
 
 test('a preview on the page past the last shows the workspace a dispatch would make', () => {
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] }, entries: [notes] })
-  const preview = store.getState().preview(store.getState().next.id, { type: 'addIcon', item: { address: 'notes' } })!
-  assert.equal(preview.icons.length, 1)
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] }, entries: [notes] })
+  const preview = store.getState().preview(store.getState().next.id, { type: 'open', item: { address: 'notes' }, mode: 'window', viewport: { w: 1200, h: 800 } })!
+  assert.equal(preview.open.length, 1)
   assert.deepEqual(store.getState().doc.workspaces.map((w) => w.id), ['w'])
-  const done = store.getState().dispatch(store.getState().next.id, { type: 'addIcon', item: { address: 'notes' } })!
+  const done = store.getState().dispatch(store.getState().next.id, { type: 'open', item: { address: 'notes' }, mode: 'window', viewport: { w: 1200, h: 800 } })!
   assert.deepEqual(store.getState().doc.workspaces.map((w) => w.id), ['w', done.workspace])
 })
 
@@ -480,17 +480,18 @@ test("what a row writes is the store's own: the host's objects changed afterward
   // So the document stays whole, and later writes of either kind are taken.
   assert.ok(store.getState().dispatch(keyAt(store.getState(), 0), { type: 'open', item: { address: 'notes' }, mode: 'window', viewport: { w: 1200, h: 800 } }))
   const was = store.getState().doc
-  store.getState().setDocument((d) => ({ ...d, workspaces: [...d.workspaces, { id: 'w2', icons: [], open: [] }] }))
+  store.getState().setDocument((d) => ({ ...d, workspaces: [...d.workspaces, { id: 'w2', home: [], open: [] }] }))
   assert.notEqual(store.getState().doc, was)
 })
 
 
 test('a preview is a copy: what its caller does with it changes nothing saved', () => {
   const store = createDesktopStore({ entries: [notes] })
-  store.getState().dispatch(keyAt(store.getState(), 0), { type: 'addIcon', item: { address: 'notes' } })
-  const preview = store.getState().preview(store.getState().doc.workspaces[0].id, { type: 'addIcon', item: { address: 'notes/other' } })!
-  preview.icons[0].item.address = 'changed'
-  assert.equal(store.getState().doc.workspaces[0].icons[0].item.address, 'notes')
+  const at = store.getState().doc.workspaces[0].id
+  store.getState().dispatch(at, { type: 'open', item: { address: 'notes' }, mode: 'window', viewport: { w: 1200, h: 800 } })
+  const preview = store.getState().preview(at, { type: 'open', item: { address: 'notes/other' }, mode: 'window', viewport: { w: 1200, h: 800 }, newWindow: true })!
+  for (const o of preview.open) o.item.address = 'changed'
+  assert.deepEqual(store.getState().doc.workspaces[0].open.map((o) => o.item.address), ['notes'])
 })
 
 test("the host's sidebar apps are the host's: a document from elsewhere without them leaves them shown; it keeps only what is the user's", () => {
@@ -502,7 +503,7 @@ test("the host's sidebar apps are the host's: a document from elsewhere without 
   assert.deepEqual(store.getState().doc.sidebars, { right: { width: 400 } })
   assert.equal(store.getState().sidebars.right?.width, 400)
   // A document from another tab, with no sidebars of its own: the sidebar is still the host's, still shown.
-  store.getState().replace({ skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] })
+  store.getState().replace({ skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] })
   assert.equal(store.getState().sidebars.right?.item.address, 'notes')
   // The same apps given again change nothing.
   const was = store.getState()
@@ -526,7 +527,7 @@ test('the store reads no screen: narrow is what <Desktop> sets, and on a narrow 
 })
 
 test('one dock for the whole desktop: an icon in it is shown on every workspace, and one added from any workspace is the same one', () => {
-  const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }, { id: 'b', icons: [], open: [] }] }, entries: [notes, terminal] })
+  const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }, { id: 'b', home: [], open: [] }] }, entries: [notes, terminal] })
   const add = () => store.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'notes' } })
   const { id } = add()!
   store.getState().show(1)
@@ -546,7 +547,7 @@ test("an entry given again with another renderer or glyph is taken, as React tak
 })
 
 test('a document from elsewhere that removes a workspace before the one shown keeps showing that workspace, by its id', () => {
-  const ws = (id: string) => ({ id, icons: [], open: [] })
+  const ws = (id: string) => ({ id, home: [], open: [] })
   const store = createDesktopStore({ document: { skin: {}, workspaces: [ws('a'), ws('b'), ws('c'), ws('d')] } })
   store.getState().show(1)
   store.getState().replace({ skin: {}, workspaces: [ws('b'), ws('c'), ws('d')] })
@@ -560,7 +561,7 @@ test('a document from elsewhere that removes a workspace before the one shown ke
 })
 
 test("an app opened that a sidebar shows shows the sidebar: the dispatch answers its workspace, and no window", () => {
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
   store.getState().setListed([{ id: 'notes', name: 'Notes', address: 'notes' }])
   store.getState().setSidebars({ right: { address: 'notes' } })
   store.getState().setSidebarOpen('right', false)
@@ -571,7 +572,7 @@ test("an app opened that a sidebar shows shows the sidebar: the dispatch answers
 })
 
 test('step turns to the page before or after the one shown, as a host turns it on a swipe, never past either end', () => {
-  const two = { skin: {}, workspaces: [{ id: 'a', open: [], icons: [] }, { id: 'b', open: [], icons: [] }] }
+  const two = { skin: {}, workspaces: [{ id: 'a', open: [], home: [] }, { id: 'b', open: [], home: [] }] }
   const store = createDesktopStore({ document: two, fallback: two })
   store.getState().step(1)
   assert.equal(store.getState().shown, 1)

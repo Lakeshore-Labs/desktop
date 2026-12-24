@@ -37,7 +37,7 @@ const listed: Entry[] = [{ id: 'books', name: 'Books', address: books }]
 /** A desktop showing one window of item, and its store. */
 function desktop(item: Item) {
   const open: Open = { id: 'window:1', item, mode: 'window', minimised: false, box: { x: 40, y: 40, w: 600, h: 400 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [open] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [open] }] } })
   store.getState().setListed(listed)
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>

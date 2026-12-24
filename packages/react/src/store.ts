@@ -84,9 +84,9 @@ export type DesktopStore = StoreApi<{
    * `reduceHome` says. A workspace is named by its key (`next`, a new one past the last). Answers the id of what it acted
    * on and the workspace it is in, none for the dock; or nothing where it was not applied. */
   home(action: HomeAction): { id: string; workspace?: string } | undefined
-  /** A window, a card or an icon moved, by its id where it is shown, from the workspace of one key to that of another
+  /** A window or a card moved, by its id where it is shown, from the workspace of one key to that of another
    * (`next`: a new one past the last), wherever they are when it comes. */
-  moveToWorkspace(from: string, to: string, what: { id: string } | { icon: string }): Done | undefined
+  moveToWorkspace(from: string, to: string, what: { id: string }): Done | undefined
   /** The escape hatch for a change to the whole document that no action names (a workspace added, closed or moved, a
    * shell of the user's own): `f` gives the next document, kept only whole, as every change is. */
   setDocument(f: (d: Document) => Document): void
@@ -159,8 +159,7 @@ const taken = (doc: Document, id: string) =>
   !!doc.dock?.some((i) => i.id === id) ||
   doc.workspaces.some(
     (w) =>
-      w.icons.some((i) => i.id === id) ||
-      w.home?.some((t) => t.id === id) ||
+      w.home.some((t) => t.id === id) ||
       [...w.open, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
   )
 
@@ -189,8 +188,8 @@ export function createDesktopStore({
     next: doc.workspaces.some((w) => w.id === next.id) ? emptyWorkspace(newId()) : next,
   })
   // The action as the store takes it: a copy of what was given, as JSON keeps it, so a caller changing its objects
-  // afterwards changes nothing saved and what is saved means after a reload what it meant before; what is opened or given
-  // an icon is its entry's unless the caller says as which, and each new window, card and icon has an id of its own,
+  // afterwards changes nothing saved and what is saved means after a reload what it meant before; what is opened
+  // is its entry's unless the caller says as which, and each new window and card has an id of its own,
   // unique in the document (one the caller gives that the document has already, anywhere, makes nothing).
   const filled = (given: Action): Action | undefined => {
     let a: Action
@@ -199,7 +198,7 @@ export function createDesktopStore({
     } catch {
       return // what JSON cannot keep (a cycle, a bigint) is no action
     }
-    if (a.type !== 'open' && a.type !== 'addIcon') return a
+    if (a.type !== 'open') return a
     if (a.id !== undefined && taken(store.getState().doc, a.id)) return
     return { ...a, entry: a.entry ?? store.getState().capture(a.item), id: a.id ?? newId() }
   }
@@ -302,7 +301,8 @@ export function createDesktopStore({
         const { thing } = a
         if (thing.id !== undefined && taken(doc, thing.id)) return
         thing.id ??= newId()
-        if (thing.item) thing.entry ??= capture(thing.item)
+        const owner = thing.item && thing.entry === undefined ? capture(thing.item) : undefined
+        if (owner !== undefined) thing.entry = owner
         // The app's own address is the app itself: kept by its entry alone, so it follows the address the host gives it.
         const entry = thing.kind === 'icon' && thing.item && !thing.item.name && !thing.item.icon && listed.find((l) => l.id === thing.entry)
         if (entry && normalize(thing.item!.address) === normalize(entry.address)) delete thing.item
@@ -331,13 +331,12 @@ export function createDesktopStore({
       const from = indexOf(fromKey),
         to = indexOf(toKey),
         ws = get().visible.workspaces[from]
-      const shownThere = 'id' in what ? ws?.open.some((o) => o.id === what.id) : ws?.icons.some((i) => i.id === what.icon)
-      if (!shownThere || to < 0) return
+      if (!ws?.open.some((o) => o.id === what.id) || to < 0) return
       const was = get().doc
       get().setDocument((d) => moveToWorkspace(d, from, to, what, get().next.id, ws?.arrangement))
       if (get().doc === was) return
       // Where it went: the workspace of the key given, made there past the last; it keeps its id there.
-      return { workspace: toKey, id: 'id' in what ? what.id : what.icon }
+      return { workspace: toKey, id: what.id }
     },
     setSidebarOpen(side, open) {
       if (get().sidebars[side]) get().setDocument((d) => withSidebarState(d, side, { ...d.sidebars?.[side], closed: !open }))

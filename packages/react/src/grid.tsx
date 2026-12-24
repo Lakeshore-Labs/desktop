@@ -30,14 +30,13 @@ import {
   type Action,
   type Bp,
   type Cell,
-  type OldIcon as Icon,
+  type Icon,
   type Open,
   type Size,
 } from './core/index.ts'
-import { sameIcon } from './core/workspace.ts'
-import { entryOf, iconOpen, nameOf } from './listed.ts'
+import { entryOf, iconOpen, isIcon, nameOf, ofIcon } from './listed.ts'
 import { insetsFor } from './shell.ts'
-import { DesktopContext, useDesktop, windowAt, WorkspaceContext, type Done } from './store.ts'
+import { DesktopContext, useDesktop, windowAt, WorkspaceContext } from './store.ts'
 import { Content } from './content.tsx'
 
 const { gap: GAP, padding: PAD } = GRID
@@ -56,7 +55,7 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
     store,
     useShallow((s) => s.visible.workspaces[n]?.open.filter((o) => o.mode === 'card') ?? []),
   )
-  const icons = useStore(store, (s) => s.visible.workspaces[n]?.icons) ?? []
+  const icons = (useStore(store, (s) => s.visible.workspaces[n]?.home) ?? []).filter((t) => t.kind === 'icon')
   const dispatch = (a: Action) => store.getState().dispatch(key, a)
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
   // Windows fill the area over it: it is not drawn, and takes no drop anywhere, its margins at the windows' side included.
@@ -111,7 +110,7 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
   const place = (l: LayoutItem) => {
     const e = entries.find((e) => e.i === l.i)
     if (e?.open) return dispatch({ type: 'placeCard', id: e.open.id, bp, cell: cellOf(l) })
-    if (e?.icon) return dispatch({ type: 'placeIcon', id: e.icon.id, bp, cell: cellOf(l) })
+    if (e?.icon) return store.getState().home({ type: 'place', id: e.icon.id, bp, cell: cellOf(l) })
   }
 
   const save = (next: readonly LayoutItem[], before: readonly LayoutItem[], moved?: string) => {
@@ -203,9 +202,9 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
           },
         }
       }
-      // The icon dropped, by its own id where it has one (one moved here keeps it); else the one here of its entry and
-      // address; else a new one with an id of its own.
-      const existing = icons.find((i) => (of.id ? i.id === of.id : sameIcon(i, of))),
+      // The icon dropped, by its own id where it has one (one from the dock or another page keeps it); else
+      // the one here that it is; else a new one with an id of its own.
+      const existing = icons.find((i) => (of.id ? i.id === of.id : isIcon(store.getState().listed, i, { kind: 'icon', entry: of.entry, item: of.item }))),
         iconId = existing?.id ?? of.id ?? newId()
       const id = JSON.stringify(['icon', iconId])
       const to = land(id, 1, 1)
@@ -213,34 +212,28 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
       const { next, target, box } = to
       return {
         box,
-        commit(at) {
+        commit() {
           // Moved where, as the store has it afterwards, the icon is in the workspace it was let go in at the cell it was let
           // go at, and that is not where it was drawn: its first cell saved, others placed with it, a place refused or
           // changed meanwhile, are not the drop.
           const landed = (there: string, placed: string) =>
             sameCell(
-              store.getState().doc.workspaces.find((w) => w.id === there)?.icons.find((i) => i.id === placed)?.cells?.[bp],
+              store.getState().doc.workspaces.find((w) => w.id === there)?.home.find((t) => t.id === placed)?.cells?.[bp],
               cellOf(target),
             )
           if (existing) {
             save(next, layout, id)
             return !sameCell(layout.find((l) => l.i === id), target) && landed(key, iconId)
           }
-          // Placed where it was let go, in the workspace it was moved to; one not moved is added first, and placed
-          // in the workspace the add made it in (a new one on the page past the last).
-          // An icon dragged (it has an id) that is not here and was not moved here has gone since: nothing comes back.
-          let there = at ?? key,
-            placed = iconId
-          if (!at) {
-            if (of.id) return false
-            const added = store.getState().dispatch(there, { type: 'addIcon', item: of.item, entry: of.entry, id: iconId })
-            if (!added?.id) return false
-            there = added.workspace
-            placed = added.id
-          }
-          store.getState().dispatch(there, { type: 'placeIcon', id: placed, bp, cell: cellOf(target) })
+          // Moved here from the dock or another page, or added from the launcher, with its place, in one change. One dragged
+          // that has gone since is not moved, and nothing comes back.
+          const to = { workspace: key },
+            place = { bp, cell: cellOf(target) }
+          const thing = { kind: 'icon' as const, id: iconId, ...(of.entry !== undefined && { entry: of.entry }), ...(of.item && { item: of.item }) }
+          const done = store.getState().home(of.id ? { type: 'move', id: of.id, to, at: place } : { type: 'add', to, at: place, thing })
+          if (!done?.workspace) return false
           save(next.filter((l) => l.i !== id), layout, id)
-          return landed(there, placed)
+          return landed(done.workspace, done.id)
         },
       }
     }
@@ -283,7 +276,7 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
             .toSorted((a, b) => (a.i < b.i ? -1 : 1))
             .map((e) => (
               <div key={e.i} data-card-id={e.open?.id}>
-                {e.open ? <Card open={e.open} /> : <IconTile icon={e.icon!} onOpen={onOpen} dispatch={dispatch} />}
+                {e.open ? <Card open={e.open} /> : <IconTile icon={e.icon!} onOpen={onOpen} />}
               </div>
             ))}
         </GridLayout>
@@ -334,14 +327,16 @@ const Card = memo(function Card({ open }: { open: Open }) {
 })
 
 // An icon: its entry's tile and name, one cell; a click opens its item as a window (iconOpen says which).
-function IconTile({ icon, onOpen, dispatch }: { icon: Icon; onOpen?(window: Open, workspace: string): void; dispatch(a: Action): Done | undefined }) {
+function IconTile({ icon, onOpen }: { icon: Icon; onOpen?(window: Open, workspace: string): void }) {
   const { listed, editing, store } = useDesktop()
   // Its workspace's windows are read on a click, so a window's change draws no icon.
-  const { n } = useContext(WorkspaceContext)!
+  const { n, key } = useContext(WorkspaceContext)!
+  const of = ofIcon(listed, icon)
+  if (!of) return null
   // Its entry, the one it keeps where it keeps one, else the one owning its address.
-  const { item } = icon,
-    entry = entryOf(listed, icon),
-    name = nameOf(listed, icon)
+  const { item } = of,
+    entry = entryOf(listed, of),
+    name = nameOf(listed, of)
   return (
     <>
       <button
@@ -356,7 +351,7 @@ function IconTile({ icon, onOpen, dispatch }: { icon: Icon; onOpen?(window: Open
           if (editing) return
           // One rule for what an icon opens, on a desktop and a phone alike; the window it opened or brought forward is
           // known by its id, and a phone shows it full screen.
-          const done = dispatch(iconOpen(listed, store.getState().visible.workspaces[n]?.open ?? [], icon, { w: view.w, h: view.h }))
+          const done = store.getState().dispatch(key, iconOpen(listed, store.getState().visible.workspaces[n]?.open ?? [], of, { w: view.w, h: view.h }))
           const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
           if (o && onOpen) onOpen(o, done!.workspace)
         }}
@@ -376,7 +371,7 @@ function IconTile({ icon, onOpen, dispatch }: { icon: Icon; onOpen?(window: Open
         </span>
       </button>
       {editing && (
-        <Remove name={`${name} icon`} onClick={() => dispatch({ type: 'removeIcon', id: icon.id })} />
+        <Remove name={`${name} icon`} onClick={() => store.getState().home({ type: 'remove', id: icon.id })} />
       )}
     </>
   )

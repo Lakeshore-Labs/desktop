@@ -684,10 +684,10 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
       const of = ofIcon(listed, icon)
       if (!of) return []
       const entry = entryOf(listed, of)
-      return [{ key: icon.id, id: icon.id, of, name: nameOf(listed, of), entry, app: isApp(icon) ? entry : undefined }]
+      return [{ key: icon.id, id: icon.id, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
     }),
     ...listed
-      .filter((l) => isOpen(l) && !icons.some((i) => isApp(i) && i.entry === l.id))
+      .filter((l) => isOpen(l) && !icons.some((i) => isApp(listed, i) && i.entry === l.id))
       .map((l) => ({ key: JSON.stringify(['open', l.id]), of: { entry: l.id, item: { address: l.address } }, name: l.name, entry: l, app: l })),
   ]
   return (

@@ -35,7 +35,7 @@ const columns = (n: number, area: Area, gap: number, weights: (Weight | undefine
 const moveLine = (order: Arranged[], area: Area, id: string, edge: Line, by?: number): Arranged[] => {
   const ws: Workspace = {
     id: 'a',
-    icons: [],
+    home: [],
     order: order.map((o) => o.id),
     open: order.map((o) => ({ id: o.id, item: { address: 'x' }, mode: 'window', minimised: false, weight: o.weight })),
   }
@@ -240,7 +240,7 @@ test('columns: a narrow area is one column; nothing for none', () => {
 
 const ws = (...open: Partial<Open>[]): Workspace => ({
   id: 'w1',
-  icons: [],
+  home: [],
   open: open.map((o, i) => ({
     id: `window:${i + 1}`,
     item: { address: `http://${i}.example` },

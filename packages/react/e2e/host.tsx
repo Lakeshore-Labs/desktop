@@ -39,6 +39,6 @@ const listed: Entry[] = (asked.listed ?? []).map(({ appearance, glyph, ...entry 
   // An icon of the entry's own, drawn where the desktop shows the entry.
   ...(glyph && { icon: <svg data-glyph={entry.id} viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg> }),
 }))
-const store = createDesktopStore({ fallback: asked.doc ?? { skin: {}, dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', open: [], icons: [] }] }, entries: listed })
+const store = createDesktopStore({ fallback: asked.doc ?? { skin: {}, dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', open: [], home: [] }] }, entries: listed })
 Object.assign(window, { store })
 createRoot(document.getElementById('root')!).render(<Desktop store={store} renderers={{}} sidebars={asked.sidebars} />)

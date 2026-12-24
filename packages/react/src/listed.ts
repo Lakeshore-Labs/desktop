@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
-import { normalize, type Item, type Open } from './core/document.ts'
+import { normalize, type HomeThing, type Icon, type Item, type Open } from './core/document.ts'
+import { sameThing } from './core/home.ts'
 import type { Of, WorkspaceAction } from './core/workspace.ts'
 import type { RendererProps } from './desktop.tsx'
 
@@ -62,8 +63,16 @@ export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item }): Of 
     item = i.item ?? (address === undefined ? undefined : { address })
   return item && { ...(i.entry !== undefined && { entry: i.entry }), item }
 }
-/** Whether an icon is the app itself, not one of its files or a link. */
-export const isApp = (i: { entry?: string; item?: Item }) => i.entry !== undefined && !i.item
+/** Whether an icon is a listed app itself, not one of its files or a link: of its entry, at its entry's own address. */
+export const isApp = (listed: Entry[], i: { entry?: string; item?: Item }) => {
+  const entry = listed.find((l) => l.id === i.entry)
+  return !!entry && (!i.item || normalize(i.item.address) === normalize(entry.address))
+}
+
+/** Whether what stands there is the icon given: the same thing, or both the same app itself, whether written with its
+ * entry's own address or by its entry alone. */
+export const isIcon = (listed: Entry[], there: HomeThing, icon: Omit<Icon, 'id'>) =>
+  sameThing(there, icon) || (there.kind === 'icon' && there.entry === icon.entry && isApp(listed, there) && isApp(listed, icon))
 
 /** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */
 export function within(address: string, scope: string): boolean {

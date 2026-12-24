@@ -56,22 +56,14 @@ export type WorkspaceAction =
   /** Out of the arrangement at its own box, or the box given; or back into it. */
   | { type: 'float'; id: string; floating: boolean; box?: Box }
   | { type: 'placeCard'; id: string; bp: Bp; cell: Cell }
-  | { type: 'placeIcon'; id: string; bp: Bp; cell: Cell }
-  /** An icon for the item, as the entry given, unless the workspace has one of the same entry and address. The store
-   * gives it its id and its entry where the caller gives none. */
-  | { type: 'addIcon'; item: Item; entry?: string; id?: string }
-  | { type: 'removeIcon'; id: string }
   | { type: 'navigated'; id: string; address: string }
 export type Action = WorkspaceAction | LayoutAction
 const isLayout = (a: Action): a is LayoutAction => layoutActions.has(a.type)
 
-// Every window, card and icon has its own identity: its id, unique in the document. Opening a card of an entry and
-// address already there brings that one forward, and adding an icon of one adds none; a move may leave two together,
-// each its own.
+// Every window and card has its own identity: its id, unique in the document. Opening a card of an entry and address
+// already there brings that one forward; a move may leave two together, each its own.
 /** An item and the entry it is opened as. */
 export type Of = { entry?: string; item: Item }
-/** Whether an icon is of the same entry and address: adding one where such an icon is adds none. */
-export const sameIcon = (i: Of, of: Of) => i.entry === of.entry && normalize(i.item.address) === normalize(of.item.address)
 export const previousWindows = (ws: Workspace, of: Of) => (ws.previous ?? []).filter((o) => entryKey(o) === entryKey(of))
 export const sameGroup = (o: Open, of: Of, mode: Open['mode']) =>
   o.mode === mode &&
@@ -295,19 +287,6 @@ export function reduce(ws: Workspace, a: WorkspaceAction): Workspace {
       return update(ws, a.id, (o) =>
         sameCell(o.cells?.[a.bp], a.cell) ? o : { ...o, cells: { ...o.cells, [a.bp]: a.cell } },
       )
-    case 'placeIcon':
-      return ws.icons.some((i) => i.id === a.id && !sameCell(i.cells?.[a.bp], a.cell))
-        ? { ...ws, icons: ws.icons.map((i) => (i.id === a.id ? { ...i, cells: { ...i.cells, [a.bp]: a.cell } } : i)) }
-        : ws
-    case 'addIcon':
-      // One whose id an icon here has, shown or hidden, is not a new icon.
-      return !a.id || ws.icons.some((i) => i.id === a.id || sameIcon(i, a))
-        ? ws
-        : { ...ws, icons: [...ws.icons, { id: a.id, item: a.item, ...(a.entry !== undefined && { entry: a.entry }) }] }
-    case 'removeIcon': {
-      const icons = ws.icons.filter((i) => i.id !== a.id)
-      return icons.length === ws.icons.length ? ws : { ...ws, icons }
-    }
     case 'navigated':
       return update(ws, a.id, (o) =>
         normalize(o.item.address) === normalize(a.address) ? o : { ...o, item: { ...o.item, address: a.address } },
@@ -316,7 +295,7 @@ export function reduce(ws: Workspace, a: WorkspaceAction): Workspace {
 }
 
 /** The action as it may be applied to a workspace whose shown part is `shown` (`visibleWorkspace`): none where it names
- * a window, a card, an icon or an entry that is not shown, however late it comes (a drag let go, an animation's end, a
+ * a window, a card or an entry that is not shown, however late it comes (a drag let go, an animation's end, a
  * renderer's callback, a tool). One ranking, sizing or arranging windows names the shown ones alone. */
 export function validAction(a: WorkspaceAction, shown: Workspace, listed: (entry: string) => boolean): WorkspaceAction | undefined {
   const entry = (e?: string) => e === undefined || listed(e)
@@ -324,20 +303,16 @@ export function validAction(a: WorkspaceAction, shown: Workspace, listed: (entry
     case 'open':
     case 'quit':
     case 'resume':
-    case 'addIcon':
       return entry(a.entry) ? a : undefined
     case 'restore':
       return entry(a.entry) && (a.id === undefined || !!shown.closed?.some((o) => o.id === a.id)) ? a : undefined
-    case 'placeIcon':
-    case 'removeIcon':
-      return shown.icons.some((i) => i.id === a.id) ? a : undefined
     default:
       return shown.open.some((o) => o.id === a.id) ? a : undefined
   }
 }
 
 /** The id of what an action acted on, from the workspace before it and after: the window or card it made, else the one
- * it brought forward (the one the reducer chose); the icon it added, else the one of its entry and address there; the
+ * it brought forward (the one the reducer chose); the
  * window it restored or brought back; the one it named; none where it made, chose or brought back none. */
 export function actedOn(before: Workspace, after: Workspace, a: WorkspaceAction): string | undefined {
   const had = new Set(before.open.map((o) => o.id)),
@@ -350,10 +325,6 @@ export function actedOn(before: Workspace, after: Workspace, a: WorkspaceAction)
           ? undefined
           : // One brought back with its app's previous windows, the last of them; else the one already there.
             (came.findLast((o) => sameGroup(o, a, a.mode)) ?? before.open.findLast((o) => sameGroup(o, a, a.mode)))?.id
-    case 'addIcon':
-      return after.icons.some((i) => i.id === a.id) && !before.icons.some((i) => i.id === a.id)
-        ? a.id
-        : before.icons.find((i) => sameIcon(i, a))?.id
     case 'restore':
     case 'resume':
       return came.findLast((o) => o.mode === 'window' && (a.type === 'resume' || a.id === undefined || o.id === a.id))?.id
