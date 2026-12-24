@@ -6,6 +6,9 @@ import { onView, view } from './view.ts'
 import type { Theme } from './theme.ts'
 import { wallpaperNamed, type Wallpaper } from './wallpaper.ts'
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from 'react'
+import type { ComponentType } from 'react'
+import type { FolderProps, FolderTileProps } from './folder.tsx'
+import type { IconMenuProps } from './icon-menu.tsx'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import {
   parseDocument,
@@ -387,6 +390,9 @@ export const DesktopContext = createContext<
       brand?: ReactNode
       themes?: Theme[]
       wallpapers: Wallpaper[]
+      folder?: ComponentType<FolderProps> | null
+      folderTile?: ComponentType<FolderTileProps>
+      iconMenu?: ComponentType<IconMenuProps>
     }
   | undefined
 >(undefined)

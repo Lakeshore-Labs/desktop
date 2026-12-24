@@ -28,6 +28,8 @@ import { insetsFor, STRIP, type Layout } from './shell.ts'
 import { PortalContext, useDesktop, useWorkspace } from './store.ts'
 import { EditBar, Workspaces } from './arrange.tsx'
 import { HomeContext } from './home.tsx'
+import { drawnThings, FolderFace } from './folder.tsx'
+import type { Folder } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
 import { Ellipsis, PanelLeft, PanelRight } from 'lucide-react'
 import { entryOf, iconOpen, isApp, listedItem, nameOf, ofIcon, type Entry } from './listed.ts'
@@ -666,10 +668,11 @@ function LauncherButton({ launching, launch, place, vertical }: Launch & { place
   )
 }
 
-// The dock's icons, then the open entries with none of their own there; or the open ones alone (layout.list). Each a tile
+// The dock's icons and folders, then the open entries with no icon of their own there (one in a folder is not seen running); or the open ones alone (layout.list). Each a tile
 // or a strip in its hue; an open one marked, the front one's strip thicker.
 function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
-  const { listed, shell, store } = useDesktop(),
+  const { listed, shell, store, folder: folders } = useDesktop(),
+    { openFolder } = useContext(HomeContext)!,
     list = shell.layout.list
   const { ws, front, dispatch } = useWorkspace()
   const open = useOpen()
@@ -677,17 +680,18 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
   const isOpen = (l: Entry) => ws.open.some((o) => o.mode === 'window' && o.entry === l.id)
   // One dock for the whole desktop (doc.dock), as macOS, Windows and GNOME have one across their desktops.
   const dock = useStore(store, (s) => s.visible.dock) ?? [],
-    icons = list === 'pinned' ? dock : []
+    icons = list === 'pinned' ? drawnThings(dock, folders !== null) : []
   // `app` where the button is the app itself: what is running, and in front, is an app and not one of its files.
-  const shown: { key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry }[] = [
-    ...icons.flatMap((icon) => {
+  const shown: ({ key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry } | Folder)[] = [
+    ...icons.flatMap((icon): (Folder | { key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry })[] => {
+      if (icon.kind === 'folder') return [icon]
       const of = ofIcon(listed, icon)
       if (!of) return []
       const entry = entryOf(listed, of)
       return [{ key: icon.id, id: icon.id, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
     }),
     ...listed
-      .filter((l) => isOpen(l) && !icons.some((i) => isApp(listed, i) && i.entry === l.id))
+      .filter((l) => isOpen(l) && !icons.some((i) => i.kind === 'icon' && isApp(listed, i) && i.entry === l.id))
       .map((l) => ({ key: JSON.stringify(['open', l.id]), of: { entry: l.id, item: { address: l.address } }, name: l.name, entry: l, app: l })),
   ]
   return (
@@ -696,7 +700,37 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
       className={`flex shrink-0 ${vertical ? 'flex-col' : 'items-center'}`}
       style={{ gap: 'inherit', minWidth: 32, minHeight: 32 }}
     >
-      {shown.map(({ key, id, of, name, entry, app }) => {
+      {shown.map((it) => {
+        if ('kind' in it)
+          return (
+            <button
+              key={it.id}
+              type="button"
+              data-folder
+              data-icon-id={it.id}
+              data-app-source="dock"
+              data-magnify
+              aria-haspopup="dialog"
+              aria-label={`${it.name}, folder`}
+              onClick={() => openFolder(it.id)}
+              style={shell.layout.items === 'strips' ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
+              className={
+                shell.layout.items === 'strips'
+                  ? `group relative flex shrink-0 ${vertical ? 'h-(--tile)' : 'w-(--tile) items-end'}`
+                  : `relative flex shrink-0 items-center justify-center ${place === 'bar' ? 'h-(--item-h) w-[calc(var(--tile)+12px)] rounded-(--item-r) hover:bg-foreground/10' : ''}`
+              }
+            >
+              {shell.layout.items === 'strips' ? (
+                <span
+                  aria-hidden
+                  className={`app-strip relative bg-foreground opacity-40 transition-all group-hover:opacity-100 ${vertical ? 'h-full w-1 group-hover:w-2' : 'h-1 w-full group-hover:h-2'}`}
+                />
+              ) : (
+                <FolderFace folder={it} size="size-(--tile)" />
+              )}
+            </button>
+          )
+        const { key, id, of, name, entry, app } = it
         const on = !!app && isOpen(app),
           isFront = !!app && front?.entry === app.id,
           strip = shell.layout.items === 'strips'

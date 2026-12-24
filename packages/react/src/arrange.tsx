@@ -17,6 +17,7 @@ import {
 import { drawn } from './wallpaper.ts'
 import { sameGroup } from './core/workspace.ts'
 import { Tile } from './tile.tsx'
+import { FolderFace } from './folder.tsx'
 import { entryOf, nameOf, ofIcon } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { HomeContext } from './home.tsx'
@@ -307,7 +308,8 @@ export function Workspaces({ close }: { close(): void }) {
             >
               <span aria-hidden className={`desktop-workspace-picture ${picture.className}`} style={picture.style}>
                 <span className="grid grid-cols-3 content-start gap-2 p-3">
-                  {w.home.filter((t) => t.kind === 'icon').slice(0, 6).map((i) => {
+                  {w.home.filter((t) => t.kind !== 'card').slice(0, 6).map((i) => {
+                    if (i.kind === 'folder') return <FolderFace key={i.id} folder={i} size="size-6" />
                     const of = ofIcon(listed, i)
                     if (!of) return null
                     const l = entryOf(listed, of)

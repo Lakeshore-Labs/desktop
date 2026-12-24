@@ -247,7 +247,7 @@
 .desktop-tool:hover { background: rgb(255 255 255 / .14); }
 .desktop-tool:active, .desktop-app:active, .phone-apps-button:active { transform: scale(.94); }
 .desktop-tool:disabled { opacity: .35; pointer-events: none; }
-.desktop-tool:focus-visible, .desktop-app:focus-visible, [data-home-icon]:focus-visible, .phone-apps-button:focus-visible, .desktop-workspace:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.desktop-tool:focus-visible, .desktop-app:focus-visible, [data-home-icon]:focus-visible, [data-folder]:focus-visible, .phone-apps-button:focus-visible, .desktop-workspace:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .desktop-round { width: 44px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / .1); font-size: 24px; font-weight: 300; }
 .phone-controls { position: relative; z-index: 10; margin-top: auto; flex-shrink: 0; pointer-events: none; }
 .phone-pages > *, .phone-dock-surface { pointer-events: auto; }
@@ -270,7 +270,20 @@
 .app-drag-card { position: absolute; top: 0; left: 0; opacity: .85; box-shadow: 0 24px 48px -12px rgb(0 0 0 / .45); }
 [data-card-id][data-held] { opacity: .4; }
 .app-drop { position: absolute; border-radius: 18px; background: rgb(255 255 255 / .18); outline: 2px solid rgb(255 255 255 / .65); outline-offset: -2px; }
-[data-app-icon][data-held] { opacity: .55; transform: scale(1.08); }
+/* A drop on an icon, which makes a folder of the two or adds to one: a ring round its tile. */
+.app-drop[data-group] { border-radius: calc(var(--tile-r) + 6px); background: rgb(255 255 255 / .28); outline-width: 3px; animation: pop-in .16s ease-out; }
+:is([data-app-icon], [data-icon-id])[data-held] { opacity: .55; transform: scale(1.08); }
+
+/* A folder, closed: small tiles on one of the shell's shape; open: its name and its icons. --folder-bg, --folder-r and --folder-cols are a shell's or a skin's to set. */
+.folder-tile { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8%; padding: 15%; border-radius: var(--tile-r); background: var(--folder-bg, rgb(255 255 255 / .26)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 2px 8px rgb(0 0 0 / .16); }
+.folder-frame { position: fixed; z-index: 50; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow: visible; outline: none; animation: folder-in .18s cubic-bezier(.2,.8,.2,1); }
+.folder-scrim { position: fixed; inset: 0; z-index: 49; background: rgb(0 0 0 / .32); }
+.folder-panel { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--folder-r, 24px); color: var(--foreground); background: var(--folder-bg, var(--menu-bg)); border: 1px solid var(--surface-border); -webkit-backdrop-filter: blur(36px) saturate(1.4); backdrop-filter: blur(36px) saturate(1.4); box-shadow: 0 24px 64px rgb(0 0 0 / .35); }
+.folder-name { width: 100%; padding: 4px 8px; border-radius: 8px; background: transparent; text-align: center; font-size: 15px; font-weight: 600; outline: none; }
+.folder-name:hover { background: color-mix(in oklab, currentColor 8%, transparent); }
+.folder-name:focus { background: color-mix(in oklab, currentColor 12%, transparent); box-shadow: 0 0 0 2px var(--ring); }
+.folder-icons { display: grid; grid-template-columns: repeat(var(--folder-cols, var(--folder-fit)), 84px); gap: 14px 8px; max-height: min(380px, 60cqh); overflow-y: auto; padding: 10px; margin: -10px; }
+@keyframes folder-in { from { opacity: 0; scale: .92; } }
 
 .desktop-app-picker[data-state=closed] { animation: apps-out .18s ease-in both; }
 .desktop-search { min-height: 46px; border: 1px solid rgb(255 255 255 / .12); border-radius: 16px; background: rgb(255 255 255 / .1); color: white; font-size: 16px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
@@ -287,7 +300,7 @@
 @keyframes apps-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
 @keyframes apps-out { to { opacity: 0; transform: translateY(8px) scale(.99); } }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-app-picker, .pop-in { animation: none !important; }
+  .desktop-app-picker, .pop-in, .folder-frame, .app-drop { animation: none !important; }
   .desktop-tool, .desktop-app, .phone-apps-button, .phone-pages span { transition: none; }
 }
 

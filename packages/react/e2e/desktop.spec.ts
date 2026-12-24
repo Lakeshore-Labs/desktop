@@ -895,7 +895,8 @@ test("a phone's Home that is full refuses a drop that would push an icon off the
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]'),
     first = await box(page, '[data-home-icon]')
-  await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: first.x + first.width / 2, y: first.y + first.height / 2 })
+  // By the corner of its cell: in its middle the two would make a folder, which needs no more room.
+  await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: first.x + 2, y: first.y + first.height - 2 })
   await page.mouse.up()
   await expect(page.getByRole('status').filter({ hasText: /Notes|cancelled/ })).toHaveText('Move cancelled')
   expect((await saved(page)).workspaces[0].home).toHaveLength(40)
@@ -910,7 +911,8 @@ test("a phone's Home in edit mode counts its rows from the grid's own box: a dro
   await page.locator('.home-edit-controls').waitFor()
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]'),
     first = await box(page, '[data-home-icon]')
-  await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: first.x + first.width / 2, y: first.y + first.height / 2 })
+  // By the corner of its cell: in its middle the two would make a folder, which needs no more room.
+  await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: first.x + 2, y: first.y + first.height - 2 })
   await page.mouse.up()
   await expect(page.getByRole('status').filter({ hasText: /Notes|cancelled/ })).toHaveText('Move cancelled')
   const s = await saved(page)

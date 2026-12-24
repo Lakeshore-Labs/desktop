@@ -3,17 +3,17 @@
 // one and is saved there. A move or a size pushes the others aside and nothing moves up to close a
 // gap; one that would push anything off the rows the screen holds is refused, and no card is made
 // smaller to fit, as on a home screen page (iOS, Android). In edit mode cards move and size, a button
-// removes a card or an icon and a card's page is inert; out of it a card's page is live and an icon
+// removes a card or an icon, or takes a folder apart, and a card's page is inert; out of it a card's page is live and an icon
 // opens its item as a window. Cards and icons are dragged by Home's one drag layer (home.tsx), which also turns the page
 // at the screen's side; the grid sizes cards and says where a drop goes (`locate`).
-import { rectOf, view } from './view.ts'
+import { rectOf } from './view.ts'
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { Input } from './ui/input.tsx'
 import { GridLayout, useContainerWidth, type Compactor, type EventCallback, type LayoutItem } from 'react-grid-layout'
 import { HomeContext, type HomeGrid } from './home.tsx'
-import { Tile } from './tile.tsx'
+import { drawnThings, HomeFolder, HomeIcon, Remove } from './folder.tsx'
 import {
   isWeb,
   CARD,
@@ -30,42 +30,45 @@ import {
   type Action,
   type Bp,
   type Cell,
+  type Folder,
   type Icon,
   type Open,
   type Size,
 } from './core/index.ts'
-import { entryOf, iconOpen, isIcon, nameOf, ofIcon } from './listed.ts'
+import { findThing } from './core/home.ts'
+import { isIcon, nameOf } from './listed.ts'
 import { insetsFor } from './shell.ts'
-import { DesktopContext, useDesktop, windowAt, WorkspaceContext } from './store.ts'
+import { DesktopContext, useDesktop, WorkspaceContext } from './store.ts'
 import { Content } from './content.tsx'
 
 const { gap: GAP, padding: PAD } = GRID
 const cellOf = ({ x, y, w, h }: Cell): Cell => ({ x, y, w, h })
 
-type GridItem = { i: string; cell?: Size; open?: Open; icon?: Icon }
+type GridItem = { i: string; cell?: Size; open?: Open; icon?: Icon | Folder }
 
 // Its workspace's cards and icons by selectors, so a window's change draws no grid.
-/** onOpen: the phone's; an icon opens its item there, and the grid takes its whole page.
+/** phone: the grid takes its whole page.
  * covered: windows fill the area over it, so it is not drawn; its pages stay. */
-export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Open, workspace: string): void; covered?: boolean }) {
-  const { store, shell, editing } = useDesktop(),
+export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; covered?: boolean }) {
+  const { store, shell, editing, folder: folders } = useDesktop(),
     home = useContext(HomeContext)!
   const { n, key } = useContext(WorkspaceContext)!
   const cards = useStore(
     store,
     useShallow((s) => s.visible.workspaces[n]?.open.filter((o) => o.mode === 'card') ?? []),
   )
-  const icons = (useStore(store, (s) => s.visible.workspaces[n]?.home) ?? []).filter((t) => t.kind === 'icon')
+  // Its icons and folders.
+  const icons = drawnThings(useStore(store, (s) => s.visible.workspaces[n]?.home) ?? [], folders !== null).filter((t) => t.kind !== 'card')
   const dispatch = (a: Action) => store.getState().dispatch(key, a)
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
   // Windows fill the area over it: it is not drawn, and takes no drop anywhere, its margins at the windows' side included.
   const hidden = covered && !editing
-  const bp: Bp = onOpen ? 'phone' : 'desktop',
-    cols = onOpen ? COLS.phone : desktopColumns(width)
-  const insets = onOpen ? { top: 0, bottom: 0, left: 0 } : insetsFor(shell, true)
-  const bottom = onOpen ? 'var(--home-bottom, 0px)' : insets.bottom
+  const bp: Bp = phone ? 'phone' : 'desktop',
+    cols = phone ? COLS.phone : desktopColumns(width)
+  const insets = phone ? { top: 0, bottom: 0, left: 0 } : insetsFor(shell, true)
+  const bottom = phone ? 'var(--home-bottom, 0px)' : insets.bottom
   const cellWidth = (width - 2 * PAD - GAP * (cols - 1)) / cols
-  const rowHeight = Math.max(onOpen ? 88 : 96, cellWidth)
+  const rowHeight = Math.max(phone ? 88 : 96, cellWidth)
   // The rows the grid's own box holds above what the chrome keeps (its bottom padding: the dock's, or on the phone its Home
   // controls'), measured, so whatever moves the box (Edit Home's controls above it on a phone) is counted. A drop that
   // would push anything below them is refused, as on a full home screen page.
@@ -110,7 +113,12 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
   const place = (l: LayoutItem) => {
     const e = entries.find((e) => e.i === l.i)
     if (e?.open) return dispatch({ type: 'placeCard', id: e.open.id, bp, cell: cellOf(l) })
-    if (e?.icon) return store.getState().home({ type: 'place', id: e.icon.id, bp, cell: cellOf(l) })
+    // A folder an icon was just taken out of may be the one icon left, in its place.
+    const { icon } = e ?? {}
+    if (!icon) return
+    const { doc, home } = store.getState()
+    const left = icon.kind === 'folder' && !findThing(doc, icon.id) ? icon.items.find((i) => 'workspace' in (findThing(doc, i.id)?.in ?? {})) : undefined
+    return home({ type: 'place', id: (left ?? icon).id, bp, cell: cellOf(l) })
   }
 
   const save = (next: readonly LayoutItem[], before: readonly LayoutItem[], moved?: string) => {
@@ -276,7 +284,7 @@ export const Grid = memo(function Grid({ onOpen, covered }: { onOpen?(window: Op
             .toSorted((a, b) => (a.i < b.i ? -1 : 1))
             .map((e) => (
               <div key={e.i} data-card-id={e.open?.id}>
-                {e.open ? <Card open={e.open} /> : <IconTile icon={e.icon!} onOpen={onOpen} />}
+                {e.open ? <Card open={e.open} /> : e.icon!.kind === 'folder' ? <HomeFolder folder={e.icon!} /> : <HomeIcon icon={e.icon!} in="home" />}
               </div>
             ))}
         </GridLayout>
@@ -320,75 +328,8 @@ const Card = memo(function Card({ open }: { open: Open }) {
         </div>
       </section>
       {editing && (
-        <Remove name={`${nameOf(listed, open)} card`} onClick={() => dispatch({ type: 'close', id: open.id })} />
+        <Remove name={`Remove ${nameOf(listed, open)} card`} onClick={() => dispatch({ type: 'close', id: open.id })} />
       )}
     </>
   )
 })
-
-// An icon: its entry's tile and name, one cell; a click opens its item as a window (iconOpen says which).
-function IconTile({ icon, onOpen }: { icon: Icon; onOpen?(window: Open, workspace: string): void }) {
-  const { listed, editing, store } = useDesktop()
-  // Its workspace's windows are read on a click, so a window's change draws no icon.
-  const { n, key } = useContext(WorkspaceContext)!
-  const of = ofIcon(listed, icon)
-  if (!of) return null
-  // Its entry, the one it keeps where it keeps one, else the one owning its address.
-  const { item } = of,
-    entry = entryOf(listed, of),
-    name = nameOf(listed, of)
-  return (
-    <>
-      <button
-        type="button"
-        data-home-icon
-        data-app-icon={entry?.id}
-        data-icon-id={icon.id}
-        data-icon-address={item.address}
-        data-app-source="home"
-        aria-label={editing ? `${name} icon` : `Open ${name}`}
-        onClick={() => {
-          if (editing) return
-          // One rule for what an icon opens, on a desktop and a phone alike; the window it opened or brought forward is
-          // known by its id, and a phone shows it full screen.
-          const done = store.getState().dispatch(key, iconOpen(listed, store.getState().visible.workspaces[n]?.open ?? [], of, { w: view.w, h: view.h }))
-          const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
-          if (o && onOpen) onOpen(o, done!.workspace)
-        }}
-        className={`flex size-full flex-col items-center gap-1.5 ${onOpen ? 'pt-1' : ''} text-white ${editing ? 'cursor-grab' : 'transition-transform active:scale-95'}`}
-      >
-        <Tile
-          {...entry}
-          name={name}
-          tile={item.icon ?? entry?.tile}
-          size={onOpen ? 'size-[60px] max-w-full' : 'w-14 max-w-full aspect-square'}
-        />
-        <span
-          title={name}
-          className={`text-center font-medium [text-shadow:0_1px_3px_rgba(0,0,0,.5)] ${onOpen ? 'w-[calc(100%+8px)] truncate text-[11px]' : 'line-clamp-2 w-full text-xs leading-[15px] break-words'}`}
-        >
-          {name}
-        </span>
-      </button>
-      {editing && (
-        <Remove name={`${name} icon`} onClick={() => store.getState().home({ type: 'remove', id: icon.id })} />
-      )}
-    </>
-  )
-}
-
-function Remove({ name, onClick }: { name: string; onClick(): void }) {
-  return (
-    <button
-      type="button"
-      data-remove
-      aria-label={`Remove ${name}`}
-      onClick={onClick}
-      className="desktop-remove pop-in absolute -left-2 -top-2 z-[5] flex size-6 items-center justify-center rounded-full text-foreground hover:scale-110"
-    >
-      <svg aria-hidden viewBox="0 0 16 16" className="size-3 stroke-current stroke-[2.5]">
-        <path d="M4 4l8 8M12 4l-8 8" />
-      </svg>
-    </button>
-  )
-}

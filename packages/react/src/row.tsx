@@ -178,8 +178,7 @@ export function Row() {
 function Page() {
   const { ws } = useWorkspace(),
     { shells, store } = useContext(DesktopContext)!,
-    narrow = useNarrow(),
-    setFull = useStore(store, (s) => s.setFull)
+    narrow = useNarrow()
   const shell = shellNamed(shells, useStore(store, (s) => s.doc.skin))
   const home = useContext(HomeContext)
   const windows = ws.open.filter((o) => o.mode === 'window')
@@ -194,7 +193,7 @@ function Page() {
     columns.every((c) => c.rows.every((r) => windows.some((o) => o.id === r.window && !o.minimised)))
   return (
     <>
-      <Grid onOpen={narrow ? (o, workspace) => setFull({ workspace, windowId: o.id }) : undefined} covered={covered} />
+      <Grid phone={narrow} covered={covered} />
       {narrow && !ws.home.length && !ws.open.some((o) => o.mode === 'card') && (
         <div className="phone-empty">
           <span aria-hidden className="phone-empty-mark">

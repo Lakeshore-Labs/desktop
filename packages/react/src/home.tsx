@@ -3,30 +3,33 @@
 // drag goes on there, as a home screen turns its pages (iOS). Only a completed drop changes the document. The source
 // stays mounted through a touch drag: touch events go to the element a touch began on (as dnd-kit's TouchSensor keeps).
 import { rectOf, view } from './view.ts'
-import { createContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.tsx'
-import { type Icon, type Item, type Open } from './core/index.ts'
-import { findThing } from './core/home.ts'
+import { GRID, type Folder, type HomeThing, type Icon, type Item, type Open } from './core/index.ts'
+import { findThing, standsIn } from './core/home.ts'
 import { entryOf, isApp, isIcon, nameOf, ofIcon, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
 import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
 import { shellNamed } from './shell.ts'
-import { WindowCommands } from './windows.tsx'
+import { focusFolder, OpenFolder } from './folder.tsx'
+import { IconMenu } from './icon-menu.tsx'
 import { Tile } from './tile.tsx'
 
 type Rect = { x: number; y: number; width: number; height: number }
 /** Where a drop goes, and its commit: for a card, into the workspace of the key given (where it was moved).
  * The commit says whether what was dropped moved: another icon placed meanwhile is not the drop. */
-type HomeDrop = { box: Rect; commit(at?: string): boolean }
+type HomeDrop = {
+  box: Rect
+  commit(at?: string): boolean
+  /** What it would put together with what is dropped: said as it is done. */
+  group?: string
+}
 /** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry and address; or a
  * card, at its size. */
 export type HomeGrid = (
@@ -35,14 +38,23 @@ export type HomeGrid = (
   of: { id?: string; entry?: string; item?: Item } | { card: Open; dx: number; dy: number },
 ) => HomeDrop | undefined
 export const HomeContext = createContext<
-  { drawer: boolean; apps(v: boolean): void; grid: RefObject<HomeGrid | undefined>; dragging: boolean } | undefined
+  | {
+      drawer: boolean
+      apps(v: boolean): void
+      grid: RefObject<HomeGrid | undefined>
+      dragging: boolean
+      /** Opens the folder of an id, its name to be written where `naming`. */
+      openFolder(id: string, naming?: boolean): void
+      announce(says: string): void
+    }
+  | undefined
 >(undefined)
-// What a press took up: an icon, by itself where one on Home or in the dock was pressed, and as what it is of (`thing`);
-// or, in edit mode, a card. `name` says it, `app` is its entry.
+// What a press took up: an icon or a folder of Home, the dock or a folder (`thing`), and what an icon is of (`of`), which is
+// all an app of the launcher has; or, in edit mode, a card. `name` says it, `app` is its entry.
 type Picked = {
   app?: Entry
-  icon?: Icon
-  thing?: Omit<Icon, 'id'>
+  thing?: Icon | Folder
+  of?: Omit<Icon, 'id'>
   card?: Open
   name: string
   item: Item
@@ -50,10 +62,10 @@ type Picked = {
   key: string
   opener: HTMLElement
 }
-type Menu = Picked & { app: Entry; box: Rect }
+type Menu = Picked & { box: Rect }
 
 export function Home({ children }: { children: ReactNode }) {
-  const { store, listed, shells, shell } = useDesktop(),
+  const { store, listed, shells, folder: folders, iconMenu: MenuItems = IconMenu } = useDesktop(),
     narrow = useNarrow()
   const [drawer, apps] = useState(false),
     [menu, setMenu] = useState<Menu>(),
@@ -65,11 +77,23 @@ export function Home({ children }: { children: ReactNode }) {
     setMenu(undefined)
   }
   // What is drawn while dragged: the app's tile, or a card's outline at its size, at the pointer less where it was taken.
-  const [visual, draw] = useState<{ tile: Omit<Parameters<typeof Tile>[0], 'size'>; x: number; y: number; dx: number; dy: number; size?: Rect; target?: Rect }>()
+  const [visual, draw] = useState<{ tile: Omit<Parameters<typeof Tile>[0], 'size'>; x: number; y: number; dx: number; dy: number; size?: Rect; target?: Rect; group?: boolean }>()
   const grid = useRef<HomeGrid>(undefined)
+  // The open folder; and whether an icon taken out of it is being dragged over Home, which hides it until the drag ends.
+  const [opened, setOpened] = useState<{ id: string; naming?: boolean }>(),
+    [out, setOut] = useState(false)
+  const openFolder = useCallback((id: string, naming?: boolean) => setOpened({ id, naming }), []),
+    closeFolder = useCallback(() => setOpened(undefined), [])
+  const shownKey = useStore(store, (s) => keyAt(s, s.shown)),
+    covered = useStore(store, (s) => s.overview || !!s.full)
   useEffect(() => {
     apps(false)
   }, [narrow])
+  // Another page, the overview or an app full screen closes it; not a page turned while its icon is dragged.
+  const taken = useRef(false)
+  useEffect(() => {
+    if (!taken.current) setOpened(undefined)
+  }, [narrow, shownKey, covered])
   useEffect(() => {
     let press:
       | (Picked & { id: number; x: number; y: number; dx: number; dy: number; size?: Rect; armed: boolean; touch: boolean })
@@ -79,7 +103,8 @@ export function Home({ children }: { children: ReactNode }) {
       blockClick = false,
       moving = false
     let frame = 0,
-      last = { x: 0, y: 0 }
+      last = { x: 0, y: 0 },
+      outside = 0 // when what is held left the open folder it is dragged from
     const pick = (target: EventTarget | null): Picked | undefined => {
       const s = store.getState()
       if (s.full || !(target instanceof Element)) return
@@ -95,30 +120,87 @@ export function Home({ children }: { children: ReactNode }) {
       }
       // An app's entry from the dock or the launcher; or any icon on Home, an app's or a bookmark of none, as a home
       // screen moves every icon.
-      const opener = target.closest<HTMLElement>('[data-app-icon], [data-home-icon]')
-      if (!opener) return
+      const opener = target.closest<HTMLElement>('[data-app-icon], [data-home-icon], [data-folder]')
+      if (!opener || target.closest('[data-remove]')) return
       const n = s.shown,
         source = opener.dataset.appSource
-      // The icon pressed, by its id; from the launcher, or an open app the dock lists without one, the app itself.
-      const id = opener.dataset.iconId
-      const icon =
-        source === 'home'
-          ? s.visible.workspaces[n]?.home.find((t) => t.kind === 'icon' && t.id === id)
-          : source === 'dock'
-            ? s.visible.dock?.find((i) => i.id === id)
-            : undefined
-      if (icon && icon.kind !== 'icon') return
+      // What was pressed, by its id; from the launcher, or an open app the dock lists without an icon, the app itself.
+      const id = opener.dataset.iconId,
+        thing = id === undefined ? undefined : findThing(s.visible, id)?.thing,
+        key = keyAt(s, n)
+      if (thing?.kind === 'folder') return { thing, name: thing.name, item: { address: '' }, source, key, opener }
+      if (thing?.kind === 'card' || (id !== undefined && !thing)) return
       const app = listed.find((l) => l.id === opener.dataset.appIcon)
-      const of = icon ? ofIcon(listed, icon) : app && { entry: app.id, item: { address: app.address } }
-      if (!of) return
-      const thing: Omit<Icon, 'id'> =
-        !icon || isApp(listed, icon) ? { kind: 'icon', entry: of.entry } : { kind: 'icon', item: of.item, ...(of.entry !== undefined && { entry: of.entry }) }
-      return { app: entryOf(listed, of), icon, thing, name: nameOf(listed, of), item: of.item, source, key: keyAt(s, n), opener }
+      const is = thing ? ofIcon(listed, thing) : app && { entry: app.id, item: { address: app.address } }
+      if (!is) return
+      const of: Omit<Icon, 'id'> =
+        !thing || isApp(listed, thing) ? { kind: 'icon', entry: is.entry } : { kind: 'icon', item: is.item, ...(is.entry !== undefined && { entry: is.entry }) }
+      return { app: entryOf(listed, is), thing, of, name: nameOf(listed, is), item: is.item, source, key, opener }
+    }
+    // What is dropped put together with what it is dropped on: the two in a new folder, or it in the folder there. None where
+    // it is that itself, is in it already, or is no icon.
+    const grouping = (p: Picked, onto: HomeThing | undefined, box: Rect, inDock: boolean, copy: boolean): HomeDrop | undefined => {
+      const s = store.getState(),
+        { of, thing } = p
+      if (folders === null || !of || !onto || onto.kind === 'card' || onto.id === thing?.id) return
+      const from = thing && standsIn(s.visible, thing.id)
+      // The one like it that stands there already is the one put with it, where what is dropped is not of that place.
+      const like =
+        !thing || (inDock && from && !('dock' in from))
+          ? (inDock ? s.visible.dock : s.visible.workspaces[s.shown]?.home)?.find((t) => isIcon(listed, t, of))
+          : undefined
+      if (onto.kind === 'folder' && onto.items.some((i) => i.id === thing?.id)) return
+      if (onto.kind === 'icon' && isIcon(listed, onto, of)) return
+      const its = onto.kind === 'icon' ? ofIcon(listed, onto) : undefined
+      return {
+        box,
+        group: onto.kind === 'folder' ? `${p.name} added to ${onto.name}` : `${p.name} grouped with ${its ? nameOf(listed, its) : ''}`,
+        commit() {
+          const s = store.getState(),
+            was = s.doc
+          if (thing && !findThing(s.visible, thing.id)) return false
+          s.home({ type: 'group', icon: like?.id ?? (thing && !copy ? thing.id : of), onto: onto.id, name: shellNamed(shells, s.doc.skin).labels?.folder })
+          const done = store.getState().doc !== was
+          if (done && like && thing && !copy) s.home({ type: 'remove', id: thing.id })
+          return done
+        },
+      }
+    }
+    // An icon of the open folder, in another place in it.
+    const reorder = (x: number, y: number, p: Picked, panel: HTMLElement): HomeDrop | undefined => {
+      const { thing } = p,
+        folder = findThing(store.getState().visible, panel.dataset.folderPanel!)?.thing
+      if (!thing || folder?.kind !== 'folder' || !folder.items.some((i) => i.id === thing.id)) return
+      const others = [...panel.querySelectorAll<HTMLElement>('[data-icon-id]')].filter((e) => e.dataset.iconId !== thing.id)
+      const before = others.find((e) => {
+        const b = rectOf(e)
+        return y < b.y || (y < b.y + b.height && x < b.x + b.width / 2)
+      })
+      const by = before ?? others.at(-1)
+      if (!by) return
+      const b = rectOf(by)
+      return {
+        box: { x: before ? b.x - 6 : b.x + b.width + 2, y: b.y, width: 4, height: Math.min(b.height, 60) },
+        commit: () => !!store.getState().home({ type: 'move', id: thing.id, to: { folder: folder.id }, at: { before: before?.dataset.iconId } }),
+      }
+    }
+    const inside = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height
+    const panelOf = () => document.querySelector<HTMLElement>('[data-folder-panel]')
+    const drawnOf = (id: string) =>
+      [...document.querySelectorAll<HTMLElement>(`[data-app-source=home][data-icon-id="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length)
+    const tileOf = (el: HTMLElement): Rect => rectOf(el.querySelector('[data-tile], .app-tile') ?? el)
+    // The ring drawn round a tile.
+    const around = (el: HTMLElement): Rect => {
+      const { x, y, width, height } = tileOf(el)
+      return { x: x - 6, y: y - 6, width: width + 12, height: height + 12 }
     }
     const target = (x: number, y: number, p: Picked & { dx: number; dy: number }): HomeDrop | undefined => {
       // Only where Home shows at that point: a window over it, or anything else drawn there, takes no drop.
       const over = document.elementFromPoint(x + view.x, y + view.y)
       if (over?.closest('[data-window]')) return
+      // Over the open folder, only that folder; and beside it nothing, until what is held there takes the drag out of it.
+      const panel = panelOf()
+      if (panel && !taken.current) return inside(x, y, rectOf(panel)) ? reorder(x, y, p, panel) : undefined
       if (p.card) {
         // A card goes on the page shown, at its size, its corner where the outline's is: moved there from its own first
         // where that is another.
@@ -137,20 +219,33 @@ export function Home({ children }: { children: ReactNode }) {
           }
         )
       }
-      const thing = p.thing!,
-        docked = p.source === 'dock' ? p.icon : undefined
+      const { thing, of } = p
       const s = store.getState(),
-        canPin = narrow || shellNamed(shells, s.doc.skin).layout.list === 'pinned'
+        from = thing && standsIn(s.visible, thing.id),
+        docked = from && 'dock' in from ? thing : undefined,
+        // On a phone an icon moves into the dock, as on iOS, and a file, a link or a folder always does; on a desktop the dock
+        // keeps a reference to an app and its icon on Home stays, as the macOS Dock does.
+        copy = !!thing && !docked && !narrow && thing.kind === 'icon' && isApp(listed, thing)
+      const like = (things?: HomeThing[]) => of && things?.find((t) => isIcon(listed, t, of))
+      const canPin = narrow || shellNamed(shells, s.doc.skin).layout.list === 'pinned'
       const dock = canPin ? document.querySelector<HTMLElement>('[data-app-dock]') : null,
         r = rectOf(dock)
       if (r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12) {
         const vertical = dock!.dataset.appDock === 'vertical',
           axis = vertical ? y : x
-        const held = docked ?? s.visible.dock?.find((i) => isIcon(listed, i, thing))
+        const held = docked ?? like(s.visible.dock)
         const pins = [...dock!.querySelectorAll<HTMLElement>('[data-icon-id]')]
           .filter(
             (e) => e.getClientRects().length && e.dataset.iconId !== held?.id,
           )
+        // In the middle half of an icon there, onto it.
+        const onto = pins.find((e) => {
+          const b = rectOf(e),
+            size = vertical ? b.height : b.width
+          return Math.abs(axis - ((vertical ? b.y : b.x) + size / 2)) <= size / 4
+        })
+        const group = onto && grouping(p, s.visible.dock?.find((t) => t.id === onto.dataset.iconId), around(onto), true, copy)
+        if (group) return group
         const before = pins.find((e) => {
           const b = rectOf(e)
           return axis < (vertical ? b.y + b.height / 2 : b.x + b.width / 2)
@@ -177,26 +272,41 @@ export function Home({ children }: { children: ReactNode }) {
           box,
           commit() {
             const s = store.getState()
-            // The dock's own, in another place; one there already of what was dropped, put there; else, on a phone an icon
-            // moves into the dock, as on iOS, and a file or a link always does; on a desktop the dock keeps a reference to
-            // an app and its icon on Home stays, as the macOS Dock does. One dragged that has gone since is not moved.
+            // The dock's own, in another place; one there already of what was dropped, put there; else it moves, or the
+            // dock keeps one of its own. One dragged that has gone since is not moved.
             const at = { before: before?.dataset.iconId },
-              to = { dock: true } as const
-            const leaves = !!p.icon && !docked && (narrow || !isApp(listed, p.icon))
-            const there = docked ?? s.visible.dock?.find((i) => isIcon(listed, i, thing))
-            if (p.icon && !findThing(s.visible, p.icon.id)) return false
-            if (!there) return !!s.home(leaves ? { type: 'move', id: p.icon!.id, to, at } : { type: 'add', to, at, thing })
-            const moved = s.home({ type: 'move', id: there.id, to, at })
-            return !!(leaves && s.home({ type: 'remove', id: p.icon!.id })) || !!moved
+              to = { dock: true } as const,
+              was = s.doc
+            const there = (docked && 'dock' in (findThing(s.visible, docked.id)?.in ?? {}) ? docked : undefined) ?? like(s.visible.dock)
+            if (thing && !findThing(s.visible, thing.id)) return false
+            if (there) {
+              s.home({ type: 'move', id: there.id, to, at })
+              if (thing && thing.id !== there.id && !copy) s.home({ type: 'remove', id: thing.id })
+            } else if (thing && !copy) s.home({ type: 'move', id: thing.id, to, at })
+            else if (of) s.home({ type: 'add', to, at, thing: of })
+            return store.getState().doc !== was
           },
         }
       }
-      // The icon dropped: the one pressed, from here, another page or the dock; from the launcher, one of the app. One from
-      // the dock whose like is on this page already is that one, put there.
-      const here = s.visible.workspaces[s.shown]?.home,
-        like = docked && here?.find((t) => isIcon(listed, t, thing))
-      const drop = grid.current?.(x, y, like ? { ...thing, id: like.id } : { ...thing, id: p.icon?.id })
-      if (!drop || !like) return drop
+      // On an icon or a folder of the page shown, near its middle: onto it. A home screen's reach (Launcher3): halfway between
+      // the tile's half and the cell's.
+      const here = s.visible.workspaces[s.shown]?.home
+      if (grid.current && of)
+        for (const t of here ?? []) {
+          const el = t.kind !== 'card' && t.id !== thing?.id && drawnOf(t.id)
+          if (!el) continue
+          const tile = tileOf(el),
+            cell = rectOf(el)
+          const reach = (tile.width / 2 + (Math.min(cell.width, cell.height) + GRID.gap) / 2) / 2
+          if (Math.hypot(x - tile.x - tile.width / 2, y - tile.y - tile.height / 2) > reach) continue
+          const group = grouping(p, t, around(el), false, false)
+          if (group) return group
+        }
+      // What is dropped: the one pressed, from here, another page, the dock or a folder; from the launcher, one of the app.
+      // One from the dock whose like is on this page already is that one, put there.
+      const same = docked && like(here)
+      const drop = grid.current?.(x, y, { ...of, id: same?.id ?? thing?.id })
+      if (!drop || !same) return drop
       return {
         ...drop,
         commit() {
@@ -218,6 +328,12 @@ export function Home({ children }: { children: ReactNode }) {
       press = undefined
       moving = false
       draw(undefined)
+      outside = 0
+      if (taken.current) {
+        taken.current = false
+        setOut(false)
+        setOpened(undefined)
+      }
     }
     const focusHome = () =>
       requestAnimationFrame(() =>
@@ -227,14 +343,24 @@ export function Home({ children }: { children: ReactNode }) {
       if (!press || !moving) return
       // As its icon is drawn: a file under its own name, on its app's artwork.
       const tile = { ...press.app, name: press.name, tile: press.item.icon ?? press.app?.tile }
-      const next = { tile, ...last, dx: press.dx, dy: press.dy, size: press.size, target: target(last.x, last.y, press)?.box }
-      const at = (v?: { x: number; y: number; target?: Rect }) => JSON.stringify([v?.x, v?.y, v?.target])
+      const over = target(last.x, last.y, press)
+      const next = { tile, ...last, dx: press.dx, dy: press.dy, size: press.size, target: over?.box, group: !!over?.group }
+      const at = (v?: { x: number; y: number; target?: Rect; group?: boolean }) => JSON.stringify([v?.x, v?.y, v?.target, v?.group])
       draw((was) => (at(was) === at(next) ? was : next))
     }
     // Each frame while held: at the screen's side, the next page after a hold, as a home screen flips its pages (iOS).
     const tick = () => {
       if (!moving) return
-      edge?.at(last.x)
+      // Held outside the open folder for a moment, the drag goes on over Home without it (Launcher3's 400 ms).
+      const panel = panelOf()
+      if (panel && !taken.current) {
+        if (inside(last.x, last.y, rectOf(panel))) outside = 0
+        else if (!outside) outside = performance.now()
+        else if (performance.now() - outside >= 400) {
+          taken.current = true
+          setOut(true)
+        }
+      } else edge?.at(last.x)
       paint()
       frame = requestAnimationFrame(tick)
     }
@@ -313,15 +439,16 @@ export function Home({ children }: { children: ReactNode }) {
       if (dragged) {
         // Said as it is: placed where what was dropped moved, else nothing did.
         const drop = target(e.clientX - view.x, e.clientY - view.y, p)
-        announce(drop?.commit() ? `${p.name} placed` : 'Move cancelled')
-      } else if (p.touch && p.armed && p.app) {
+        announce(drop?.commit() ? (drop.group ?? `${p.name} placed`) : 'Move cancelled')
+      } else if (p.touch && p.armed && !p.card) {
         // A long press without a drag shows the icon's menu, as on iOS; edit mode comes from a drag or from Edit Home.
-        setMenu({ ...p, app: p.app, box: rectOf(p.opener) })
+        setMenu({ ...p, box: rectOf(p.opener) })
       }
+      const stays = panelOf() && !taken.current // dropped in the open folder, which stays open
       clear()
       if (dragged) {
         apps(false)
-        focusHome()
+        if (!stays) focusHome()
       }
     }
     const cancel = () => {
@@ -341,10 +468,10 @@ export function Home({ children }: { children: ReactNode }) {
     }
     const context = (e: MouseEvent) => {
       const p = pick(e.target)
-      if (!p?.app) return
+      if (!p || p.card) return
       e.preventDefault()
       if (press) return // a held touch has its own release; never interrupt a drag
-      setMenu({ ...p, app: p.app, box: rectOf(p.opener) })
+      setMenu({ ...p, box: rectOf(p.opener) })
     }
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && press) {
@@ -354,9 +481,9 @@ export function Home({ children }: { children: ReactNode }) {
         focusHome()
       } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
         const p = pick(e.target)
-        if (p?.app) {
+        if (p && !p.card) {
           e.preventDefault()
-          setMenu({ ...p, app: p.app, box: rectOf(p.opener) })
+          setMenu({ ...p, box: rectOf(p.opener) })
         }
       }
     }
@@ -378,17 +505,9 @@ export function Home({ children }: { children: ReactNode }) {
       clear()
       stop.abort()
     }
-  }, [narrow, store, listed, shells])
-  // The menu's workspace, by its key as the menu opened, wherever it is now; and the icon the menu is of: the one
-  // pressed, by its id; from the dock or the launcher, the app's own on Home.
-  const menuWs = useStore(store, (s) => (menu ? s.visible.workspaces.find((w) => w.id === menu.key) : undefined))
-  const placed =
-    menu &&
-    menuWs?.home.find((t) => (menu.icon && menu.source === 'home' ? t.id === menu.icon.id : isIcon(listed, t, menu.thing!))),
-    // Its icon in the dock: the one pressed there, else the app's own.
-    pinned = useStore(store, (s) => menu && s.visible.dock?.find((i) => (menu.icon && menu.source === 'dock' ? i.id === menu.icon.id : isApp(listed, i) && i.entry === menu.app.id)))
+  }, [narrow, store, listed, shells, folders])
   const dragging = !!visual
-  const context = useMemo(() => ({ drawer, apps, grid, dragging }), [drawer, dragging])
+  const context = useMemo(() => ({ drawer, apps, grid, dragging, openFolder, announce }), [drawer, dragging, openFolder])
   return (
     <HomeContext value={context}>
       {children}
@@ -401,6 +520,7 @@ export function Home({ children }: { children: ReactNode }) {
             {visual.target && (
               <div
                 data-app-drop
+                data-group={visual.group ? '' : undefined}
                 className="app-drop"
                 style={{
                   left: visual.target.x,
@@ -423,13 +543,14 @@ export function Home({ children }: { children: ReactNode }) {
           </div>,
           view.el!,
         )}
+      {opened && <OpenFolder key={opened.id} {...opened} hidden={out} close={closeFolder} />}
       {menu && (
         <DropdownMenu
           open
           onOpenChange={() => setMenu(undefined)}
         >
           <DropdownMenuTrigger
-            aria-label={`${menu.app.name} options`}
+            aria-label={`${menu.name} options`}
             style={{
               position: 'fixed',
               left: menu.box.x,
@@ -446,37 +567,13 @@ export function Home({ children }: { children: ReactNode }) {
             sideOffset={6}
             onCloseAutoFocus={(e) => {
               e.preventDefault()
+              // The folder it opened, or the one its icon was in and is gone from, has the focus; else the icon does again.
+              if (opened && focusFolder(opened.naming, menu.opener)) return
               menu.opener.focus({ preventScroll: true })
               if (document.activeElement !== menu.opener) document.querySelector<HTMLElement>('[data-app-launcher]')?.focus({ preventScroll: true })
             }}
           >
-            <DropdownMenuLabel>{menu.app.name}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <WindowCommands of={{ item: menu.item, entry: menu.app.id }} workspace={menu.key} finish={() => setMenu(undefined)} />
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                const s = store.getState()
-                // Said only where the document changed: an add that found one there already adds nothing.
-                const was = s.doc
-                if (placed) s.home({ type: 'remove', id: placed.id })
-                else s.home({ type: 'add', to: { workspace: menu.key }, thing: menu.thing! })
-                if (store.getState().doc !== was) announce(`${menu.app.name} ${placed ? 'removed from' : 'added to'} Home`)
-              }}
-            >
-              {placed ? 'Remove from Home' : 'Add to Home'}
-            </DropdownMenuItem>
-            {(narrow || shell.layout.list === 'pinned') && (
-              <DropdownMenuItem
-                onSelect={() => {
-                  const s = store.getState()
-                  if (s.home(pinned ? { type: 'remove', id: pinned.id } : { type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: menu.app.id } }))
-                    announce(`${menu.app.name} ${pinned ? 'removed from' : 'added to'} Dock`)
-                }}
-              >
-                {pinned ? 'Remove from Dock' : 'Add to Dock'}
-              </DropdownMenuItem>
-            )}
+            <MenuItems of={menu.thing ?? menu.of!} workspace={menu.key} close={() => setMenu(undefined)} />
           </DropdownMenuContent>
         </DropdownMenu>
       )}

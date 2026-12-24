@@ -12,6 +12,7 @@ import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
+import { drawnThings, FolderFace } from './folder.tsx'
 import { Content } from './content.tsx'
 import { WindowMenu } from './windows.tsx'
 import { PageButtons, usePage } from './window.tsx'
@@ -22,12 +23,12 @@ import { AppPicker, EditBar, Workspaces } from './arrange.tsx'
 type View = { key: string; windowId: string; workspace: string }
 
 export function Phone() {
-  const { store, shown, editing, listed } = useDesktop()
+  const { store, shown, editing, listed, folder: folders } = useDesktop()
   // One dock for every workspace, as iOS's.
   const dock = useStore(store, (s) => s.visible.dock) ?? []
   const full = useStore(store, (s) => s.full),
     setFull = store.getState().setFull
-  const { drawer, apps: setDrawer } = useContext(HomeContext)!
+  const { drawer, apps: setDrawer, openFolder } = useContext(HomeContext)!
   const [workspaces, setWorkspaces] = useState(false),
     [views, setViews] = useState<View[]>([])
   const allApps = useRef<HTMLButtonElement>(null),
@@ -124,7 +125,23 @@ export function Phone() {
           <div data-app-dock="horizontal" className="glass phone-dock-surface">
             {dock.length > 0 && (
               <div className="phone-pins">
-                {dock.map((icon) => {
+                {drawnThings(dock, folders !== null).map((icon) => {
+                  if (icon.kind === 'folder')
+                    return (
+                      <button
+                        key={icon.id}
+                        type="button"
+                        data-folder
+                        data-icon-id={icon.id}
+                        data-app-source="dock"
+                        aria-haspopup="dialog"
+                        aria-label={`${icon.name}, folder`}
+                        onClick={() => openFolder(icon.id)}
+                        className="desktop-app shrink-0"
+                      >
+                        <FolderFace folder={icon} size="size-[52px]" />
+                      </button>
+                    )
                   const of = ofIcon(listed, icon)
                   if (!of) return null
                   const entry = entryOf(listed, of),
