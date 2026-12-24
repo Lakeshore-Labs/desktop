@@ -19,6 +19,8 @@ import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
 import { shellNamed } from './shell.ts'
 import { focusFolder, OpenFolder } from './folder.tsx'
 import { IconMenu } from './icon-menu.tsx'
+import { HomeMenu } from './home-menu.tsx'
+import { AppPicker } from './arrange.tsx'
 import { Tile } from './tile.tsx'
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -45,6 +47,8 @@ export const HomeContext = createContext<
       /** Opens the folder of an id, its name to be written where `naming`. */
       openFolder(id: string, naming?: boolean): void
       announce(says: string): void
+      /** Opens the picker of a card to add. */
+      addCard(): void
     }
   | undefined
 >(undefined)
@@ -64,11 +68,14 @@ type Picked = {
 type Menu = Picked & { box: Rect }
 
 export function Home({ children }: { children: ReactNode }) {
-  const { store, listed, shells, folder: folders, iconMenu: MenuItems = IconMenu } = useDesktop(),
+  const { store, listed, shells, folder: folders, iconMenu: MenuItems = IconMenu, homeMenu: SpotItems = HomeMenu } = useDesktop(),
     narrow = useNarrow()
   const [drawer, apps] = useState(false),
     [menu, setMenu] = useState<Menu>(),
-    [notice, announce] = useState('')
+    [notice, announce] = useState(''),
+    // Where Home itself was asked for its menu, and what had the focus then; and whether a card is being picked.
+    [spot, setSpot] = useState<{ x: number; y: number; key: string; was: Element | null }>(),
+    [adding, setAdding] = useState(false)
   // An app's menu is of the entries it was opened over: when the host's entries change, it closes, and stays closed.
   const [menuOver, setMenuOver] = useState(listed)
   if (menuOver !== listed) {
@@ -82,9 +89,11 @@ export function Home({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<{ id: string; naming?: boolean }>(),
     [out, setOut] = useState(false)
   const openFolder = useCallback((id: string, naming?: boolean) => setOpened({ id, naming }), []),
-    closeFolder = useCallback(() => setOpened(undefined), [])
+    closeFolder = useCallback(() => setOpened(undefined), []),
+    addCard = useCallback(() => setAdding(true), [])
   const shownKey = useStore(store, (s) => keyAt(s, s.shown)),
     covered = useStore(store, (s) => s.overview || !!s.full)
+  const asks = SpotItems !== null
   useEffect(() => {
     apps(false)
   }, [narrow])
@@ -92,6 +101,8 @@ export function Home({ children }: { children: ReactNode }) {
   const taken = useRef(false)
   useEffect(() => {
     if (!taken.current) setOpened(undefined)
+    setSpot(undefined)
+    setAdding(false)
   }, [narrow, shownKey, covered])
   useEffect(() => {
     let press:
@@ -459,8 +470,25 @@ export function Home({ children }: { children: ReactNode }) {
         e.stopImmediatePropagation()
       }
     }
+    // Home itself, where nothing is. On a phone a hold there is edit mode (row.tsx), as on iOS.
+    const bare = (target: EventTarget | null) => {
+      const s = store.getState()
+      return (
+        !narrow && asks && !s.full && !s.overview && target instanceof Element &&
+        !!target.closest('[data-row]') && !target.closest('[data-window],[data-card-id],button,input,a')
+      )
+    }
+    const ask = (x: number, y: number) => {
+      const s = store.getState()
+      setSpot({ x, y, key: keyAt(s, s.shown), was: document.activeElement })
+    }
     const context = (e: MouseEvent) => {
       const p = pick(e.target)
+      if (!p && bare(e.target)) {
+        e.preventDefault()
+        if (!press) ask(e.clientX - view.x, e.clientY - view.y)
+        return
+      }
       if (!p || p.card) return
       e.preventDefault()
       if (press || p.source === 'menu') return // a held touch has its own release; never interrupt a drag
@@ -477,6 +505,12 @@ export function Home({ children }: { children: ReactNode }) {
         if (p && !p.card && p.source !== 'menu') {
           e.preventDefault()
           setMenu({ ...p, box: rectOf(p.opener) })
+        } else if (!p && (e.target === document.body || bare(e.target)) && !narrow && asks) {
+          // Asked by the keyboard with nothing in focus: in the middle, as there is no pointer to put it at.
+          const s = store.getState()
+          if (s.full || s.overview) return
+          e.preventDefault()
+          ask(view.w / 2, view.h / 3)
         }
       }
     }
@@ -498,9 +532,9 @@ export function Home({ children }: { children: ReactNode }) {
       clear()
       stop.abort()
     }
-  }, [narrow, store, listed, shells, folders])
+  }, [narrow, store, listed, shells, folders, asks])
   const dragging = !!visual
-  const context = useMemo(() => ({ drawer, apps, grid, dragging, openFolder, announce }), [drawer, dragging, openFolder])
+  const context = useMemo(() => ({ drawer, apps, grid, dragging, openFolder, announce, addCard }), [drawer, dragging, openFolder, addCard])
   return (
     <HomeContext value={context}>
       {children}
@@ -537,6 +571,28 @@ export function Home({ children }: { children: ReactNode }) {
           view.el!,
         )}
       {opened && <OpenFolder key={opened.id} {...opened} hidden={out} close={closeFolder} />}
+      {adding && <AppPicker mode="cards" close={() => setAdding(false)} />}
+      {spot && SpotItems && (
+        <DropdownMenu open onOpenChange={() => setSpot(undefined)}>
+          <DropdownMenuTrigger
+            aria-label="Desktop options"
+            style={{ position: 'fixed', left: spot.x, top: spot.y, width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
+          />
+          <DropdownMenuContent
+            data-home-menu
+            className="w-auto min-w-56 max-w-72"
+            align="start"
+            sideOffset={2}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              // Back to what had it, unless what was chosen took it.
+              if (document.activeElement === document.body && spot.was instanceof HTMLElement) spot.was.focus({ preventScroll: true })
+            }}
+          >
+            <SpotItems workspace={spot.key} close={() => setSpot(undefined)} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {menu && (
         <DropdownMenu
           open

@@ -271,6 +271,9 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   What an open folder, a closed one and the menu draw is the host's to give (`folder`, `folderTile`, `iconMenu`; the
   library's `FolderPanel`, `FolderTile` and `IconMenu` when not given, and `HomeIcon` for an icon in a folder of its own);
   where it stands, its focus, how it closes and the drag are the desktop's. `folder={null}` makes none.
+- **Home's menu.** A right click where nothing is, or the menu key with nothing in focus, gives Home's own: a card to add, edit
+  mode, the wallpaper, a new workspace. It is the host's to give (`homeMenu`; `HomeMenu` when not given, whose `children`
+  follow its items; null for none). A phone has none: a hold there is edit mode.
 - **App shortcuts.** An entry may offer `shortcuts`, each an `id`, a `name`, an `icon` where it has one, and an `address`
   or a function, `run`. They come first in the menu of the app's icon. One of an address opens it as that app, by the one
   rule for an icon (`iconOpen`); one with `run` calls it and does nothing else. Dragged out of the menu, or added from it,

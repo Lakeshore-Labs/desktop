@@ -2,7 +2,7 @@
 // `window.__desktop` before the page loads (its entries, its sidebars, its first document), and reads the store back
 // from `window.store`. No address is loaded: every window is drawn by a pane that says its address.
 import { createRoot } from 'react-dom/client'
-import { Appearance, createDesktopStore, Desktop, DropdownMenuItem, HomeIcon, IconMenu, type Document, type Entry, type FolderProps, type FolderTileProps, type IconMenuProps, type RendererProps } from '../src/index.ts'
+import { Appearance, createDesktopStore, Desktop, DropdownMenuItem, HomeIcon, HomeMenu, IconMenu, type Document, type Entry, type FolderProps, type FolderTileProps, type HomeMenuProps, type IconMenuProps, type RendererProps } from '../src/index.ts'
 import { Popover, PopoverContent, PopoverTrigger } from '../src/ui/popover.tsx'
 import '../example/index.css'
 
@@ -59,8 +59,13 @@ const parts = {
         <DropdownMenuItem>Share</DropdownMenuItem>
       </IconMenu>
     ),
+    homeMenu: (props: HomeMenuProps) => (
+      <HomeMenu {...props}>
+        <DropdownMenuItem>Refresh</DropdownMenuItem>
+      </HomeMenu>
+    ),
   },
-  none: { folder: null },
+  none: { folder: null, homeMenu: null },
 }
 
 const ran: string[] = []

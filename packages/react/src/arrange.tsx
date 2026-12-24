@@ -35,7 +35,7 @@ export function EditBar({ done = true }: { done?: boolean }) {
   const { store, shell } = useDesktop(),
     narrow = useNarrow()
   const insets = insetsFor(shell, true)
-  const [cards, setCards] = useState(false)
+  const home = useContext(HomeContext)
   return (
     <>
       <div
@@ -45,7 +45,7 @@ export function EditBar({ done = true }: { done?: boolean }) {
         data-over-dock={narrow ? undefined : ''}
         style={narrow ? undefined : { bottom: insets.bottom + 12 }}
       >
-        <Button variant="ghost" className={big} onClick={() => setCards(true)}>
+        <Button variant="ghost" className={big} onClick={() => home?.addCard()}>
           <Plus aria-hidden />
           Add card
         </Button>
@@ -56,7 +56,6 @@ export function EditBar({ done = true }: { done?: boolean }) {
           </Button>
         )}
       </div>
-      {cards && <AppPicker mode="cards" close={() => setCards(false)} />}
     </>
   )
 }

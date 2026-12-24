@@ -8,6 +8,7 @@ import { wallpaperNamed, type Wallpaper } from './wallpaper.ts'
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from 'react'
 import type { ComponentType } from 'react'
 import type { FolderProps, FolderTileProps } from './folder.tsx'
+import type { HomeMenuProps } from './home-menu.tsx'
 import type { IconMenuProps } from './icon-menu.tsx'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import {
@@ -398,6 +399,7 @@ export const DesktopContext = createContext<
       folder?: ComponentType<FolderProps> | null
       folderTile?: ComponentType<FolderTileProps>
       iconMenu?: ComponentType<IconMenuProps>
+      homeMenu?: ComponentType<HomeMenuProps> | null
     }
   | undefined
 >(undefined)
