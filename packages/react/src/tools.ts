@@ -352,8 +352,7 @@ export function registerTools(
           there = (thingsIn(visible, to) ?? []) as HomeThing[]
         if (a.before !== undefined && !there.some((t) => t.id === a.before)) throw new Error(`${where} has no "${a.before}" to go before; list_home shows what it has.`)
         // One of each app, file or link in a place, as a drag leaves it.
-        const its = what.kind === 'icon' && ofIcon(listed, what)
-        if (its && !there.some((t) => t.id === what.id) && there.some((t) => t.kind === 'icon' && isIcon(listed, t, its))) throw new Error(`${labelled(what)} is in ${where} already.`)
+        if (what.kind === 'icon' && !there.some((t) => t.id === what.id) && there.some((t) => t.kind === 'icon' && isIcon(listed, t, what))) throw new Error(`${labelled(what)} is in ${where} already.`)
         return change({ type: 'move', id: what.id, to, ...(a.before !== undefined && { at: { before: thing(a.before).id } }) }, `Moved ${labelled(what)} to ${where}.`)
       },
       ['id', 'to'],

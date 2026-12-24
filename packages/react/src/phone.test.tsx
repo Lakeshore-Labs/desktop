@@ -152,10 +152,10 @@ test("the host's status slot is drawn on a phone, beside the pages' controls", (
     observe() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] } })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone status={<button type="button">Account</button>} />
         </div>
