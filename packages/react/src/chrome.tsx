@@ -707,6 +707,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               key={it.id}
               type="button"
               data-folder
+              data-name={it.name}
               data-icon-id={it.id}
               data-app-source="dock"
               data-magnify

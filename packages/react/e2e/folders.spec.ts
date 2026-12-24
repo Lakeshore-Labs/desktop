@@ -128,7 +128,11 @@ test("the dock's icons make a folder in the dock, which opens over it; between t
   await page.mouse.up()
   const [made, chat] = (await saved(page)).dock!
   expect([made.kind, made.items?.map((i) => i.entry), chat.id]).toEqual(['folder', ['notes', 'books'], 'chat'])
+  const label = () => at(page, made.id, 'dock').evaluate((e) => [getComputedStyle(e, '::after').content, getComputedStyle(e, '::after').display])
+  await at(page, made.id, 'dock').hover()
+  expect(await label()).toEqual(['"Folder"', 'block'])
   await at(page, made.id, 'dock').click()
+  expect((await label())[1]).toBe('none')
   const p = (await panel(page).boundingBox())!,
     d = (await page.locator('[data-app-dock]').boundingBox())!
   expect(p.y + p.height).toBeLessThanOrEqual(d.y)
