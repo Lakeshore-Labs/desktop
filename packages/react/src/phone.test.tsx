@@ -147,3 +147,22 @@ test("a window full screen whose app the host stops listing leaves the screen, i
   act(() => store.getState().setListed([]))
   expect(screen.queryByRole('button', { name: /^Reload/ })).toBeNull()
 })
+
+test("the host's status slot is drawn on a phone, beside the pages' controls", () => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  render(
+    <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+        <div data-desktop>
+          <Phone status={<button type="button">Account</button>} />
+        </div>
+      </HomeContext.Provider>
+    </DesktopContext.Provider>,
+  )
+  const account = screen.getByRole('button', { name: 'Account' })
+  expect(account.closest('.phone-pages')?.querySelector('[aria-label="Workspaces"]')).toBeTruthy()
+})
