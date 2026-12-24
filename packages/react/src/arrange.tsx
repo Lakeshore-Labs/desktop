@@ -1,6 +1,6 @@
 // Arrangement uses the same workspace actions on a phone and a wide desktop.
 import { view } from './view.ts'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Plus, Search, Trash2, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle, useReturnFocus } from './ui/dialog.tsx'
@@ -22,7 +22,7 @@ import { ofIcon, iconTile } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
-import { useShelves } from './shelves.ts'
+import { once, useShelves } from './shelves.ts'
 import { useDesktop, useNarrow, keyAt } from './store.ts'
 
 // A finger's size, and the round ones of a dialog's corner.
@@ -84,6 +84,7 @@ export function AppPicker({
     [lifted, setLifted] = useState(false)
   const { entries, folders, inside, enter } = useShelves(query)
   const el = useRef<HTMLDivElement>(null),
+    list = useRef<HTMLDivElement>(null),
     opener = useRef<HTMLElement | null>(null),
     launching = useRef(false)
   const swipe = useRef<{ id: number; y: number; distance: number }>(undefined),
@@ -95,6 +96,10 @@ export function AppPicker({
       enter(undefined)
     }
   }, [visible, enter])
+  // A folder from its top, and the apps again as it is left.
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0
+  }, [inside])
   useEffect(() => {
     if (visible) setLifted(!!home?.dragging)
   }, [visible, home?.dragging])
@@ -113,6 +118,9 @@ export function AppPicker({
         placeholder="Search apps"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Backspace' && !query) enter(undefined)
+        }}
         className="desktop-search"
       />
     </div>
@@ -203,6 +211,8 @@ export function AppPicker({
         )}
         {!narrow && search}
         <div
+          ref={list}
+          onClickCapture={mode === 'cards' ? undefined : once}
           className={`desktop-picker-scroll min-h-0 overflow-y-auto overscroll-contain px-5 -mt-2 pt-2 ${narrow ? 'pb-4' : 'pb-6'}`}
         >
           {mode !== 'cards' && inside !== undefined && (

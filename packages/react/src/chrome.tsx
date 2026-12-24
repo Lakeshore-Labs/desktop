@@ -34,7 +34,7 @@ import type { Folder, Icon } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
 import { Check, ChevronLeft, Ellipsis, LayoutGrid, PanelLeft, PanelRight, Plus, Search } from 'lucide-react'
 import { entryOf, isApp, listedItem, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
-import { useShelves } from './shelves.ts'
+import { folderId, once, useShelves } from './shelves.ts'
 import type { Of } from './core/workspace.ts'
 import { variantOf, sidebarVariants, sidebarName, sides, type SidebarVariant } from './sidebars.ts'
 
@@ -809,6 +809,20 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   const { shell } = useDesktop()
   const [query, setQuery] = useState('')
   const { entries: shelved, folders, inside: within, enter } = useShelves(query)
+  // The highlighted entry: a folder's first as it opens, and the folder as it is left.
+  const [chosen, choose] = useState(''),
+    input = useRef<HTMLInputElement>(null)
+  const leave = () => {
+    if (within === undefined) return
+    enter(undefined)
+    choose(folderId(within))
+    input.current?.focus()
+  }
+  // Each list from its top, but for the folder just left, which is brought into view.
+  useLayoutEffect(() => {
+    grid.current!.scrollTop = 0
+    if (within === undefined) grid.current!.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+  }, [within])
   const open = useOpen()
   const portal = useContext(PortalContext) ?? view.el
   const grid = useRef<HTMLDivElement>(null),
@@ -848,12 +862,13 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
     <span className={`relative flex shrink-0 items-center ${screen ? 'mb-10 w-80 max-w-[calc(100%-2rem)] text-white' : island ? 'm-3 mb-2 min-w-0 flex-1' : 'm-3'}`}>
     <Search aria-hidden className="pointer-events-none absolute left-3.5 size-4 opacity-60" />
     <CommandInput
+      ref={input}
       autoFocus={!island}
       value={query}
       onValueChange={setQuery}
       onKeyDown={(e) => {
         // Out of a folder, as Escape is.
-        if (e.key === 'Backspace' && !query) enter(undefined)
+        if (e.key === 'Backspace' && !query) leave()
       }}
       onClick={(e) => e.stopPropagation()}
       placeholder={shell.labels?.search ?? 'Search'}
@@ -873,9 +888,13 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
       data-launcher-back
       aria-label={`Back from ${within}`}
       onMouseDown={keep}
+      onKeyDown={(e) => {
+        // Enter is this button's own, not the highlighted entry's (Command).
+        if (e.key === 'Enter') e.stopPropagation()
+      }}
       onClick={(e) => {
         e.stopPropagation()
-        enter(undefined)
+        leave()
       }}
       className={`mx-3 mb-2 flex shrink-0 items-center gap-1 self-start rounded-(--item-r) py-1.5 pl-1.5 pr-3 text-sm font-semibold ${screen ? 'text-white hover:bg-white/15' : 'hover:bg-foreground/[.07]'}`}
     >
@@ -887,6 +906,7 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
     <CommandList
       ref={grid}
       // A folder is opened in the launcher, which a press on an entry closes.
+      onClickCapture={once}
       onClick={(e) => (e.target as Element).closest('[data-launcher-folder]') && e.stopPropagation()}
       className={`min-h-0 ${screen ? 'w-full max-w-5xl px-8 *:grid *:grid-cols-4 *:gap-x-6 *:gap-y-8 sm:*:grid-cols-6 lg:*:grid-cols-7' : panel ? 'flex-1 px-2 pb-3 *:flex *:flex-col' : island ? 'max-h-[min(56vh,440px)] px-3 pb-3 *:grid *:grid-cols-5 *:gap-1' : 'px-3 pb-3 *:grid *:grid-cols-4 *:gap-1'}`}
     >
@@ -916,7 +936,10 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           value={f.id}
           keywords={[f.name]}
           onMouseDown={keep}
-          onSelect={() => enter(f.name)}
+          onSelect={() => {
+            enter(f.name)
+            choose(f.icons[0].entry!)
+          }}
           data-launcher-folder={f.name}
           aria-label={`${f.name}, folder${says(badgeIn(f))}`}
           className={itemClass}
@@ -942,11 +965,8 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           filter={byName}
           loop
           label="Launcher"
-          onKeyDown={(e) => {
-            if (e.key !== 'Escape' || within === undefined) return
-            e.stopPropagation()
-            enter(undefined)
-          }}
+          value={chosen}
+          onValueChange={choose}
         >
           <div className="flex items-center pr-2">
             {field}
@@ -969,14 +989,14 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           onEscapeKeyDown={(e) => {
             if (within === undefined) return
             e.preventDefault()
-            enter(undefined)
+            leave()
           }}
           data-launcher={how}
           style={place}
-          onClick={screen ? close : undefined}
+          onClick={screen ? (e) => e.detail < 2 && close() : undefined}
           className={`pop-in fixed z-50 flex flex-col outline-none ${screen ? 'inset-0 items-center bg-black/30 backdrop-blur-3xl' : 'surface-blur overflow-hidden border border-(--surface-border) bg-(--menu-bg) text-foreground shadow-2xl'} ${panel ? 'w-[380px] max-w-[calc(100%-16px)] border-y-0 border-l-0' : screen ? '' : 'w-[460px] rounded-(--menu-r)'}`}
         >
-          <Command filter={byName} loop label="Launcher" className={`min-h-0 ${screen ? 'items-center pt-1' : ''}`}>
+          <Command filter={byName} loop label="Launcher" value={chosen} onValueChange={choose} className={`min-h-0 ${screen ? 'items-center pt-1' : ''}`}>
             {field}
             {back}
             {entries}
@@ -1140,8 +1160,13 @@ function Island({
           asChild
           disableOutsidePointerEvents={grown}
           onDismiss={grown ? shrink : undefined}
-          // In a folder of the launcher, Escape leaves that alone (Launcher).
-          onEscapeKeyDown={(e) => (e.target as Element | null)?.closest('[data-launcher]')?.querySelector('[data-launcher-back]') && e.preventDefault()}
+          // In a folder of the launcher, Escape leaves that alone, wherever in the island the keyboard is.
+          onEscapeKeyDown={(e) => {
+            const back = view.el?.querySelector<HTMLElement>('[data-launcher=island] [data-launcher-back]')
+            if (!back) return
+            e.preventDefault()
+            back.click()
+          }}
         >
         {/* Grown, the keyboard is kept round all it holds, the Control Center's button and the host's tools in the corner
             included (Radix's focus scope, trapped while grown); at rest it is part of the page. */}

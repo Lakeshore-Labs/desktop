@@ -27,9 +27,8 @@ for (const shell of ['classic', 'liquid', 'hal', 'spine', 'bar', 'ninetyfive', '
     await page.getByRole('option', { name: 'System, folder' }).click()
     await page.getByRole('button', { name: 'Back from System' }).click()
     await expect.poll(() => names(page)).toEqual(all)
-    // By the keyboard: into the folder, to its second app.
+    // By the keyboard: into the folder, the one just left, to its second app.
     await expect(field).toBeFocused()
-    await page.keyboard.press('ArrowUp')
     await page.keyboard.press('Enter')
     await expect.poll(() => names(page)).toEqual(['Admin', 'Files'])
     await page.keyboard.press('ArrowDown')
@@ -37,6 +36,45 @@ for (const shell of ['classic', 'liquid', 'hal', 'spine', 'bar', 'ninetyfive', '
     await expect(page.locator('[data-launcher]')).toHaveCount(0)
     expect(await opened(page)).toEqual(['files'])
   })
+
+for (const shell of ['classic', 'hal', 'bar', 'island'])
+  test(`${shell}: by the keyboard Back is Back, and the folder left is the one highlighted`, async ({ page }) => {
+    await start(page, shell)
+    const field = page.locator('[data-launcher] input')
+    const lit = () => page.locator('[data-launcher] [role=option][aria-selected=true]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+    const folder = page.getByRole('option', { name: 'System, folder' })
+    for (const key of ['Enter', 'Space', 'Escape', 'Backspace']) {
+      await folder.click()
+      await expect.poll(lit).toEqual(['Admin'])
+      if (key === 'Enter' || key === 'Space') await page.getByRole('button', { name: 'Back from System' }).focus()
+      await page.keyboard.press(key)
+      await expect.poll(() => names(page)).toEqual(all)
+      await expect(field).toBeFocused()
+      await expect.poll(lit).toEqual(['System, folder'])
+      expect(await opened(page)).toEqual([])
+    }
+    // A double-click opens the folder and nothing in it.
+    await folder.dblclick()
+    await expect.poll(() => names(page)).toEqual(['Admin', 'Files'])
+    await page.waitForTimeout(200)
+    expect(await opened(page)).toEqual([])
+    // Escape leaves the folder alone from the island's own buttons too.
+    if (shell === 'island') {
+      await page.locator('[data-island]').getByRole('button', { name: 'Control Center' }).focus()
+      await page.keyboard.press('Escape')
+      await expect.poll(() => names(page)).toEqual(all)
+      await expect(field).toBeFocused()
+    }
+  })
+
+test('a long folder opens at its top', async ({ page }) => {
+  const many = (n: number, folder?: string) => Array.from({ length: n }, (_, i) => app(`${folder ? 'in' : 'out'}${i}`, folder))
+  await start(page, 'classic', { listed: [...many(60), ...many(60, 'System')] })
+  await page.getByRole('option', { name: 'System, folder' }).click()
+  await expect(page.getByRole('option').first()).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option', { name: 'System, folder' })).toBeInViewport()
+})
 
 test('searching finds an app in a folder; Escape at the top closes the launcher', async ({ page }) => {
   await start(page, 'classic')

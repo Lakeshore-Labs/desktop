@@ -1,16 +1,22 @@
 // What the launcher and a phone's apps list: the entries in no folder, then the folders the host puts the rest in
 // (`folder` of an entry), each drawn as a folder on Home is. Searching looks through every entry, in a folder or not.
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import type { Folder } from './core/index.ts'
 import type { Entry } from './listed.ts'
 import { useDesktop } from './store.ts'
 
+export const folderId = (name: string) => `launcher:${name}`
 const folderOf = (name: string, entries: Entry[]): Folder => ({
   kind: 'folder',
-  id: `launcher:${name}`,
+  id: folderId(name),
   name,
   icons: entries.map((l) => ({ kind: 'icon', id: `launcher:${l.id}`, entry: l.id })),
 })
+
+/** The second press of a double-click is dropped: the first opened or left a folder, and something else is under it now. */
+export const once = (e: MouseEvent) => {
+  if (e.detail > 1) e.stopPropagation()
+}
 
 /** The entries and the folders to list for what is typed; `inside` the folder open, by its name, which `enter` opens and,
  * of none, leaves. A folder of one is that entry, and a host that draws no folders (`folder` null) has none here. */
