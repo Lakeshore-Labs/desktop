@@ -19,7 +19,7 @@ const card: Open = {
 }
 const doc = (): Document => ({
   skin: { wallpaper: 'ink' },
-  pinned: ['readinglist'],
+  dock: [{ kind: 'icon', id: 'dock:readinglist', entry: 'readinglist' }],
   workspaces: [
     {
       id: 'work',
@@ -45,23 +45,23 @@ test('a sound document is kept as it is', () => {
   assert.deepEqual(parseDocument(empty), { doc: empty, dropped: [] })
 })
 
-test('a broken window, card, icon or pin is dropped and the rest kept, each fault named where it is', () => {
+test('a broken window, card or icon is dropped and the rest kept, each fault named where it is', () => {
   const { doc: d, dropped } = parseDocument(
     broken((d) => {
       d.workspaces[0].open[1].box.w = 0
-      d.pinned.push(7)
+      d.dock.push({ kind: 'icon', id: 'dock:none' })
     }),
   )
   assert.deepEqual(
     d!.workspaces[0].open.map((o) => o.id),
     ['card:1', 'window:2'],
   )
-  assert.deepEqual(d!.pinned, ['readinglist'])
+  assert.deepEqual(d!.dock, [{ kind: 'icon', id: 'dock:readinglist', entry: 'readinglist' }])
   assert.deepEqual(d!.workspaces[1], doc().workspaces[1])
   assert.deepEqual(
     dropped.map((f) => f.says),
     [
-      'document.pinned[1]: Instance type "number" is invalid. Expected "string".',
+      'document.dock[1].item is missing.',
       'document.workspaces[0].open[1].box.w: 0 is less than 0.',
     ],
   )
@@ -262,10 +262,10 @@ test('a broken arrangement is discarded without losing the workspace or its cont
   }
 })
 
-test("what is shown is what the host lists: an entry's pins, icons and windows only while it is listed, a link always", () => {
+test("what is shown is what the host lists: an entry's icons and windows only while it is listed, a link always", () => {
   const saved: Document = {
     skin: {},
-    pinned: ['notes', 'terminal'],
+    dock: [{ kind: 'icon', id: 'dock:notes', entry: 'notes' }, { kind: 'icon', id: 'dock:terminal', entry: 'terminal' }, { kind: 'icon', id: 'dock:link', item: { address: 'https://link.example' } }],
     workspaces: [
       {
         id: 'w3',
@@ -282,8 +282,8 @@ test("what is shown is what the host lists: an entry's pins, icons and windows o
     ],
   }
   const ws = visibleWorkspace(saved.workspaces[0], (entry) => entry === 'notes')
-  // One dock for the desktop: its pins of an entry listed.
-  assert.deepEqual(visibleOf((entry) => entry === 'notes').document(saved).pinned, ['notes'])
+  // One dock for the desktop: its icons of an entry listed, and its links.
+  assert.deepEqual(visibleOf((entry) => entry === 'notes').document(saved).dock?.map((i) => i.id), ['dock:notes', 'dock:link'])
   assert.deepEqual(ws.icons.map((i) => i.item.address), ['https://notes.example', 'https://link.example'])
   assert.deepEqual(ws.open.map((o) => o.id), ['window:1', 'window:3'])
   assert.deepEqual(ws.closed?.map((o) => o.id), ['window:5'])

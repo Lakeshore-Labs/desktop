@@ -2,12 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "document.schema.json",
   "title": "Document",
-  "description": "The desktop's document: the skin, the dock's pinned apps and a row of workspaces. A field it does not name is kept, so a document another version wrote loads whole.",
+  "description": "The desktop's document: the skin, the dock's icons and a row of workspaces. A field it does not name is kept, so a document another version wrote loads whole.",
   "type": "object",
   "required": ["skin", "workspaces"],
   "properties": {
     "skin": { "$ref": "#/$defs/skin" },
-    "pinned": { "type": "array", "items": { "type": "string" }, "description": "The listed entries pinned to the dock, by id: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops." },
     "dock": { "type": "array", "items": { "$ref": "#/$defs/icon" }, "description": "The dock's icons, first to last: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops." },
     "workspaces": { "type": "array", "items": { "$ref": "#/$defs/workspace" }, "minItems": 1, "maxItems": 10, "description": "The row, first to last; ten at most." },
     "sidebars": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sidebar" }, "description": "What is the user's of each sidebar, by its side: `left` and `right`. A sidebar keeps its width from the workspaces, so no window is under it." },

@@ -131,7 +131,7 @@ const store = createDesktopStore({
   document: storage.load(),
   fallback: {
     skin: { wallpaper: 'dawn' },
-    pinned: listed.map((l) => l.id),
+    dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
     workspaces: [
       {
         id: '1',

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, listedItem, nameOf, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, isApp, listedItem, nameOf, ofIcon, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -169,4 +169,12 @@ test("an icon of one entry brings forward a window of that entry at its address,
   assert.equal(opened.type, 'open')
   const siteWindow = { ...docsWindow, id: 'window:2', entry: 'site' }
   assert.deepEqual(iconOpen([site, docs], [docsWindow, siteWindow], { item, entry: 'site' }, { w: 800, h: 600 }), { type: 'focus', id: 'window:2' })
+})
+
+test("an icon of an entry alone opens at the entry's address as it is now; one with an item at the item's", () => {
+  const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/new' }
+  assert.deepEqual(ofIcon([notes], { entry: 'notes' }), { entry: 'notes', item: { address: 'https://notes.example/new' } })
+  assert.deepEqual(ofIcon([notes], { item: { address: 'files:/a' } }), { item: { address: 'files:/a' } })
+  assert.equal(ofIcon([], { entry: 'notes' }), undefined)
+  assert.deepEqual([{ entry: 'notes' }, { entry: 'notes', item: { address: 'x' } }, { item: { address: 'x' } }].map(isApp), [true, false, false])
 })

@@ -11,8 +11,12 @@ const books: Entry = { id: 'books', name: 'Books', address: 'https://one.test/bo
 const [classic] = shells
 const goals: Entry = { id: 'goals', name: 'Goals', address: 'https://one.test/goals' }
 
+// The dock's icons of the apps given, and the apps a saved dock holds the icons of.
+type Dock = { dock?: { id: string; entry?: string; item?: { address: string } }[] }
+const docked = (...ids: string[]) => ids.map((entry) => ({ kind: 'icon', id: `dock-${entry}`, entry }))
+const entries = (d: unknown) => (d as Dock).dock?.map((i) => i.entry)
 async function desktop(page: Page, asked: { listed: Entry[]; sidebars?: object; shell?: string; skin?: Record<string, string>; icons?: string[]; doc?: Document }) {
-  const doc = asked.doc ?? { skin: { ...asked.skin, ...(asked.shell && { shell: asked.shell }) }, pinned: asked.listed.map((l) => l.id), workspaces: [{ id: '1', open: [], icons: (asked.icons ?? []).map((address) => ({ id: address, item: { address } })) }] }
+  const doc = asked.doc ?? { skin: { ...asked.skin, ...(asked.shell && { shell: asked.shell }) }, dock: asked.listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', open: [], icons: (asked.icons ?? []).map((address) => ({ id: address, item: { address } })) }] }
   // No animation: what is measured is where things end.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { ...asked, doc })
@@ -255,7 +259,7 @@ test("a transparent strip and its glow take the name's hue", async ({ page }) =>
   const strips = { ...classic, name: 'strips', layout: { ...classic.layout, items: 'strips' } }
   await desktop(page, {
     listed: [notes, { ...chat, name: notes.name, color: 'transparent' }],
-    doc: { skin: { shell: strips.name }, shells: [strips], pinned: [notes.id, chat.id], workspaces: [{ id: 'w3', open: [], icons: [] }] },
+    doc: { skin: { shell: strips.name }, shells: [strips], dock: docked(notes.id, chat.id), workspaces: [{ id: 'w3', open: [], icons: [] }] },
   })
   const byName = await page.locator('[data-app-icon=notes] > span').evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(byName).not.toBe('rgba(0, 0, 0, 0)')
@@ -428,14 +432,14 @@ test('a window dropped into an empty place of a chosen arrangement leaves a zoom
 
 test("an app dragged from the dock onto its own icon on Home stays in the dock, though that icon's place is saved then", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  const doc = { skin: {}, pinned: ['notes'], workspaces: [{ id: '1', open: [], icons: [{ id: 'n', entry: 'notes', item: { address: notes.address } }] }] }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons: [{ id: 'n', entry: 'notes', item: { address: notes.address } }] }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const icon = await box(page, '[data-home-icon]')
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]')
   await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 })
   await page.mouse.up()
   await expect(page.getByRole('status').filter({ hasText: /Notes|cancelled/ })).toHaveText('Move cancelled')
-  expect((await state(page) as unknown as { pinned: string[] }).pinned).toEqual(['notes'])
+  expect(entries(await state(page))).toEqual(['notes'])
 })
 
 const storeCall = (page: Page, f: string) =>
@@ -598,13 +602,13 @@ const homeDoc = (more: object = {}) => ({ skin: {}, ...more, workspaces: [{ id: 
 const editing = (page: Page) => page.evaluate(() => (window as unknown as { store: { getState(): { editing: boolean } } }).store.getState().editing)
 
 test('a Home icon dragged to the dock with a mouse is pinned and stays on Home, as the macOS Dock keeps a reference', async ({ page }) => {
-  await desktop(page, { listed: [notes, chat], doc: homeDoc({ pinned: ['chat'] }) as unknown as Document })
+  await desktop(page, { listed: [notes, chat], doc: homeDoc({ dock: docked('chat') }) as unknown as Document })
   const icon = await box(page, '[data-home-icon]'),
     dock = await box(page, '[data-app-dock]')
   await drag(page, { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 }, { x: dock.x + dock.width - 8, y: dock.y + dock.height / 2 })
   await page.mouse.up()
-  const saved = (await state(page)) as unknown as { pinned: string[]; workspaces: { icons: { id: string }[] }[] }
-  expect(saved.pinned).toContain('notes')
+  const saved = (await state(page)) as unknown as Dock & { workspaces: { icons: { id: string }[] }[] }
+  expect(entries(saved)).toContain('notes')
   expect(saved.workspaces[0].icons.map((i) => i.id)).toEqual(['n'])
 })
 
@@ -828,7 +832,7 @@ test('Ctrl+Alt with an arrow snaps a floating window into the layout there, as W
 })
 
 // Home defects from the review of the audit's fixes.
-type Cells = { workspaces: { open: { id: string; cells?: { desktop?: { x?: number; y?: number; w?: number; h?: number } } }[]; icons: { id: string; cells?: { phone?: object; desktop?: { x: number; y: number } } }[] }[]; pinned?: string[] }
+type Cells = { workspaces: { open: { id: string; cells?: { desktop?: { x?: number; y?: number; w?: number; h?: number } } }[]; icons: { id: string; cells?: { phone?: object; desktop?: { x: number; y: number } } }[] }[] } & Dock
 const saved = async (page: Page) => (await state(page)) as unknown as Cells
 
 test("a card with no place is saved at its own size on a screen too narrow for it, never at the narrower width it is drawn", async ({ page }) => {
@@ -873,7 +877,7 @@ test("a bookmark on Home of no listed app's can be moved, as any icon", async ({
 })
 
 test("a dock app let go over a window is not dropped on the Home behind it: no icon, and its pin stays", async ({ page }) => {
-  const doc = { skin: {}, pinned: ['notes'], workspaces: [{ id: '1', icons: [], open: [win('a', chat, { box: { x: 200, y: 100, w: 900, h: 560 } })] }] }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', icons: [], open: [win('a', chat, { box: { x: 200, y: 100, w: 900, h: 560 } })] }] }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]'),
     w = await box(page, '[data-window-id="a"]')
@@ -881,13 +885,13 @@ test("a dock app let go over a window is not dropped on the Home behind it: no i
   await page.mouse.up()
   const s = await saved(page)
   expect(s.workspaces[0].icons).toHaveLength(0)
-  expect(s.pinned).toEqual(['notes'])
+  expect(entries(s)).toEqual(['notes'])
 })
 
 test("a phone's Home that is full refuses a drop that would push an icon off the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const icons = Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, item: { address: `https://x.test/${i}`, name: `B${i}` }, cells: { phone: { x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 } } }))
-  const doc = { skin: {}, pinned: ['notes'], workspaces: [{ id: '1', open: [], icons }] }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   const entry = await box(page, '[data-app-icon="notes"][data-app-source="dock"]'),
     first = await box(page, '[data-home-icon]')
@@ -900,7 +904,7 @@ test("a phone's Home that is full refuses a drop that would push an icon off the
 test("a phone's Home in edit mode counts its rows from the grid's own box: a drop that would push an icon under the controls is refused", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
   const icons = Array.from({ length: 20 }, (_, i) => ({ id: `b${i}`, item: { address: `https://x.test/${i}`, name: `B${i}` }, cells: { phone: { x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 } } }))
-  const doc = { skin: {}, pinned: ['notes'], workspaces: [{ id: '1', open: [], icons }] }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons }] }
   await desktop(page, { listed: [notes], doc: doc as unknown as Document })
   await storeCall(page, 'store.getState().setEditing(true)')
   await page.locator('.home-edit-controls').waitFor()
@@ -911,31 +915,31 @@ test("a phone's Home in edit mode counts its rows from the grid's own box: a dro
   await expect(page.getByRole('status').filter({ hasText: /Notes|cancelled/ })).toHaveText('Move cancelled')
   const s = await saved(page)
   expect(s.workspaces[0].icons).toHaveLength(20)
-  expect(s.pinned).toEqual(['notes'])
+  expect(entries(s)).toEqual(['notes'])
 })
 
 test("a Home that arranged windows cover takes no drop, even in the gap at their side", async ({ page }) => {
-  const doc = { ...halvesDoc(), pinned: ['books'] }
+  const doc = { ...halvesDoc(), dock: docked('books') }
   await desktop(page, { listed: [notes, chat, books], doc: doc as unknown as Document })
   const entry = await box(page, '[data-app-icon="books"][data-app-source="dock"]')
   await drag(page, { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 }, { x: 1, y: 240 })
   await page.mouse.up()
   const s = await saved(page)
   expect(s.workspaces[0].icons).toHaveLength(0)
-  expect(s.pinned).toEqual(['books'])
+  expect(entries(s)).toEqual(['books'])
 })
 
-test("on a phone a Home shortcut to a document dragged to the dock pins its app and stays: only the app's own icon moves", async ({ page }) => {
+test("on a phone a Home shortcut to a document dragged to the dock moves there, as any icon does: the document, not its app", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const icon = { id: 'd', entry: 'notes', item: { address: 'desktop:notes/doc/42' }, cells: { phone: { x: 0, y: 0, w: 1, h: 1 } } }
-  const doc = { skin: {}, pinned: ['chat'], workspaces: [{ id: '1', open: [], icons: [icon] }] }
+  const doc = { skin: {}, dock: docked('chat'), workspaces: [{ id: '1', open: [], icons: [icon] }] }
   await desktop(page, { listed: [notes, chat], doc: doc as unknown as Document })
   const tile = await box(page, '[data-home-icon]'),
     dock = await box(page, '[data-app-dock]')
   await drag(page, { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 }, { x: dock.x + dock.width - 20, y: dock.y + dock.height / 2 })
   await page.mouse.up()
-  await expect.poll(async () => (await saved(page)).pinned).toContain('notes')
-  expect((await saved(page)).workspaces[0].icons.map((i) => i.id)).toEqual(['d'])
+  await expect.poll(async () => (await saved(page)).dock?.at(-1)?.item?.address).toBe('desktop:notes/doc/42')
+  expect((await saved(page)).workspaces[0].icons).toHaveLength(0)
 })
 
 test('a maximised window moves under a bar a skin makes taller, as the bar is drawn', async ({ page }) => {
@@ -1312,4 +1316,22 @@ test('a window given back while it goes is drawn whole again', async ({ page }) 
   const win = page.locator('[data-window-id=n1]')
   await expect(win).toBeVisible()
   expect(await win.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
+})
+
+test('a link dragged from Home stands in the dock, and dragged out of it goes back to Home', async ({ page }) => {
+  const link = { id: 'l', item: { address: 'https://link.test/', name: 'Link' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
+  const doc = { skin: {}, dock: docked('notes'), workspaces: [{ id: '1', open: [], icons: [link] }] }
+  await desktop(page, { listed: [notes], doc: doc as unknown as Document })
+  const middle = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+  const home = middle(await box(page, '[data-home-icon]')),
+    dock = await box(page, '[data-app-dock]')
+  await drag(page, home, { x: dock.x + dock.width - 8, y: dock.y + dock.height / 2 })
+  await page.mouse.up()
+  await expect.poll(async () => (await saved(page)).dock?.map((i) => i.entry ?? i.item?.address)).toEqual(['notes', 'https://link.test/'])
+  expect((await saved(page)).workspaces[0].icons).toHaveLength(0)
+  await expect(page.getByRole('button', { name: 'Link', exact: true })).toBeVisible()
+  await drag(page, middle(await box(page, '[data-app-dock] [aria-label="Link"]')), home)
+  await page.mouse.up()
+  await expect.poll(async () => (await saved(page)).workspaces[0].icons).toHaveLength(1)
+  expect(entries(await saved(page))).toEqual(['notes'])
 })

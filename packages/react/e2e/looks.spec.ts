@@ -15,7 +15,7 @@ async function look(page: import('@playwright/test').Page, shell: string, mode: 
   await page.clock.setFixedTime(new Date('2026-01-15T10:30:00Z'))
   const doc = {
     skin: { mode, shell },
-    pinned: entries.map((e) => e.id),
+    dock: entries.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
     workspaces: [
       {
         id: '1',

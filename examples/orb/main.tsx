@@ -42,7 +42,7 @@ const wallpapers = [...presets, lake]
 const base: Skin = first.name === 'halcyon' ? { mode: 'dark', wallpaper: lake.name } : { mode: 'dark' }
 const store = createDesktopStore({ document: asked === null ? storage.load() : undefined, fallback: {
   skin: { ...base, ...first.suggests, shell: first.name } as Skin,
-  pinned: listed.map((l) => l.id),
+  dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
   workspaces: [{ id: '1', open: [], icons: [] }],
 }, entries: listed })
 if (asked === null) connect(store, storage)

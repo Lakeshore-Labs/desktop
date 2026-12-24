@@ -10,7 +10,7 @@ export type Fault = { at: Path; entry?: Path; says: string }
 type Schema = { $ref?: string; $defs?: Record<string, Schema>; properties?: Record<string, Schema>; additionalProperties?: unknown; items?: Schema }
 
 // What only says that a part below it has faults: the part's own fault is told instead.
-const summary = new Set(['properties', 'items', 'prefixItems', 'additionalProperties', '$ref', 'allOf', 'anyOf', 'oneOf'])
+const summary = new Set(['properties', 'items', 'prefixItems', 'additionalProperties', '$ref', 'allOf', 'anyOf', 'oneOf', 'if'])
 const validators = new WeakMap<object, Validator>()
 const validatorOf = (schema: object) => {
   let v = validators.get(schema)

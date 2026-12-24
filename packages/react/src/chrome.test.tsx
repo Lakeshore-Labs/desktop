@@ -83,3 +83,21 @@ test("a shell's look is offered where the skin is not already it, and applied in
   expect(store.getState().doc.skin.wallpaper).toBe('dawn')
   expect(screen.queryByRole('button', { name: `Apply ${shell.title}'s look` })).toBeNull()
 })
+
+test('the dock holds a file or a link too: named as it names itself, opened at its address, and never shown as its app running', () => {
+  const files = { id: 'files', name: 'Files', address: 'files:/', scope: 'files:/' }
+  const store = createDesktopStore({
+    fallback: {
+      skin: {},
+      dock: [{ kind: 'icon', id: 'a', entry: 'files' }, { kind: 'icon', id: 'f', entry: 'files', item: { address: 'files:/plan.txt', name: 'Plan' } }, { kind: 'icon', id: 'l', item: { address: 'https://x.example/', name: 'X' } }],
+      workspaces: [{ id: 'w1', icons: [], open: [] }],
+    },
+    entries: [files],
+  })
+  render(<Desktop store={store} renderers={{}} shells={shells.filter((s) => s.layout.bar === 'top')} />)
+  fireEvent.click(screen.getByRole('button', { name: 'X' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Plan' }))
+  expect(store.getState().doc.workspaces[0].open.map((o) => [o.entry, o.item.address])).toEqual([[undefined, 'https://x.example/'], ['files', 'files:/plan.txt']])
+  expect(screen.getByRole('button', { name: 'Files, running' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Plan' })).toBeTruthy()
+})

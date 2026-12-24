@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { empty, type Document, type Item } from './document.ts'
 import { reduce } from './workspace.ts'
-import { addWorkspace as added, moveToWorkspace, closeWorkspace, pin, reorder, unpin } from './workspaces.ts'
+import { addWorkspace as added, moveToWorkspace, closeWorkspace, reorder } from './workspaces.ts'
 import { MAX_WORKSPACES } from './document.ts'
 
 // The row's functions with the ids the store would give what they make.
@@ -187,22 +187,6 @@ test('moving clears the source slot and preserves existing destination windows',
     'a window opened afterwards does not take the place the moved one left',
   )
 })
-
-test("one dock for the desktop: a pin moved among the others by its id, a hidden one kept where it is saved; a move that leaves the dock as it shows changes nothing", () => {
-  const d: Document = { ...empty, pinned: ['site', 'books', 'goals'] }
-  const listed = (entry: string) => entry !== 'site'
-  assert.deepEqual(pin(d, 'goals', 'books', listed).pinned, ['site', 'goals', 'books'])
-  // Books before Goals as the dock shows them, hidden Site between them saved: no change.
-  const between: Document = { ...empty, pinned: ['books', 'site', 'goals'] }
-  assert.equal(pin(between, 'books', 'goals', listed), between)
-  // An entry not listed is not pinned; one pinned last goes after every pin, hidden ones too.
-  assert.equal(pin(d, 'site', undefined, listed), d)
-  assert.deepEqual(pin({ ...empty, pinned: ['books', 'site'] }, 'news', undefined, () => true).pinned, ['books', 'site', 'news'])
-  assert.deepEqual(unpin(d, 'books', listed).pinned, ['site', 'goals'])
-  assert.equal(unpin(d, 'site', listed), d)
-  assert.equal(unpin(d, 'nothing', listed), d)
-})
-
 
 test('closing a workspace moves its closed and previous windows too, so what could be restored still can be', () => {
   let d = withOpen(named('a', 'b'), 1, books)

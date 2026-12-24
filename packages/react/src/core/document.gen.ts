@@ -16,14 +16,10 @@ export type HomeThing = Icon | Card
 export type Bp = 'desktop' | 'phone'
 
 /**
- * The desktop's document: the skin, the dock's pinned apps and a row of workspaces. A field it does not name is kept, so a document another version wrote loads whole.
+ * The desktop's document: the skin, the dock's icons and a row of workspaces. A field it does not name is kept, so a document another version wrote loads whole.
  */
 export interface Document {
   skin: Skin
-  /**
-   * The listed entries pinned to the dock, by id: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
-   */
-  pinned?: string[]
   /**
    * The dock's icons, first to last: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
    */

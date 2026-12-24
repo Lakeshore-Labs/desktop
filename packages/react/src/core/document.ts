@@ -179,14 +179,13 @@ export function visibleOf(listed: (entry: string) => boolean) {
   const document = (doc: Document): Document => {
     let v = documents.get(doc)
     if (!v) {
-      // The dock's pins of a listed entry, and each workspace as it is shown.
+      // The dock's icons of a listed entry and its links, and each workspace as it is shown.
       const shown = doc.workspaces.map(workspace),
-        pinned = doc.pinned?.filter(listed),
         dock = doc.dock?.filter((i) => i.entry === undefined || listed(i.entry))
       v =
-        shown.every((w, i) => w === doc.workspaces[i]) && pinned?.length === doc.pinned?.length && dock?.length === doc.dock?.length
+        shown.every((w, i) => w === doc.workspaces[i]) && dock?.length === doc.dock?.length
           ? doc
-          : { ...doc, workspaces: shown, ...(pinned && { pinned }), ...(dock && { dock }) }
+          : { ...doc, workspaces: shown, ...(dock && { dock }) }
       documents.set(doc, v)
     }
     return v

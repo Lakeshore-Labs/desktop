@@ -14,9 +14,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.tsx'
-import { normalize, type OldIcon as Icon, type Item, type Open } from './core/index.ts'
+import { normalize, type Icon as DockIcon, type OldIcon as Icon, type Item, type Open } from './core/index.ts'
 import { sameIcon, type Of } from './core/workspace.ts'
-import { entryOf, nameOf, type Entry } from './listed.ts'
+import { sameThing } from './core/home.ts'
+import { entryOf, isApp, nameOf, ofIcon, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
 import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
 import { shellNamed } from './shell.ts'
@@ -41,6 +42,8 @@ export const HomeContext = createContext<
 type Picked = {
   app?: Entry
   icon?: Icon
+  docked?: DockIcon
+  entry?: string
   card?: Open
   name: string
   item: Item
@@ -99,10 +102,11 @@ export function Home({ children }: { children: ReactNode }) {
         source = opener.dataset.appSource
       // The icon pressed, by its id; from the dock or the launcher, the entry's own address.
       const icon = source === 'home' ? s.visible.workspaces[n]?.icons.find((i) => i.id === opener.dataset.iconId) : undefined
-      const app = icon ? entryOf(listed, icon) : listed.find((l) => l.id === opener.dataset.appIcon)
-      if (!icon && !app) return
-      const item = icon ? icon.item : { address: app!.address }
-      return { app, icon, name: icon ? nameOf(listed, icon) : app!.name, item, source, key: keyAt(s, n), opener }
+      const docked = source === 'dock' ? s.visible.dock?.find((i) => i.id === opener.dataset.iconId) : undefined
+      const app = listed.find((l) => l.id === opener.dataset.appIcon)
+      const of = icon ?? (docked ? ofIcon(listed, docked) : app && { entry: app.id, item: { address: app.address } })
+      if (!of) return
+      return { app: entryOf(listed, of), icon, docked, name: nameOf(listed, of), item: of.item, entry: of.entry, source, key: keyAt(s, n), opener }
     }
     const target = (x: number, y: number, p: Picked & { dx: number; dy: number }): HomeDrop | undefined => {
       // Only where Home shows at that point: a window over it, or anything else drawn there, takes no drop.
@@ -128,16 +132,19 @@ export function Home({ children }: { children: ReactNode }) {
       }
       const app = p.app
       const s = store.getState(),
-        canPin = !!app && (narrow || shellNamed(shells, s.doc.skin).layout.list === 'pinned')
+        canPin = narrow || shellNamed(shells, s.doc.skin).layout.list === 'pinned'
       const dock = canPin ? document.querySelector<HTMLElement>('[data-app-dock]') : null,
         r = rectOf(dock)
-      if (app && r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12) {
+      if (r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12) {
         const vertical = dock!.dataset.appDock === 'vertical',
           axis = vertical ? y : x
-        const pinned = s.visible.pinned ?? []
-        const pins = [...dock!.querySelectorAll<HTMLElement>('[data-app-icon]')]
+        // The app itself, from the launcher or its own icon on Home, else a file or a link.
+        const own = !!app && normalize(p.item.address) === normalize(app.address)
+        const thing: Omit<DockIcon, 'id'> = own ? { kind: 'icon', entry: app.id } : { kind: 'icon', item: p.item, ...(p.entry !== undefined && { entry: p.entry }) }
+        const held = p.docked ?? s.visible.dock?.find((i) => sameThing(i, thing))
+        const pins = [...dock!.querySelectorAll<HTMLElement>('[data-icon-id]')]
           .filter(
-            (e) => e.getClientRects().length && e.dataset.appIcon !== app.id && pinned.includes(e.dataset.appIcon!),
+            (e) => e.getClientRects().length && e.dataset.iconId !== held?.id,
           )
         const before = pins.find((e) => {
           const b = rectOf(e)
@@ -168,20 +175,25 @@ export function Home({ children }: { children: ReactNode }) {
             // An icon dragged that has gone since pins nothing: the drag was of it.
             if (p.icon && !s.visible.workspaces.find((w) => w.id === p.key)?.icons.some((i) => i.id === p.icon!.id))
               return false
-            const pinned = s.pin(app.id, before?.dataset.appIcon)
-            // What it leaves (its Home icon) goes only once it is in the dock, as the store has it: a pin refused, its app
-            // no longer listed say, takes nothing away.
-            if (!store.getState().visible.pinned?.includes(app.id)) return false
-            // On a phone the app's own Home icon moves into the dock, as on iOS; on a desktop the dock keeps a reference to it
-            // and the icon stays, as the macOS Dock does. A shortcut to a document of the app is no app icon: it stays.
-            const own = p.icon && normalize(p.icon.item.address) === normalize(app.address)
-            const removed = own && narrow && s.dispatch(p.key, { type: 'removeIcon', id: p.icon!.id })
-            return pinned || !!removed
+            const at = { before: before?.dataset.iconId }
+            const here = s.visible.dock?.find((i) => (p.docked ? i.id === p.docked.id : sameThing(i, thing)))
+            // Taken out of the dock since: nothing comes back.
+            if (p.docked && !here) return false
+            const put = here
+              ? s.home({ type: 'move', id: here.id, to: { dock: true }, at })
+              : s.home({ type: 'add', to: { dock: true }, at, thing })
+            // What it leaves (its Home icon) goes only once it is in the dock, as the store has it: one refused takes
+            // nothing away.
+            if (!here && !put) return false
+            // On a phone an icon moves into the dock, as on iOS; on a desktop the dock keeps a reference to an app and its icon
+            // stays, as the macOS Dock does. A file or a link is always moved.
+            const left = p.icon && (narrow || !own) && s.dispatch(p.key, { type: 'removeIcon', id: p.icon.id })
+            return !!put || !!left
           },
         }
       }
       // The icon dropped: the one pressed, else one of the app's own address.
-      const of = p.icon ?? { item: p.item, entry: app!.id }
+      const of = p.icon ?? { item: p.item, entry: p.entry }
       const drop = grid.current?.(x, y, of)
       if (!drop) return
       return {
@@ -196,7 +208,7 @@ export function Home({ children }: { children: ReactNode }) {
             const there = s.moveToWorkspace(p.key, here, { icon: p.icon.id })
             if (there) moved = drop.commit(there.workspace)
           } else moved = drop.commit()
-          if (moved && p.source === 'dock' && app) s.unpin(app.id)
+          if (moved && p.docked) s.home({ type: 'remove', id: p.docked.id })
           return moved
         },
       }
@@ -220,7 +232,7 @@ export function Home({ children }: { children: ReactNode }) {
       )
     const paint = () => {
       if (!press || !moving) return
-      const tile = press.app ?? { name: press.name, tile: press.icon?.item.icon }
+      const tile = press.app ?? { name: press.name, tile: press.item.icon }
       const next = { tile, ...last, dx: press.dx, dy: press.dy, size: press.size, target: target(last.x, last.y, press)?.box }
       const at = (v?: { x: number; y: number; target?: Rect }) => JSON.stringify([v?.x, v?.y, v?.target])
       draw((was) => (at(was) === at(next) ? was : next))
@@ -381,7 +393,8 @@ export function Home({ children }: { children: ReactNode }) {
     (menu.icon
       ? menuWs?.icons.find((i) => i.id === menu.icon!.id)
       : menuWs?.icons.find((i) => sameIcon(i, { item: menu.item, entry: menu.app.id }))),
-    pinned = useStore(store, (s) => !!menu && !!s.visible.pinned?.includes(menu.app.id))
+    // Its icon in the dock: the one pressed there, else the app's own.
+    pinned = useStore(store, (s) => menu && s.visible.dock?.find((i) => (menu.docked ? i.id === menu.docked.id : isApp(i) && i.entry === menu.app.id)))
   const dragging = !!visual
   const context = useMemo(() => ({ drawer, apps, grid, dragging }), [drawer, dragging])
   return (
@@ -465,7 +478,7 @@ export function Home({ children }: { children: ReactNode }) {
               <DropdownMenuItem
                 onSelect={() => {
                   const s = store.getState()
-                  if (pinned ? s.unpin(menu.app.id) : s.pin(menu.app.id))
+                  if (s.home(pinned ? { type: 'remove', id: pinned.id } : { type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: menu.app.id } }))
                     announce(`${menu.app.name} ${pinned ? 'removed from' : 'added to'} Dock`)
                 }}
               >

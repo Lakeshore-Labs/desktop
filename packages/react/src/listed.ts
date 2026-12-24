@@ -55,6 +55,16 @@ export const entryOf = (listed: Entry[], of: Of) =>
 export const nameOf = (listed: Entry[], of: Of) =>
   of.item.name ?? entryOf(listed, of)?.name ?? (URL.parse(of.item.address)?.host || of.item.address)
 
+/** What an icon opens, as an item and the entry it is of: its own item; else its entry's address, as the host gives it
+ * now. None where its entry alone is kept and is not listed. */
+export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item }): Of | undefined {
+  const address = listed.find((l) => l.id === i.entry)?.address,
+    item = i.item ?? (address === undefined ? undefined : { address })
+  return item && { ...(i.entry !== undefined && { entry: i.entry }), item }
+}
+/** Whether an icon is the app itself, not one of its files or a link. */
+export const isApp = (i: { entry?: string; item?: Item }) => i.entry !== undefined && !i.item
+
 /** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */
 export function within(address: string, scope: string): boolean {
   const target = URL.parse(address),

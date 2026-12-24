@@ -1,5 +1,5 @@
 // The row of workspaces: add one, close one, reorder, and move an open item or an icon from one workspace to another,
-// beside what is already there; and the dock's pins.
+// beside what is already there.
 import { emptyWorkspace, MAX_CLOSED, MAX_WORKSPACES, type Bp, type Document, type Open, type WindowColumn, type Workspace } from './document.ts'
 import { placeOf, withoutWindow } from './tiling.ts'
 import { hasCell, overlaps } from './layout.ts'
@@ -96,27 +96,3 @@ export function moveToWorkspace(
   }
   return { ...base, workspaces: base.workspaces.map((ws, i) => (i === from ? taken : i === to ? given(ws) : ws)) }
 }
-
-/** The dock with the entry `id` pinned before the pin `before`, else last; one pinned moves there. As the dock shows it,
- * of the entries `listed`: `before` counts only where it is shown, and a move that leaves the pins shown as they are
- * changes nothing, so a pin of an entry not listed never moves under it. None for an entry not listed. */
-export function pin(d: Document, id: string, before: string | undefined, listed: (entry: string) => boolean): Document {
-  if (!listed(id)) return d
-  const saved = d.pinned ?? [],
-    shown = saved.filter(listed),
-    at = before !== undefined && shown.includes(before) && before !== id ? before : undefined
-  const rest = shown.filter((p) => p !== id),
-    k = at === undefined ? rest.length : rest.indexOf(at)
-  const next = rest.toSpliced(k, 0, id)
-  if (next.length === shown.length && next.every((p, i) => p === shown[i])) return d
-  // In the saved list: out of its place, then before `at`, else after every pin, hidden ones too.
-  const others = saved.filter((p) => p !== id),
-    j = at === undefined ? others.length : others.indexOf(at)
-  return { ...d, pinned: others.toSpliced(j, 0, id) }
-}
-
-/** The dock without the entry `id`. */
-// A hidden pin is not the user's to see, so not theirs to unpin.
-export const unpin = (d: Document, id: string, listed: (entry: string) => boolean): Document =>
-  listed(id) && d.pinned?.includes(id) ? { ...d, pinned: d.pinned.filter((p) => p !== id) } : d
-

@@ -6,7 +6,7 @@ import { connect } from './index.ts'
 import { memoryStorage } from '../test/memory-storage.ts'
 
 const item = { address: 'notes' }
-const initial: Document = { skin: {}, pinned: ['notes'], workspaces: [{ id: 'w1', icons: [{ id: 'i', item }], open: [] }] }
+const initial: Document = { skin: {}, dock: [{ kind: 'icon', id: 'dock:notes', entry: 'notes' }], workspaces: [{ id: 'w1', icons: [{ id: 'i', item }], open: [] }] }
 
 test('replace keeps the key of an equal workspace and needs no storage', () => {
   const two: Document = { skin: {}, workspaces: [initial.workspaces[0], { id: 'w2', icons: [], open: [] }] }
@@ -178,7 +178,7 @@ test('entries given again, equal entry by entry, change nothing: no update, so a
 
 test("what is shown follows the entries given, and the saved document is not changed by it", () => {
   const hidden = { id: 'window:1', item: { address: 'terminal' }, entry: 'terminal', mode: 'window' as const, minimised: false, box }
-  const store = createDesktopStore({ document: { skin: {}, pinned: ['terminal'], workspaces: [{ id: 'w7', icons: [{ id: 't', item: { address: 'terminal' }, entry: 'terminal' }], open: [hidden] }] } })
+  const store = createDesktopStore({ document: { skin: {}, dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }], workspaces: [{ id: 'w7', icons: [{ id: 't', item: { address: 'terminal' }, entry: 'terminal' }], open: [hidden] }] } })
   const saved = store.getState().doc
   store.getState().setListed([notes])
   assert.deepEqual(store.getState().visible.workspaces[0], { id: 'w7', icons: [], open: [] })
@@ -191,7 +191,7 @@ test("an action on what is hidden is refused, however late; one on what is shown
   const hidden = { id: 'window:1', item: { address: 'terminal' }, entry: 'terminal', mode: 'window' as const, minimised: false, box }
   const store = createDesktopStore({ document: {
     skin: {},
-    pinned: ['terminal', 'notes'],
+    dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }, { kind: 'icon', id: 'dock:notes', entry: 'notes' }],
     workspaces: [{ id: 'w9', icons: [{ id: 't', item: { address: 'x' }, entry: 'terminal' }], open: [hidden] }, { id: 'w10', icons: [], open: [] }],
   } })
   store.getState().setListed([notes])
@@ -207,12 +207,12 @@ test("an action on what is hidden is refused, however late; one on what is shown
   assert.equal(added.entry, undefined) // no listed entry owns 'x': a link
   store.getState().dispatch(keyAt(store.getState(), 0), { type: 'removeIcon', id: added.id })
   assert.deepEqual(store.getState().doc.workspaces[0].icons, [{ id: 't', item: { address: 'x' }, entry: 'terminal' }])
-  // Pins change one by one: a hidden pin is not unpinned, an unlisted entry is not pinned, and one moved among them
-  // leaves the hidden one where it is saved.
-  assert.equal(store.getState().unpin('terminal'), false)
-  assert.equal(store.getState().pin('books'), false)
-  assert.equal(store.getState().pin('notes'), false)
-  assert.deepEqual(store.getState().doc.pinned, ['terminal', 'notes'])
+  // The dock's icons change one by one: a hidden one is not taken out, one of an unlisted entry is not put in, and one
+  // moved where it is shown already leaves the hidden one where it is saved.
+  assert.equal(store.getState().home({ type: 'remove', id: 'dock:terminal' }), undefined)
+  assert.equal(store.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'books' } }), undefined)
+  assert.equal(store.getState().home({ type: 'move', id: 'dock:notes', to: { dock: true } }), undefined)
+  assert.deepEqual(store.getState().doc.dock?.map((i) => i.id), ['dock:terminal', 'dock:notes'])
 })
 
 test("a document the host gives is the store's own copy, by either argument; one that cannot be copied is not loaded", () => {
@@ -221,9 +221,9 @@ test("a document the host gives is the store's own copy, by either argument; one
   const store = createDesktopStore({ document: raw }),
     fallback = createDesktopStore({ fallback: otherwise })
   raw.workspaces[0].icons.push({ id: 't', item: { address: 'terminal' }, entry: 'terminal' })
-  ;(otherwise.pinned ??= []).push('terminal')
+  ;(otherwise.dock ??= []).push({ kind: 'icon', id: 'dock:terminal', entry: 'terminal' })
   assert.deepEqual(store.getState().doc.workspaces[0].icons, [])
-  assert.equal(fallback.getState().doc.pinned, undefined)
+  assert.equal(fallback.getState().doc.dock, undefined)
   const was = store.getState().doc
   store.getState().replace({ ...raw, extra: 1n })
   assert.equal(store.getState().doc, was)
@@ -272,10 +272,10 @@ test("entries given with the store are what it first shows; a name changed keeps
 
 test("entries the host changes in place, and given again, are taken as changed: the store holds its own copy", () => {
   const listed = [{ ...notes }, { ...terminal }]
-  const store = createDesktopStore({ document: { skin: {}, pinned: ['terminal'], workspaces: [{ id: 'w16', icons: [], open: [] }] }, entries: listed })
+  const store = createDesktopStore({ document: { skin: {}, dock: [{ kind: 'icon', id: 'dock:terminal', entry: 'terminal' }], workspaces: [{ id: 'w16', icons: [], open: [] }] }, entries: listed })
   listed.pop()
   store.getState().setListed(listed)
-  assert.deepEqual(store.getState().visible.pinned, [])
+  assert.deepEqual(store.getState().visible.dock, [])
 })
 
 test("an entry's artwork changed in place, given again, is taken as changed; the same list given again is not", () => {
@@ -525,13 +525,13 @@ test('the store reads no screen: narrow is what <Desktop> sets, and on a narrow 
   assert.equal(store.getState().overview, true)
 })
 
-test('one dock for the whole desktop: a pin is shown on every workspace, and a pin from any workspace is the same pin', () => {
+test('one dock for the whole desktop: an icon in it is shown on every workspace, and one added from any workspace is the same one', () => {
   const store = createDesktopStore({ document: { skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }, { id: 'b', icons: [], open: [] }] }, entries: [notes, terminal] })
-  assert.equal(store.getState().pin('notes'), true)
+  const add = () => store.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'notes' } })
+  const { id } = add()!
   store.getState().show(1)
-  assert.equal(store.getState().pin('notes'), false)
-  assert.deepEqual(store.getState().visible.pinned, ['notes'])
-  assert.equal(store.getState().doc.workspaces.some((w) => 'pinned' in w), false)
+  assert.deepEqual(add(), { id })
+  assert.deepEqual(store.getState().visible.dock, [{ kind: 'icon', id, entry: 'notes' }])
 })
 
 test("an entry given again with another renderer or glyph is taken, as React takes a new prop; the same objects again are no change", () => {

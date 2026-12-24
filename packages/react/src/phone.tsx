@@ -6,9 +6,9 @@ import { Activity, useContext, useEffect, useLayoutEffect, useRef, useState } fr
 import { useStore } from 'zustand'
 import { Button } from './ui/button.tsx'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog.tsx'
-import type { Action, Item, Open } from './core/index.ts'
+import type { Action, Of, Open } from './core/index.ts'
 import { Tile } from './tile.tsx'
-import { nameOf } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
@@ -24,7 +24,7 @@ type View = { key: string; windowId: string; workspace: string }
 export function Phone() {
   const { store, shown, editing, listed } = useDesktop()
   // One dock for every workspace, as iOS's.
-  const pinned = useStore(store, (s) => s.visible.pinned) ?? []
+  const dock = useStore(store, (s) => s.visible.dock) ?? []
   const full = useStore(store, (s) => s.full),
     setFull = store.getState().setFull
   const { drawer, apps: setDrawer } = useContext(HomeContext)!
@@ -72,10 +72,11 @@ export function Phone() {
     document.addEventListener('click', remember, true)
     return () => document.removeEventListener('click', remember, true)
   }, [store])
-  // An app tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
-  const openFull = (item: Item, entry: string) => {
+  // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
+  const openFull = (of: Of) => {
     const s = store.getState(),
-      done = s.dispatch(keyAt(s, s.shown), { type: 'open', item, entry, mode: 'window', activate: true, viewport: { w: desktopView.w, h: desktopView.h } })
+      windows = s.visible.workspaces[s.shown]?.open ?? [],
+      done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, windows, of, { w: desktopView.w, h: desktopView.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
     if (o?.mode === 'window') setFull({ workspace: done!.workspace, windowId: o.id })
   }
@@ -121,21 +122,28 @@ export function Phone() {
         </div>
         <nav aria-label="Dock" className="phone-dock">
           <div data-app-dock="horizontal" className="glass phone-dock-surface">
-            {pinned.length > 0 && (
+            {dock.length > 0 && (
               <div className="phone-pins">
-                {pinned.flatMap((id) => listed.filter((l) => l.id === id)).map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    data-app-icon={l.id}
-                    data-app-source="dock"
-                    aria-label={l.name}
-                    onClick={() => openFull({ address: l.address }, l.id)}
-                    className="desktop-app shrink-0"
-                  >
-                    <Tile {...l} size="size-[52px]" />
-                  </button>
-                ))}
+                {dock.map((icon) => {
+                  const of = ofIcon(listed, icon)
+                  if (!of) return null
+                  const entry = entryOf(listed, of),
+                    name = nameOf(listed, of)
+                  return (
+                    <button
+                      key={icon.id}
+                      type="button"
+                      data-app-icon={entry?.id ?? ''}
+                      data-icon-id={icon.id}
+                      data-app-source="dock"
+                      aria-label={name}
+                      onClick={() => openFull(of)}
+                      className="desktop-app shrink-0"
+                    >
+                      <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-[52px]" />
+                    </button>
+                  )
+                })}
               </div>
             )}
             <button
@@ -164,7 +172,7 @@ export function Phone() {
         close={() => setDrawer(false)}
         open={(item, entry) => {
           setDrawer(false)
-          openFull(item, entry)
+          openFull({ item, entry })
         }}
       />
       {workspaces && <Workspaces close={() => setWorkspaces(false)} />}

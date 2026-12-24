@@ -24,7 +24,7 @@ import {
   newId,
   normalize,
 } from './core/index.ts'
-import { moveToWorkspace, pin, unpin, visibleOf } from './core/index.ts'
+import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
 import { findThing, reduceHome, type HomeAction } from './core/home.ts'
 import { listedItem } from './listed.ts'
@@ -90,10 +90,6 @@ export type DesktopStore = StoreApi<{
   /** The escape hatch for a change to the whole document that no action names (a workspace added, closed or moved, a
    * shell of the user's own): `f` gives the next document, kept only whole, as every change is. */
   setDocument(f: (d: Document) => Document): void
-  /** The dock's pins: the entry `id` pinned before the pin `before`, else last (`pin` in core/workspaces.ts); or unpinned.
-   * Whether it changed the dock. */
-  pin(id: string, before?: string): boolean
-  unpin(id: string): boolean
   /** A sidebar opened again, or closed for now, as its button in the bar does; its app is kept. */
   setSidebarOpen(side: Side, open: boolean): void
   setNarrow(narrow: boolean): void
@@ -342,16 +338,6 @@ export function createDesktopStore({
       if (get().doc === was) return
       // Where it went: the workspace of the key given, made there past the last; it keeps its id there.
       return { workspace: toKey, id: 'id' in what ? what.id : what.icon }
-    },
-    pin(id, before) {
-      const was = get().doc
-      get().setDocument((d) => pin(d, id, before, (entry) => ids.has(entry)))
-      return get().doc !== was
-    },
-    unpin(id) {
-      const was = get().doc
-      get().setDocument((d) => unpin(d, id, (entry) => ids.has(entry)))
-      return get().doc !== was
     },
     setSidebarOpen(side, open) {
       if (get().sidebars[side]) get().setDocument((d) => withSidebarState(d, side, { ...d.sidebars?.[side], closed: !open }))
