@@ -103,11 +103,41 @@ test('by the keyboard, Add shortcut to Home does what the drag does, and offers 
   await expect(item(page, 'New note')).toHaveCount(1)
 })
 
+test('what a shortcut run focuses keeps the focus; a menu closed with nothing chosen gives it back to its icon', async ({ page }) => {
+  await desktop(page, [icon('notes', 0), icon('chat', 2)])
+  await page.evaluate(() => {
+    const own = document.body.appendChild(document.createElement('input'))
+    own.setAttribute('aria-label', 'Own')
+    ;(window as unknown as { ran: { push(): void } }).ran.push = () => own.focus()
+  })
+  await at(page, 'notes').click({ button: 'right' })
+  await item(page, 'Sync now').click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByLabel('Own')).toBeFocused()
+  await at(page, 'chat').click({ button: 'right' })
+  // An app of no shortcuts has no line above its first command.
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  await expect(page.locator('[data-icon-menu] > [role=separator]').first()).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(at(page, 'chat')).toBeFocused()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test("a shortcut's icon in the dock opens the app at its address, full screen", async ({ page }) => {
     await desktop(page, [], [{ kind: 'icon', id: 's', entry: 'notes', shortcut: 'new' }])
     await at(page, 's', 'dock').tap()
     await expect(page.locator('[data-pane="desktop:notes?new"]')).toBeVisible()
+  })
+  test("a menu's own menu stands whole on the screen", async ({ page }) => {
+    for (const x of [0, 3]) {
+      await desktop(page, [icon('notes', x)])
+      await at(page, 'notes').click({ button: 'right' })
+      await item(page, 'Add shortcut to Home').click()
+      const sub = page.locator('[data-slot=dropdown-menu-sub-content]')
+      await expect(sub).toBeVisible()
+      await expect.poll(async () => { const b = (await sub.boundingBox())!; return b.x >= 0 && b.x + b.width <= 390 }).toBe(true)
+      await page.keyboard.press('Escape')
+    }
   })
 })

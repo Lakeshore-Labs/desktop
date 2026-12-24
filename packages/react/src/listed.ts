@@ -73,13 +73,16 @@ export const nameOf = (listed: Entry[], of: Of) =>
 export const shortcutOf = (listed: Entry[], i: { entry?: string; shortcut?: string }): Shortcut | undefined =>
   i.shortcut === undefined ? undefined : listed.find((l) => l.id === i.entry)?.shortcuts?.find((s) => s.id === i.shortcut)
 
+// A shortcut's address as its app's page would link it: a relative one, as a Web App Manifest's may be, is its app's.
+const shortcutAddress = (to: string, app: string) => (URL.canParse(to) ? to : (URL.parse(to, app)?.href ?? to))
+
 /** What an icon is of, as an item and its entry: its own item; its shortcut, under its name and picture; else its entry's
  * address, as the host gives it now. None where its entry is not listed or does not offer the shortcut. */
 export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item; shortcut?: string }): Of | undefined {
   const address = listed.find((l) => l.id === i.entry)?.address
   if (i.shortcut !== undefined) {
     const s = shortcutOf(listed, i)
-    return s && { entry: i.entry, item: { address: 'address' in s ? s.address : address!, name: s.name, ...(typeof s.icon === 'string' && { icon: s.icon }) } }
+    return s && { entry: i.entry, item: { address: 'address' in s ? shortcutAddress(s.address, address!) : address!, name: s.name, ...(typeof s.icon === 'string' && { icon: s.icon }) } }
   }
   const item = i.item ?? (address === undefined ? undefined : { address })
   return item && { ...(i.entry !== undefined && { entry: i.entry }), item }
@@ -98,10 +101,13 @@ export const isApp = (listed: Entry[], i: { entry?: string; item?: Item; shortcu
   return !!entry && i.shortcut === undefined && (!i.item || normalize(i.item.address) === normalize(entry.address))
 }
 
+const owned = <T extends HomeThing | Omit<Icon, 'id'>>(listed: Entry[], t: T): T =>
+  t.kind === 'icon' && t.item && t.entry === undefined ? { ...t, entry: listedItem(listed, t.item)?.id } : t
+
 /** Whether what stands there is the icon given: the same thing, or both the same app itself, whether written with its
- * entry's own address or by its entry alone. */
+ * entry's own address or by its entry alone. A file or a link saved with no entry is that of the entry that owns it. */
 export const isIcon = (listed: Entry[], there: HomeThing, icon: Omit<Icon, 'id'>) =>
-  sameThing(there, icon) || (there.kind === 'icon' && there.entry === icon.entry && isApp(listed, there) && isApp(listed, icon))
+  sameThing(owned(listed, there), owned(listed, icon)) || (there.kind === 'icon' && there.entry === icon.entry && isApp(listed, there) && isApp(listed, icon))
 
 /** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */
 export function within(address: string, scope: string): boolean {

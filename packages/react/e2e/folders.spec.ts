@@ -80,6 +80,23 @@ test('a folder opens at its icon, is renamed there, closes by Escape and by a pr
   expect((await saved(page)).workspaces[0].home[0].name).toBe('Reading')
 })
 
+test("a folder's name cleared a letter at a time stays, and one typed is kept when Escape closes the folder", async ({ page }) => {
+  await desktop(page, [folder(['notes', 'chat'], 2)])
+  const name = async () => (await saved(page)).workspaces[0].home[0].name
+  await at(page, 'f').click()
+  await page.getByLabel('Folder name').focus()
+  await page.keyboard.press('End')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace')
+  await expect(page.getByLabel('Folder name')).toHaveValue('')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Folder name')).toHaveValue('Work')
+  expect(await name()).toBe('Work')
+  await page.getByLabel('Folder name').fill('Reading')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  expect(await name()).toBe('Reading')
+})
+
 test('an icon in a folder opens its app and closes the folder', async ({ page }) => {
   await desktop(page, [folder(['notes', 'chat'], 2)])
   await at(page, 'f').click()
@@ -257,12 +274,37 @@ test.describe('by touch, on a phone', () => {
     await expect(panel(page)).toHaveCount(0)
     expect((await saved(page)).workspaces[0].home.map((t) => t.entry)).toEqual(['chat', 'notes'])
   })
+  test('the first icon of a folder with no place saved here is put where it is dropped, and the one left where the folder was', async ({ page }) => {
+    await desktop(page, [{ ...folder(['notes', 'chat']), cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }])
+    const was = await tile(page, 'f')
+    await at(page, 'f').tap()
+    await expect(panel(page)).toBeVisible()
+    const move = await touch(page)
+    await move(await tile(page, 'notes', 'folder'), async () => ({ x: 300, y: 640 }), 600)
+    await expect(status(page)).toHaveText('Notes placed')
+    await page.evaluate(() => (window as unknown as { store: { getState(): { setEditing(v: boolean): void } } }).store.getState().setEditing(false))
+    const [left, put] = [await tile(page, 'chat'), await tile(page, 'notes')]
+    expect(Math.hypot(left.x - was.x, left.y - was.y)).toBeLessThan(3)
+    expect(put.x).toBeGreaterThan(was.x + 60)
+    expect(put.y).toBeGreaterThan(was.y + 100)
+  })
   test('an app opened from a folder is shown full screen', async ({ page }) => {
     await desktop(page, [folder(['notes', 'chat'], 1)])
     await at(page, 'f').tap()
     await at(page, 'chat', 'folder').tap()
     await expect(page.locator('[data-full][data-active] [data-pane="desktop:chat"]')).toBeVisible()
   })
+})
+
+test('where the host draws no folders, an icon of a saved one is put where it is dropped', async ({ page }) => {
+  await desktop(page, [folder(['notes', 'chat', 'books'], 2)], [], { parts: 'none' })
+  const from = await tile(page, 'notes')
+  await drag(page, from, { x: from.x + 400, y: from.y + 260 })
+  await page.mouse.up()
+  await expect(status(page)).toHaveText('Notes placed')
+  const now = await tile(page, 'notes')
+  expect(Math.hypot(now.x - from.x - 400, now.y - from.y - 260)).toBeLessThan(90)
+  expect(await inside(page)).toEqual(['chat', 'books'])
 })
 
 test('an app dropped on its own other icon makes no folder of the two', async ({ page }) => {

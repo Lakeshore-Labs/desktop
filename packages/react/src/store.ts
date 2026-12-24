@@ -201,7 +201,6 @@ export function createDesktopStore({
     doc,
     visible: shown.document(doc),
     sidebars: sidebarsOf(doc, hostSidebars),
-    badges: {},
     next: doc.workspaces.some((w) => w.id === next.id) ? emptyWorkspace(newId()) : next,
   })
   // The action as the store takes it: a copy of what was given, as JSON keeps it, so a caller changing its objects
@@ -263,6 +262,7 @@ export function createDesktopStore({
   const store = createStore<ReturnType<DesktopStore['getState']>>()((set, get) => ({
     ...documented(first),
     listed: own(entries),
+    badges: {},
     shown: 0,
     editing: false,
     narrow: false,

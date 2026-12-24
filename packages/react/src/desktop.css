@@ -260,6 +260,7 @@
 [data-phone] .phone-empty { bottom: var(--home-bottom, 0px); }
 .phone-pages { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 4px; height: 48px; color: white; }
 .phone-pages .desktop-round { flex-shrink: 0; background: transparent; }
+.phone-status { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
 .phone-dock { display: flex; justify-content: center; flex-shrink: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
 .phone-dock-surface { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 12px; border-radius: max(22px, var(--dock-r)); background: rgb(255 255 255 / .15); border: 1px solid rgb(255 255 255 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 12px 36px -10px rgb(0 0 0 / .25); }
 .phone-pins { display: flex; gap: 14px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 9px; margin: -9px; }
@@ -283,8 +284,8 @@
 .app-drop[data-group] { border-radius: calc(var(--tile-r) + 6px); background: rgb(255 255 255 / .28); outline-width: 3px; animation: pop-in .16s ease-out; }
 :is([data-app-icon], [data-icon-id])[data-held] { opacity: .55; transform: scale(1.08); }
 
-/* A part of the menu with nothing in it leaves one line, not two. */
-[data-icon-menu] [role=separator] + [role=separator] { display: none; }
+/* A part of the menu with nothing in it leaves one line, not two, and none above the first command. */
+[data-icon-menu] [role=separator] + [role=separator], [data-icon-menu] > [role=separator]:first-child { display: none; }
 /* An icon's menu a shortcut is dragged out of: hidden, and what is under it takes the drop though the menu holds the page. */
 body:has([data-app-drag]) [data-icon-menu] { visibility: hidden; }
 body:has([data-app-drag]) [data-desktop] { pointer-events: auto; }

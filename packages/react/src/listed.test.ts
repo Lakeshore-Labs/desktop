@@ -210,3 +210,20 @@ test("a shortcut's icon is named and drawn as the host gives it, is not the app 
   assert.equal(isIcon([notes], icon('new'), icon('sync')), false)
   assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes' }), false)
 })
+
+test("a shortcut's relative address is read from its app's, as a manifest's is; any other is as given", () => {
+  const at = (app: string, address: string) =>
+    ofIcon([{ id: 'a', name: 'A', address: app, shortcuts: [{ id: 's', name: 'S', address }] }], { entry: 'a', shortcut: 's' })!.item.address
+  assert.equal(at('https://notes.test/app/', '/notes/new'), 'https://notes.test/notes/new')
+  assert.equal(at('https://notes.test/app/', 'new?x=1'), 'https://notes.test/app/new?x=1')
+  assert.equal(at('https://notes.test/app/', 'desktop:new'), 'desktop:new')
+  assert.equal(at('desktop:notes', '/new'), '/new')
+})
+
+test('a file saved with no entry is the one saved with the entry that owns it', () => {
+  const listed: Entry[] = [{ id: 'files:Home', name: 'Home', address: 'files:/Home', scope: 'files:/Home/' }]
+  const file = { kind: 'icon' as const, id: 'i', item: { address: 'files:/Home/a.txt', name: 'a.txt' } }
+  assert.equal(isIcon(listed, file, { ...file, entry: 'files:Home' }), true)
+  assert.equal(isIcon(listed, { ...file, entry: 'files:Home' }, file), true)
+  assert.equal(isIcon(listed, file, { ...file, entry: 'other' }), false)
+})

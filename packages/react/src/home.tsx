@@ -619,6 +619,8 @@ export function Home({ children }: { children: ReactNode }) {
               e.preventDefault()
               // The folder it opened, or the one its icon was in and is gone from, has the focus; else the icon does again.
               if (opened && focusFolder(opened.naming, menu.opener)) return
+              // What was chosen, a host's own shortcut among it, may have taken it.
+              if (document.activeElement !== document.body) return
               menu.opener.focus({ preventScroll: true })
               if (document.activeElement !== menu.opener) document.querySelector<HTMLElement>('[data-app-launcher]')?.focus({ preventScroll: true })
             }}

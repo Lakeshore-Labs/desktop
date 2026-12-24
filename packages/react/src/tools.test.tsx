@@ -559,8 +559,13 @@ test('icons are listed, grouped, moved, renamed, taken apart and removed by thei
   expect(await run('remove_icon', { id: 'i-chat' })).toContain('Removed Chat from the dock.')
 
   await expect(run('move_icon', { id: 'i-books', to: 'dock' })).rejects.toThrow('changed nothing')
+  await expect(run('move_icon', { id: 'i-books', to: 'dock', before: 'i-notes' })).rejects.toThrow('the dock has no "i-notes"')
+  store.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', id: 'again', entry: 'books' } })
+  await expect(run('move_icon', { id: 'again', to: 'dock' })).rejects.toThrow('Books is in the dock already')
   await expect(run('remove_icon', { id: 'i-hidden' })).rejects.toThrow('No icon has the id')
   await expect(run('ungroup_folder', { id: 'i-books' })).rejects.toThrow('No folder has the id')
   folders = false
   await expect(run('group_icons', { id: 'i-books', onto: 'i-notes' })).rejects.toThrow('no folders')
+  store.getState().home({ type: 'group', icon: 'again', onto: 'i-books', folder: 'f' })
+  await expect(run('move_icon', { id: 'i-notes', to: 'f' })).rejects.toThrow('no folders')
 })

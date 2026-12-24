@@ -625,3 +625,16 @@ test("an app's badge is a number or a dot, changes nothing where it is the same,
   }
   assert.equal(store.getState().doc, doc)
 })
+
+test("what waits in an app stays as the document changes: a window, an icon, the skin, another tab's document", () => {
+  const doc = { skin: {}, workspaces: [{ id: 'w', windows: [], home: [] }] }
+  const store = createDesktopStore({ document: doc, entries: [{ id: 'notes', name: 'Notes', address: 'desktop:notes' }] })
+  store.getState().setBadge('notes', 3)
+  const s = store.getState()
+  s.dispatch('w', { type: 'open', item: { address: 'desktop:notes' }, viewport: { w: 800, h: 600 } })
+  s.home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'notes' } })
+  s.setSkin({ mode: 'dark' })
+  s.replace({ ...doc, workspaces: [{ id: 'other', windows: [], home: [] }] })
+  assert.equal(store.getState().doc.workspaces[0].id, 'other')
+  assert.deepEqual(store.getState().badges, { notes: 3 })
+})

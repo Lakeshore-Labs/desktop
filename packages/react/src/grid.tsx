@@ -106,19 +106,20 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
       : { ...l, minW: CARD.min, minH: CARD.min, maxH: Math.max(CARD.min, rows) },
   )
 
-  const place = (l: LayoutItem) => {
+  // `out`: the icon dropped, which is not the one left of the folder it was taken out of.
+  const place = (l: LayoutItem, out?: string) => {
     const e = entries.find((e) => e.i === l.i)
     if (e?.card) return store.getState().home({ type: 'place', id: e.card.id, bp, cell: cellOf(l) })
     // A folder an icon was just taken out of may be the one icon left, in its place.
     const { icon } = e ?? {}
     if (!icon) return
     const { doc, home } = store.getState()
-    const left = icon.kind === 'folder' && !findThing(doc, icon.id) ? icon.icons.find((i) => 'workspace' in (findThing(doc, i.id)?.in ?? {})) : undefined
+    const left = icon.kind === 'folder' && !findThing(doc, icon.id) ? icon.icons.find((i) => i.id !== out && 'workspace' in (findThing(doc, i.id)?.in ?? {})) : undefined
     return home({ type: 'place', id: (left ?? icon).id, bp, cell: cellOf(l) })
   }
 
-  const save = (next: readonly LayoutItem[], before: readonly LayoutItem[], moved?: string) => {
-    for (const l of placementChanges(entries, next, before, moved)) place(l)
+  const save = (next: readonly LayoutItem[], before: readonly LayoutItem[], moved?: string, out?: string) => {
+    for (const l of placementChanges(entries, next, before, moved)) place(l, out)
   }
 
   // Only the drawn cells change on resize; a resize saves what it sized, in the user's size. While a card is sized, a size
@@ -226,7 +227,9 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
               store.getState().doc.workspaces.find((w) => w.id === there)?.home.find((t) => t.id === placed)?.cells?.[bp],
               cellOf(target),
             )
-          if (existing) {
+          // One of a saved folder, where the host draws none, is taken out of it.
+          const stands = existing && findThing(store.getState().doc, existing.id)?.in
+          if (existing && stands && 'workspace' in stands) {
             save(next, layout, id)
             return !sameCell(layout.find((l) => l.i === id), target) && landed(key, iconId)
           }
@@ -235,9 +238,10 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           const to = { workspace: key },
             place = { bp, cell: cellOf(target) }
           const thing = { kind: 'icon' as const, id: iconId, ...(of.entry !== undefined && { entry: of.entry }), ...(of.item && { item: of.item }), ...(of.shortcut !== undefined && { shortcut: of.shortcut }) }
-          const done = store.getState().home(of.id ? { type: 'move', id: of.id, to, at: place } : { type: 'add', to, at: place, thing })
+          const from = existing?.id ?? of.id
+          const done = store.getState().home(from ? { type: 'move', id: from, to, at: place } : { type: 'add', to, at: place, thing })
           if (!done?.workspace) return false
-          save(next.filter((l) => l.i !== id), layout, id)
+          save(next.filter((l) => l.i !== id), layout, id, from)
           return landed(done.workspace, done.id)
         },
       }

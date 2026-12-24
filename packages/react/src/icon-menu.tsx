@@ -1,6 +1,7 @@
 // The menu of an icon or a folder, on Home, in the dock, in a folder and in the launcher: everything a drag does can be
 // done from it. A host may give its own in its place (`iconMenu` of `Desktop`), and its own may hold this one.
 import { useContext, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useStore } from 'zustand'
 import { ArrowUpRight, CircleMinus, FolderOpen, FolderOutput, FolderPlus, House, Pencil, Pin, PinOff, SquareArrowOutUpRight, SquarePlus, Ungroup, Zap } from 'lucide-react'
 import {
@@ -81,10 +82,15 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
   const iconOfShortcut = (shortcut: string) => ({ kind: 'icon' as const, entry: of.entry, shortcut })
   const onHome = (shortcut: string) => there.some((t) => isIcon(listed, t, iconOfShortcut(shortcut)))
   const addable = shortcuts.filter((s) => !onHome(s.id))
+  // The menu is gone before it is done: an open menu takes the focus back from what a host's shortcut gives it to.
+  const away = (icon: Icon) => {
+    flushSync(close)
+    open(icon)
+  }
   return (
     <>
       {shortcuts.map((s) => (
-        <DropdownMenuItem key={s.id} data-shortcut={s.id} data-shortcut-of={entry!.id} onSelect={() => open({ ...iconOfShortcut(s.id), id: '' })}>
+        <DropdownMenuItem key={s.id} data-shortcut={s.id} data-shortcut-of={entry!.id} onSelect={() => away({ ...iconOfShortcut(s.id), id: '' })}>
           <ShortcutIcon of={s} />
           {s.name}
         </DropdownMenuItem>
@@ -93,7 +99,7 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
       {entry && of.shortcut === undefined ? (
         <WindowCommands of={what} workspace={workspace} finish={close} />
       ) : (
-        <DropdownMenuItem onSelect={() => open({ ...of, id: of.id ?? '' })}>
+        <DropdownMenuItem onSelect={() => away({ ...of, id: of.id ?? '' })}>
           <SquareArrowOutUpRight />
           Open
         </DropdownMenuItem>

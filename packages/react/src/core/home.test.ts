@@ -146,6 +146,14 @@ test('a folder left with one icon is that icon, where the folder was', () => {
   for (const { doc } of [out]) assert.ok(roundTrips(doc))
 })
 
+test('an icon taken out of a folder of two, to before that folder, goes before the one left', () => {
+  const d = doc([icon('x'), folder('g', [icon('p'), icon('q')]), icon('y')], [])
+  const to = (id: string, before: string) => act(d, { type: 'move', id, to: { dock: true }, at: { before } })!.doc.dock!.map((t) => t.id)
+  assert.deepEqual(to('p', 'g'), ['x', 'p', 'q', 'y'])
+  assert.deepEqual(to('q', 'g'), ['x', 'q', 'p', 'y'])
+  assert.deepEqual(to('p', 'x'), ['p', 'x', 'q', 'y'])
+})
+
 test('icons that are not shown stay in their folder and keep it one; a folder of none shown is not shown', () => {
   const listed = (e: string) => e !== 'h' && e !== 'k'
   const d = doc([], [folder('f', [icon('a'), icon('b'), icon('h')]), folder('g', [icon('h2', { entry: 'h' }), icon('k')])])
