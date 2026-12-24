@@ -1,6 +1,9 @@
 # Folders, one home model and app shortcuts
 
-Status: for review. Nothing here is built.
+Status: the model for icons and the dock, and folders, are built. Cards on the model, and app shortcuts, are not yet.
+
+As built, two things differ: an ungrouped folder's other icons take the first free cells, not the nearest, and it is not
+refused on a full page; and the new icon-menu, tile and panel parts take the props `docs/design.md` and the code give.
 
 ## Goal
 

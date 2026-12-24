@@ -279,7 +279,9 @@ const iconOf = (id: string) =>
 // Where a panel of a size stands by its icon: away from the side a dock is at; on Home under the icon, or over it where
 // there is no room under.
 function beside(r: { x: number; y: number; width: number; height: number }, w: number, h: number, icon: HTMLElement) {
-  const gap = 12,
+  // Clear of the dock itself, not only of its icon.
+  const dock = icon.closest('[data-app-dock]'),
+    gap = dock ? 24 : 12,
     middle = { x: r.x + r.width / 2 - w / 2, y: r.y + r.height / 2 - h / 2 }
   if (icon.closest('[data-app-dock=vertical]')) return { x: r.x < view.w / 2 ? r.x + r.width + gap : r.x - w - gap, y: middle.y }
   const under = r.y + r.height + gap

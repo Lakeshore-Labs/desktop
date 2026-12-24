@@ -24,8 +24,8 @@ and replaced with `PUT` and `If-Match`.
   main and side, quarters) in any shell, with lines you drag between windows.
 - **Workspaces**: as many pages as you need, swiped between, with an overview (F3) that spreads out every
   window and shows each workspace along the top.
-- **Home**: icons and cards on a grid on each workspace, a dock shared by every workspace, and a launcher
-  with search.
+- **Home**: icons, folders and cards on a grid on each workspace, a dock shared by every workspace, and a
+  launcher with search. Drop one icon on another to make a folder, on Home or in the dock.
 - **Shells as data**: eleven shipped shells, from a macOS-like menu bar and dock to a taskbar, a floating
   island and a side rail. A shell is one JSON file, and users can add their own.
 - **Themes**: 49 light and dark themes, eleven wallpapers, and every colour and size as a CSS custom
@@ -129,8 +129,8 @@ and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage
   its entry, else by its scheme: `frame` for `https:`, the `mcp` renderer for `ui:`, or a component of your own.
 - **What may load.** `frame` loads only http(s) addresses inside a listed entry's scope and never one at the
   desktop's own origin, in a fixed sandbox.
-- **The document.** One JSON document holds the skin, the dock's pins and the workspaces with their windows, cards,
-  icons and layout. A pure reducer with no React and no DOM changes it, and every gesture previews exactly what its
+- **The document.** One JSON document holds the skin, the dock and the workspaces with their windows, cards,
+  icons, folders and layout. A pure reducer with no React and no DOM changes it, and every gesture previews exactly what its
   release will save.
 - **Storage.** The storage's document is the truth: a save that loses a race takes the other page's document, and
   other tabs are told to read again.

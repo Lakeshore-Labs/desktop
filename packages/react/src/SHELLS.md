@@ -38,7 +38,7 @@ Each token's description and range is in the schema.
 
 ## labels, suggests
 
-`labels.launcher` names the launcher's button (Launcher, or Apps in the bar); `labels.search` is its search field's placeholder (Search).
+`labels.launcher` names the launcher's button (Launcher, or Apps in the bar); `labels.search` is its search field's placeholder (Search); `labels.folder` is a new folder's name (Folder).
 `suggests` is skin entries offered when the shell is chosen, set only when the user asks: a `wallpaper` by name (drawn where the host lists it), a `mode`, or any custom property a skin takes (`--primary`, `--radius`, ...). With them one file is a whole look.
 
 ## A user's own

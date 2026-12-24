@@ -3,7 +3,7 @@
 ## 1. What is built
 
 A desktop for web apps, as a library. A React package draws it: workspaces, floating and tiled
-windows, cards, icons, a dock, a launcher, an overview, shells as data, and a phone layout. A Go
+windows, cards, icons, folders, a dock, a launcher, an overview, shells as data, and a phone layout. A Go
 package is one `http.Handler` that keeps each user's session.
 An example binary demonstrates both; it is not a product.
 
@@ -35,8 +35,8 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
 
 ### The React package
 
-- **The document.** A desktop is one JSON document with a JSON Schema: a skin, the dock's pins and a row of
-  workspaces, each with its windows, cards, icons and arrangement. The dock is one for the whole desktop (`pinned`),
+- **The document.** A desktop is one JSON document with a JSON Schema: a skin, the dock and a row of
+  workspaces, each with its windows, its Home and its arrangement. The dock is one for the whole desktop (`dock`),
   as macOS, Windows and GNOME keep one dock or taskbar across Spaces and desktops. The core that changes it
   (actions through a pure reducer, layout, tiling) has no React and no DOM.
 - **What the host passes:** listed entries, a renderer for each address scheme or entry, and a
@@ -107,8 +107,9 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
     `setListed`; `<Desktop>` takes none). Entries equal to those held, entry by entry, change nothing, so a host that
     makes its list anew cannot loop; a name or a picture changed keeps what is shown the same.
   - **What is shown is derived there:** `visible` is worked out from `doc` and `listed` in the same update as either
-    changes (`visibleOf` in `core/document.ts`). It keeps the pins, icons, cards, windows and closed and
-    previous windows of a listed entry, and every link, which keeps no entry. It is worked out once per saved
+    changes (`visibleOf` in `core/document.ts`). It keeps the icons, cards, windows and closed and
+    previous windows of a listed entry, and every link, which keeps no entry; a folder keeps those of its icons, and is
+    shown while it has one. It is worked out once per saved
     workspace for a set of entries. Everything drawn, the agent's tools and every handler read `visible`.
   - **Every change is worked out in one place:** `evaluate` (`core/workspace.ts`) says what an action does to the saved
     workspace given what of it is shown, and `dispatch` and `preview` both ask it, so what a gesture draws while it
@@ -120,9 +121,9 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
     naming a window, card or icon that is not shown, or opening an entry that is not listed, is not applied, however
     late it comes: a drag let go, an animation's end, a renderer's callback or a tool. Every dispatch names its
     workspace by key (`dispatch(workspace, action)`), as a Redux action carries what it acts on, so a handler that
-    acts late acts on its own workspace though the workspaces moved, and on none once it is gone. Pins change one by
-    one (`pin`, with the pin it goes before, and `unpin`), so a hidden pin stays where it is saved. The skin, the
-    sidebars (`setSidebarOpen`) and the pins have actions of their own; `setDocument` is the escape hatch, as Zustand's
+    acts late acts on its own workspace though the workspaces moved, and on none once it is gone. Home and the dock change by
+    `home(action)`, one thing at a time (below), so a hidden icon stays where it is saved. The skin and the
+    sidebars (`setSidebarOpen`) have actions of their own; `setDocument` is the escape hatch, as Zustand's
     `setState` is, and is checked as every write is. `moveToWorkspace` checks that what it moves is shown.
   - **Everything has an id, unique in the document.** The store gives each new window, card and icon one; a window
     restored or moved to another workspace keeps its own. Actions name their target by id, never by address, and a repeated id is dropped
@@ -252,8 +253,23 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   and takes no drop, the gaps beside them included. A mouse drags an
   icon without any mode; a touch long-press drag enters edit mode, and a long press alone shows the icon's menu, as on
   iOS. An icon or a card held at the screen's side flips to the next page while the drag goes on, and is placed there
-  on release; both are dragged by Home's one drag layer, the grid only sizing cards. A Home icon dropped on the dock is
-  pinned and stays on Home on a desktop (the macOS Dock keeps a reference); on a phone it moves into the dock (iOS).
+  on release; both are dragged by Home's one drag layer, the grid only sizing cards. An app's Home icon dropped on the
+  dock is put there and stays on Home on a desktop (the macOS Dock keeps a reference); on a phone it moves into the dock
+  (iOS), as a file, a link or a folder does on both.
+- **Home and the dock are one model.** `workspace.home` and `dock` hold things told apart by `kind`: an icon, which is a
+  listed app itself (its `entry` alone, so it follows the address the host gives) or a file or a link (an `item`); and a
+  folder of icons. A card is a thing of Home too in the schema and the reducer, but is still drawn from `open`. All of it
+  changes by one pure reducer over the document (`reduceHome` in `core/home.ts`; the store's `home(action)`), since a move
+  goes between any two containers: `add`, `move`, `group`, `ungroup`, `rename`, `remove`, `place`. A document from before
+  this loads without its icons and pins, its windows kept.
+- **Folders.** The rules are a home screen's (Launcher3, reimplemented): an icon dropped near the middle of another makes
+  a folder in its place, near the middle of a folder goes in it, and elsewhere in the cell takes the cell; one held 400 ms
+  outside its open folder is dragged on over Home; a folder left with one icon, hidden ones counted, is that icon again.
+  A folder holds no folder. It opens in place and is no window. Whatever a drag does, the icon's menu does too. A folder
+  taken apart puts its first icon in its cell and the grid finds the others the first free ones.
+  What an open folder, a closed one and the menu draw is the host's to give (`folder`, `folderTile`, `iconMenu`; the
+  library's `FolderPanel`, `FolderTile` and `IconMenu` when not given, and `HomeIcon` for an icon in a folder of its own);
+  where it stands, its focus, how it closes and the drag are the desktop's. `folder={null}` makes none.
 - **Sidebars.** The host names an app for the left or right sidebar (`<Desktop sidebars>`): a column
   of the desktop beside the workspaces' box, shown on every workspace, which no window is ever
   under. The user may resize it, and closes and opens it with its button in the bar's status area, as
@@ -352,7 +368,7 @@ renderer's saved state. A host whose pages put secrets in their addresses must n
 
 - The core's tests pass with no import from outside the core.
 - No file in the React package imports anything but its declared dependencies.
-- A pin, icon or window whose entry is unlisted is not shown and is still in the document.
+- An icon, in a folder too, or a window whose entry is unlisted is not shown and is still in the document.
 - A window opened in a desktop narrower than the browser fits the desktop.
 - A sideways swipe that starts inside a framed page moves the row (a browser check).
 - Each WebMCP tool does what the same click does; the tools are gone on unmount.

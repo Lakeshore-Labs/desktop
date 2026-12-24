@@ -523,3 +523,42 @@ test("open_app's latest call on a card wins, though <Desktop> registered the too
   await expect(boston).rejects.toThrow('A later open_app of Weather')
   expect(store.getState().doc.workspaces[0].open.map((o) => o.state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
 })
+
+test('icons are listed, grouped, moved, renamed, taken apart and removed by their ids, as the drags do; a change of nothing is an error', async () => {
+  const tools = new Map<string, Tool>()
+  Object.assign(document, { modelContext: { registerTool: (t: Tool) => void tools.set(t.name, t) } })
+  const listed = ['Notes', 'Chat', 'Books'].map((name) => ({ id: name.toLowerCase(), name, address: `desktop:${name}` }))
+  const icon = (entry: string) => ({ kind: 'icon' as const, id: `i-${entry}`, entry })
+  const hidden = icon('hidden')
+  const store = createDesktopStore({
+    fallback: { skin: {}, dock: [icon('books')], workspaces: [{ id: 'w1', open: [], home: [icon('notes'), icon('chat'), hidden] }] },
+    entries: listed,
+  })
+  let folders = true
+  registerTools(store, { shells: () => shells, wallpapers: () => [], folders: () => folders }, new AbortController().signal)
+  const run = async (name: string, a: object = {}) => tools.get(name)!.execute(a)
+  const home = () => store.getState().doc.workspaces[0].home
+  const inDock = () => store.getState().doc.dock!.map((t) => t.id)
+
+  const all = await run('list_home')
+  expect(all).toContain('Home:\n- Notes, an icon (id i-notes)\n- Chat, an icon (id i-chat)\nDock:\n- Books, an icon (id i-books)')
+  expect(all).not.toContain('hidden')
+  expect(await run('group_icons', { id: 'i-notes', onto: 'i-chat', name: 'Work' })).toMatch(/^Grouped Notes with Chat\.[^]*- Work, a folder \(id [^)]+\)\n  - Chat, an icon[^]*  - Notes/)
+  const folder = home().find((t) => t.kind === 'folder')!.id
+  await run('move_icon', { id: 'i-books', to: folder, before: 'i-notes' })
+  expect(home().find((t) => t.id === folder)).toMatchObject({ items: [icon('chat'), icon('books'), icon('notes')] })
+  await run('rename_folder', { id: folder, name: 'Reading' })
+  await run('move_icon', { id: folder, to: 'dock' })
+  expect(inDock()).toEqual([folder])
+  await run('ungroup_folder', { id: folder })
+  expect(inDock()).toEqual(['i-chat', 'i-books', 'i-notes'])
+  await run('move_icon', { id: 'i-notes', to: 'home', workspace: 2 })
+  expect(store.getState().doc.workspaces[1].home.map((t) => t.id)).toEqual(['i-notes'])
+  expect(await run('remove_icon', { id: 'i-chat' })).toContain('Removed Chat from the dock.')
+
+  await expect(run('move_icon', { id: 'i-books', to: 'dock' })).rejects.toThrow('changed nothing')
+  await expect(run('remove_icon', { id: 'i-hidden' })).rejects.toThrow('No icon has the id')
+  await expect(run('ungroup_folder', { id: 'i-books' })).rejects.toThrow('No folder has the id')
+  folders = false
+  await expect(run('group_icons', { id: 'i-books', onto: 'i-notes' })).rejects.toThrow('no folders')
+})

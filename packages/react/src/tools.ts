@@ -1,8 +1,8 @@
 // The desktop's tools for an agent, registered through WebMCP (document.modelContext). Each does
 // what the same click does and answers the desktop as the user now sees it. A refusal is thrown.
 import { view } from './view.ts'
-import { front, snapAction, type Action, type Open, type Workspace } from './core/index.ts'
-import { listedItem, nameOf } from './listed.ts'
+import { findThing, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index.ts'
+import { listedItem, nameOf, ofIcon } from './listed.ts'
 import { checkShell, geometryOf, shellNamed, type Shell } from './shell.ts'
 import shellSchema from './shells/shell.schema.json' with { type: 'json' }
 import { sidebarName, sides } from './sidebars.ts'
@@ -10,7 +10,7 @@ import { type DesktopStore, keyAt, pageOf, windowAt } from './store.ts'
 import { withTheme, type Theme } from './theme.ts'
 import type { Wallpaper } from './wallpaper.ts'
 
-type Args = { id?: string; arguments?: Record<string, unknown>; theme?: string; shell?: unknown; skin?: Record<string, unknown>; app?: string; card?: boolean; side?: string; workspace?: number; wallpaper?: string }
+type Args = { id?: string; arguments?: Record<string, unknown>; theme?: string; shell?: unknown; skin?: Record<string, unknown>; app?: string; card?: boolean; side?: string; workspace?: number; wallpaper?: string; onto?: string; name?: string; to?: string; before?: string }
 /** A WebMCP tool, as `document.modelContext.registerTool` takes one. */
 type Tool = {
   name: string
@@ -47,7 +47,7 @@ const tool = (name: string, description: string, properties: object, execute: To
 /** Registers the tools until `signal` aborts; does nothing on a page without WebMCP. */
 export function registerTools(
   store: DesktopStore,
-  p: { shells: () => Shell[]; ownShells?: boolean; themes?: () => Theme[]; wallpapers: () => Wallpaper[]; call?: CallTool },
+  p: { shells: () => Shell[]; ownShells?: boolean; themes?: () => Theme[]; wallpapers: () => Wallpaper[]; folders?: () => boolean; call?: CallTool },
   signal: AbortSignal,
 ): void {
   const context = (document as { modelContext?: ModelContext }).modelContext
@@ -135,6 +135,45 @@ export function registerTools(
     const done = dispatch({ type, id: o.id })
     if (type === 'focus') onScreen(done)
     return desktop(`${said} ${name}.`)
+  }
+  // Home and the dock as the user sees them, each icon and folder by its id. A card is a window's kin: list_windows has it.
+  const labelled = (t: HomeThing) => {
+    if (t.kind === 'folder') return t.name
+    const of = t.kind === 'card' ? t : ofIcon(store.getState().listed, t)
+    return of ? nameOf(store.getState().listed, of) : t.id
+  }
+  const home = (done: string) => {
+    const { s, n, ws } = shown()
+    const lines = (things: HomeThing[]) =>
+      things
+        .filter((t) => t.kind !== 'card')
+        .flatMap((t) => [
+          `- ${labelled(t)}, ${t.kind === 'folder' ? 'a folder' : 'an icon'} (id ${t.id})`,
+          ...(t.kind === 'folder' ? t.items.map((i) => `  - ${labelled(i)}, an icon (id ${i.id})`) : []),
+        ])
+    const onHome = lines(ws?.home ?? []),
+      docked = lines(s.visible.dock ?? [])
+    return [
+      done,
+      `Workspace ${n + 1} of ${s.doc.workspaces.length}.`,
+      onHome.length ? 'Home:' : 'Home has no icons.',
+      ...onHome,
+      docked.length ? 'Dock:' : 'The dock has no icons.',
+      ...docked,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+  const thing = (id: string | undefined, kind?: 'icon' | 'folder') => {
+    const t = id === undefined ? undefined : findThing(store.getState().visible, id)?.thing
+    if (!t || t.kind === 'card' || (kind && t.kind !== kind)) throw new Error(`No ${kind ?? 'icon or folder'} has the id "${id}"; list_home shows them.`)
+    return t as DockThing
+  }
+  // One that changed nothing is the tool's error, as `dispatch`'s is.
+  const change = (a: HomeAction, said: string) => {
+    const was = store.getState().doc
+    if (!store.getState().home(a) || store.getState().doc === was) throw new Error('That changed nothing: it is so already, or is not allowed here.')
+    return home(said)
   }
   // The workspace's index, where one past the last makes a new workspace only when `past` allows it.
   const index = (a: Args, past = false) => {
@@ -249,6 +288,72 @@ export function registerTools(
       },
       ['workspace'],
     ),
+    {
+      ...tool('list_home', "The icons and folders on the workspace's Home and in the dock, each with its id.", {}, () => home('')),
+      annotations: { readOnlyHint: true },
+    },
+    tool(
+      'group_icons',
+      'Puts an icon together with another in a new folder, in its place; or into a folder, last.',
+      {
+        id: { type: 'string', description: 'The icon, as list_home gives its id.' },
+        onto: { type: 'string', description: 'The icon or folder it is put with.' },
+        name: { type: 'string', description: "A new folder's name." },
+      },
+      (a) => {
+        if (p.folders?.() === false) throw new Error('This desktop has no folders.')
+        const icon = thing(a.id, 'icon'),
+          onto = thing(a.onto)
+        const name = a.name ?? shellNamed(p.shells(), store.getState().doc.skin).labels?.folder
+        return change(
+          { type: 'group', icon: icon.id, onto: onto.id, name },
+          onto.kind === 'folder' ? `Added ${labelled(icon)} to ${onto.name}.` : `Grouped ${labelled(icon)} with ${labelled(onto)}.`,
+        )
+      },
+      ['id', 'onto'],
+    ),
+    tool('ungroup_folder', "Takes a folder apart: its icons stand where it did.", { id: { type: 'string', description: 'The folder.' } }, (a) => {
+      const folder = thing(a.id, 'folder')
+      return change({ type: 'ungroup', id: folder.id }, `Ungrouped ${labelled(folder)}.`)
+    }, ['id']),
+    tool(
+      'rename_folder',
+      'Renames a folder.',
+      { id: { type: 'string', description: 'The folder.' }, name: { type: 'string', minLength: 1 } },
+      (a) => {
+        if (!a.name?.trim()) throw new Error('rename_folder takes name.')
+        const folder = thing(a.id, 'folder')
+        return change({ type: 'rename', id: folder.id, name: a.name }, `Renamed ${labelled(folder)} to ${a.name.trim()}.`)
+      },
+      ['id', 'name'],
+    ),
+    tool(
+      'move_icon',
+      'Moves an icon or a folder to the dock, to a Home, or an icon into a folder or out of one; in the dock or a folder, before another there, else last.',
+      {
+        id: { type: 'string', description: 'The icon or folder.' },
+        to: { type: 'string', description: '"dock", "home", or the id of a folder.' },
+        workspace: { ...workspace, description: 'The workspace whose Home it goes to, counted from 1: the one shown when not given.' },
+        before: { type: 'string', description: 'The id of the one it goes before.' },
+      },
+      (a) => {
+        const what = thing(a.id)
+        const to: Container =
+          a.to === 'dock'
+            ? { dock: true }
+            : a.to === 'home'
+              ? { workspace: a.workspace === undefined ? shown().key : keyAt(store.getState(), index(a, true)) }
+              : { folder: thing(a.to, 'folder').id }
+        const where = a.to === 'dock' ? 'the dock' : a.to === 'home' ? 'Home' : labelled(thing(a.to))
+        return change({ type: 'move', id: what.id, to, ...(a.before !== undefined && { at: { before: thing(a.before).id } }) }, `Moved ${labelled(what)} to ${where}.`)
+      },
+      ['id', 'to'],
+    ),
+    tool('remove_icon', 'Removes an icon from Home, the dock or its folder. The app stays listed.', { id: { type: 'string', description: 'The icon.' } }, (a) => {
+      const icon = thing(a.id, 'icon'),
+        from = standsIn(store.getState().visible, icon.id)
+      return change({ type: 'remove', id: icon.id }, `Removed ${labelled(icon)} from ${from && 'dock' in from ? 'the dock' : 'Home'}.`)
+    }, ['id']),
     tool('show_overview', 'Spreads out every window of the workspace.', {}, () => {
       store.getState().setOverview(true)
       if (!store.getState().overview) throw new Error('The overview is not drawn on a phone.')

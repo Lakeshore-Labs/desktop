@@ -128,6 +128,7 @@ export function Desktop(given: {
         ownShells: p.ownShells !== false,
         themes: () => now.current.themes ?? [],
         wallpapers: () => now.current.wallpapers,
+        folders: () => now.current.folder !== null,
         call: (entry, args) => now.current.call?.(entry, args),
       },
       registration.signal,
