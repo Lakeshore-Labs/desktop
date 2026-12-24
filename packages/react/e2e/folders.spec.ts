@@ -307,6 +307,22 @@ test('where the host draws no folders, an icon of a saved one is put where it is
   expect(await inside(page)).toEqual(['chat', 'books'])
 })
 
+test('a name being typed is kept when the page closes; one left empty is the one it had', async ({ page }) => {
+  await desktop(page, [folder(['notes', 'chat'], 2)])
+  const name = () => page.evaluate(() => (window as unknown as { store: { getState(): { doc: { workspaces: { home: { name?: string }[] }[] } } } }).store.getState().doc.workspaces[0].home[0].name)
+  await page.locator('[data-folder]').click()
+  const field = page.getByLabel('Folder name')
+  await field.fill('Reading')
+  expect(await name()).toBe('Reading')
+  await field.press('Enter')
+  await field.focus()
+  await page.keyboard.press('End')
+  for (let i = 0; i < 'Reading'.length; i++) await page.keyboard.press('Backspace')
+  await expect(field).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect.poll(name).toBe('Reading')
+})
+
 test('an app dropped on its own other icon makes no folder of the two', async ({ page }) => {
   await desktop(page, [icon('notes', 2)], [{ ...icon('notes'), id: 'docked' }])
   await drag(page, await tile(page, 'docked', 'dock'), await tile(page, 'notes'))
