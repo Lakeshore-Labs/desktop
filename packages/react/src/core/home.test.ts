@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseDocument, roundTrips, type Card, type Document, type Icon } from './document.ts'
-import { findThing, reduceHome, type HomeAction } from './home.ts'
+import { parseDocument, roundTrips, visibleOf, type Card, type Document, type Folder, type Icon } from './document.ts'
+import { findThing, reduceHome, standsIn, thingsIn, type HomeAction } from './home.ts'
 
 const all = () => true
 const icon = (id: string, more: Partial<Icon> = {}): Icon => ({ kind: 'icon', id, entry: id, ...more })
 const card = (id: string, more: Partial<Card> = {}): Card => ({ kind: 'card', id, item: { address: `https://${id}.example/` }, ...more })
-const doc = (dock: Icon[], ...homes: (Icon | Card)[][]): Document => ({
+const doc = (dock: (Icon | Folder)[], ...homes: (Icon | Card | Folder)[][]): Document => ({
   skin: {},
   dock,
   workspaces: homes.map((home, i) => ({ id: `w${i + 1}`, open: [], home })),
@@ -97,4 +97,95 @@ test('placing and reporting change only what differs', () => {
   assert.equal((findThing(act(d, { type: 'card', id: 'c', title: 'T' })!.doc, 'c')!.thing as Card).title, 'T')
   assert.equal(act(act(d, { type: 'card', id: 'c', title: 'T' })!.doc, { type: 'card', id: 'c', title: 'T' }), undefined)
   assert.equal(act(d, { type: 'card', id: 'a', title: 'T' }), undefined)
+})
+
+const folder = (id: string, items: Icon[], more: Partial<Folder> = {}): Folder => ({ kind: 'folder', id, name: 'Folder', items, ...more })
+const inside = (d: Document | undefined, id: string) => (thingsIn(d!, { folder: id }) ?? []).map((t) => t.id)
+
+test('an icon put on another makes a folder in its place, on Home and in the dock; the next goes in it, last', () => {
+  const at = { desktop: cell(3, 1) }
+  const d = doc([icon('x'), icon('y')], [icon('a', { cells: at }), icon('b', { cells: { desktop: cell(0, 0) } }), icon('c')])
+  const made = act(d, { type: 'group', icon: 'b', onto: 'a', folder: 'f', name: 'Work' })!
+  assert.equal(made.id, 'f')
+  assert.deepEqual(made.doc.workspaces[0].home, [folder('f', [icon('a'), icon('b')], { name: 'Work', cells: at }), icon('c')])
+  assert.ok(roundTrips(made.doc))
+  const more = act(made.doc, { type: 'group', icon: 'c', onto: 'f' })!
+  assert.deepEqual(inside(more.doc, 'f'), ['a', 'b', 'c'])
+  // From the dock, one dropped on the dock's last: its place in the row.
+  const docked = act(more.doc, { type: 'group', icon: 'x', onto: 'y', folder: 'g' })!
+  assert.deepEqual(docked.doc.dock, [folder('g', [icon('y'), icon('x')])])
+  assert.ok(roundTrips(docked.doc))
+})
+
+test('a new icon is put in a folder too; one of what is there already adds none', () => {
+  const d = doc([], [icon('a'), icon('b')])
+  const made = act(d, { type: 'group', icon: icon('n', { entry: 'new' }), onto: 'a', folder: 'f' })!
+  assert.deepEqual(inside(made.doc, 'f'), ['a', 'n'])
+  assert.equal(act(made.doc, { type: 'group', icon: icon('m', { entry: 'new' }), onto: 'f' })!.doc, made.doc)
+  assert.equal(act(d, { type: 'group', icon: icon('m', { entry: 'a' }), onto: 'a', folder: 'f' }), undefined)
+  assert.deepEqual(act(made.doc, { type: 'add', to: { workspace: 'w1' }, thing: icon('m', { entry: 'new' }) }), { doc: made.doc, id: 'n' })
+})
+
+test('what may not be grouped is not: a card, a folder, itself, onto an icon in a folder, or without a new id', () => {
+  const d = doc([], [icon('a'), icon('b'), card('c'), folder('f', [icon('i'), icon('j')])])
+  for (const [from, onto] of [['c', 'a'], ['a', 'c'], ['f', 'a'], ['a', 'a'], ['a', 'i'], ['i', 'f'], ['a', 'none'], ['none', 'a']])
+    assert.equal(act(d, { type: 'group', icon: from, onto, folder: 'n' }), undefined, `${from} onto ${onto}`)
+  assert.equal(act(d, { type: 'group', icon: 'a', onto: 'b' }), undefined)
+  assert.equal(act(d, { type: 'group', icon: 'a', onto: 'b', folder: 'c' }), undefined)
+  assert.equal(act(d, { type: 'move', id: 'f', to: { folder: 'f' } }), undefined)
+  assert.equal(act(d, { type: 'move', id: 'c', to: { folder: 'f' } }), undefined)
+})
+
+test('a folder left with one icon is that icon, where the folder was', () => {
+  const at = { desktop: cell(3, 1) }
+  const d = doc([icon('x'), folder('g', [icon('p'), icon('q')])], [folder('f', [icon('a'), icon('b')], { cells: at })])
+  const out = act(d, { type: 'move', id: 'a', to: { workspace: 'w1' }, at: { bp: 'desktop', cell: cell(0, 0) } })!
+  assert.deepEqual(out.doc.workspaces[0].home, [icon('b', { cells: at }), icon('a', { cells: { desktop: cell(0, 0) } })])
+  assert.deepEqual(act(d, { type: 'remove', id: 'p' })!.doc.dock, [icon('x'), icon('q')])
+  assert.deepEqual(act(d, { type: 'group', icon: 'p', onto: 'x', folder: 'n' })!.doc.dock, [folder('n', [icon('x'), icon('p')]), icon('q')])
+  for (const { doc } of [out]) assert.ok(roundTrips(doc))
+})
+
+test('icons that are not shown stay in their folder and keep it one; a folder of none shown is not shown', () => {
+  const listed = (e: string) => e !== 'h' && e !== 'k'
+  const d = doc([], [folder('f', [icon('a'), icon('b'), icon('h')]), folder('g', [icon('h2', { entry: 'h' }), icon('k')])])
+  const out = act(d, { type: 'move', id: 'a', to: { dock: true } }, listed)!
+  assert.deepEqual(inside(out.doc, 'f'), ['b', 'h'])
+  const seen = visibleOf(listed).document(out.doc)
+  assert.deepEqual(seen.workspaces[0].home, [folder('f', [icon('b')])])
+  assert.equal(act(d, { type: 'ungroup', id: 'g' }, listed), undefined)
+  assert.equal(act(d, { type: 'move', id: 'h', to: { dock: true } }, listed), undefined)
+})
+
+test('in a folder icons take another order; a folder moves whole, is renamed and ungrouped', () => {
+  const at = { desktop: cell(2, 2) }
+  const d = doc([icon('x')], [folder('f', [icon('a'), icon('b'), icon('c')], { cells: at })], [])
+  assert.deepEqual(inside(act(d, { type: 'move', id: 'c', to: { folder: 'f' }, at: { before: 'a' } })!.doc, 'f'), ['c', 'a', 'b'])
+  assert.equal(act(d, { type: 'move', id: 'c', to: { folder: 'f' } }), undefined)
+  const docked = act(d, { type: 'move', id: 'f', to: { dock: true }, at: { before: 'x' } })!
+  assert.deepEqual(docked.doc.dock, [folder('f', [icon('a'), icon('b'), icon('c')]), icon('x')])
+  assert.deepEqual(dockOf(act(docked.doc, { type: 'ungroup', id: 'f' })!.doc), ['a', 'b', 'c', 'x'])
+  assert.deepEqual(act(d, { type: 'ungroup', id: 'f' })!.doc.workspaces[0].home, [icon('a', { cells: at }), icon('b'), icon('c')])
+  assert.deepEqual(homeOf(act(d, { type: 'move', id: 'f', to: { workspace: 'w2' } })!.doc, 1), ['f'])
+  const named = act(d, { type: 'rename', id: 'f', name: ' Work ' })!
+  assert.equal((named.doc.workspaces[0].home[0] as Folder).name, 'Work')
+  assert.equal(act(named.doc, { type: 'rename', id: 'f', name: 'Work' }), undefined)
+  assert.equal(act(d, { type: 'rename', id: 'f', name: '  ' }), undefined)
+  assert.deepEqual(standsIn(docked.doc, 'a'), { dock: true })
+})
+
+test('a folder saved broken is mended: an icon of an id taken, or broken, goes, and one alone is an icon', () => {
+  const saved = doc([icon('x')], [folder('f', [icon('a'), icon('x')], { cells: { desktop: cell(1, 1) } }), folder('g', [icon('b'), icon('c'), icon('a')])])
+  const { doc: d } = parseDocument(saved)
+  assert.deepEqual(d!.workspaces[0].home, [icon('a', { cells: { desktop: cell(1, 1) } }), folder('g', [icon('b'), icon('c')])])
+  const broken = parseDocument(doc([], [icon('z'), folder('g', [icon('b'), icon('c'), { kind: 'icon', id: 'bad' }])])).doc!
+  assert.deepEqual(homeOf(broken)![0], 'z')
+  assert.deepEqual(inside(broken, 'g'), ['b', 'c'])
+})
+
+test('a thing saved of no kind there is goes alone, and says so once', () => {
+  const { doc: d, dropped } = parseDocument(doc([], [icon('a'), { ...icon('b'), kind: 'gadget' } as never]))
+  assert.deepEqual(homeOf(d), ['a'])
+  assert.equal(dropped.length, 1)
+  assert.match(dropped[0].says, /^document\.workspaces\[0\]\.home\[1\]\.kind/)
 })

@@ -1,6 +1,6 @@
 import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { empty, type Action, type Document, type Workspace } from '../core/index.ts'
+import { empty, type Action, type Document, type Icon, type Workspace } from '../core/index.ts'
 import { createDesktopStore, keyAt, windowAt } from '../store.ts'
 import { connect } from './index.ts'
 import { memoryStorage } from '../test/memory-storage.ts'
@@ -32,7 +32,7 @@ test('stopping saves the last change without waiting for the debounce, once', ()
     stop = connect(store, storage)
   store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item } })
   stop()
-  assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.item), [item])
+  assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.kind !== 'folder' && i.item), [item])
   stop()
   store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item: { address: 'other' } } })
   assert.equal(storage.saved.length, 1)
@@ -203,7 +203,7 @@ test("an action on what is hidden is refused, however late; one on what is shown
   assert.deepEqual(store.getState().doc.workspaces[1].open, [])
   // An icon added is its entry's, with its own id; one of the same address but another entry is another icon.
   store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), 0) }, thing: { kind: 'icon', item: { address: 'x' } } })
-  const added = store.getState().doc.workspaces[0].home[1]
+  const added = store.getState().doc.workspaces[0].home[1] as Icon
   assert.equal(added.entry, undefined) // no listed entry owns 'x': a link
   store.getState().home({ type: 'remove', id: added.id })
   assert.deepEqual(store.getState().doc.workspaces[0].home, [{ kind: 'icon', id: 't', item: { address: 'x' }, entry: 'terminal' }])

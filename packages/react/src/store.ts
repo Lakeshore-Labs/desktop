@@ -26,7 +26,7 @@ import {
 } from './core/index.ts'
 import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
-import { findThing, reduceHome, type HomeAction } from './core/home.ts'
+import { findThing, standsIn, reduceHome, type HomeAction } from './core/home.ts'
 import { listedItem } from './listed.ts'
 import { shallow as shallowEqual } from 'zustand/shallow'
 import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
@@ -156,10 +156,9 @@ const sameEntry = (a: Entry, b: Entry) => {
 
 // Whether a window, card or icon of the document, open, closed or kept, has the id.
 const taken = (doc: Document, id: string) =>
-  !!doc.dock?.some((i) => i.id === id) ||
+  !!findThing(doc, id) ||
   doc.workspaces.some(
     (w) =>
-      w.home.some((t) => t.id === id) ||
       [...w.open, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
   )
 
@@ -297,8 +296,12 @@ export function createDesktopStore({
         return
       }
       const { doc, next, capture, listed } = get()
-      if (a.type === 'add') {
-        const { thing } = a
+      if (a.type === 'group') {
+        if (a.folder !== undefined && taken(doc, a.folder)) return
+        a.folder ??= newId()
+      }
+      const thing = a.type === 'add' ? a.thing : a.type === 'group' && typeof a.icon !== 'string' ? a.icon : undefined
+      if (thing) {
         if (thing.id !== undefined && taken(doc, thing.id)) return
         thing.id ??= newId()
         const owner = thing.item && thing.entry === undefined ? capture(thing.item) : undefined
@@ -317,7 +320,7 @@ export function createDesktopStore({
         if (!roundTrips(done.doc)) return
         set({ ...documented(done.doc, next), shown: kept(get().shown, doc, done.doc) })
       }
-      const at = findThing(done.doc, done.id)?.in
+      const at = standsIn(done.doc, done.id)
       return { id: done.id, ...(at && 'workspace' in at && { workspace: at.workspace }) }
     },
     preview(key, given) {

@@ -26,6 +26,24 @@ const at = (pointer: string): string[] =>
     .map((s) => decodeURIComponent(s).replaceAll('~1', '/').replaceAll('~0', '~')) // the URI fragment form of a JSON Pointer
 const named = (name: string, path: Path) => name + path.map((k) => (typeof k === 'number' ? `[${k}]` : `.${k}`)).join('')
 
+// A value that may be one of several things (`anyOf`), told apart by its `kind`: only the faults of the kind it says it is.
+// One of no kind there is has that as its one fault.
+type Found = { keyword: string; keywordLocation: string; instanceLocation: string; error: string }
+function ofItsKind(errors: Found[]): Found[] {
+  const others = errors.flatMap((e) => {
+    const branch = e.keyword === 'const' && e.instanceLocation.endsWith('/kind') && /^(.*\/anyOf)\/\d+\//.exec(e.keywordLocation)
+    return branch ? [{ e, any: branch[1], branch: branch[0], value: e.instanceLocation.slice(0, -'/kind'.length) }] : []
+  })
+  const under = (e: Found, rule: string, value: string) =>
+    e.keywordLocation.startsWith(rule) && (e.instanceLocation === value || e.instanceLocation.startsWith(`${value}/`))
+  const kept = errors.filter((e) => !others.some((o) => under(e, o.branch, o.value)))
+  const none = others.filter(
+    (o, i) =>
+      !kept.some((e) => under(e, `${o.any}/`, o.value)) && others.findIndex((x) => x.any === o.any && x.value === o.value) === i,
+  )
+  return [...kept, ...none.map((o) => o.e)]
+}
+
 /** The faults of `value` against `schema`, named from `name`. */
 export function faultsOf(schema: object, value: unknown, name: string): Fault[] {
   const root = schema as Schema
@@ -54,9 +72,8 @@ export function faultsOf(schema: object, value: unknown, name: string): Fault[] 
     }
     return { path, entry, v }
   }
-  return validatorOf(schema)
-    .validate(json)
-    .errors.filter((e) => !summary.has(e.keyword))
+  return ofItsKind(validatorOf(schema).validate(json).errors)
+    .filter((e) => !summary.has(e.keyword))
     .flatMap((e) => {
       // A field missing is a fault at that field, as one holding the wrong thing is.
       const missing = e.keyword === 'required' ? /required property "(.*)"/.exec(e.error)?.[1] : undefined

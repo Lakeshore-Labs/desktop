@@ -160,7 +160,7 @@ test('a save that failed is made again by the next save, as nothing was stored',
     stop()
     for (let i = 0; i < 5; i++) await Promise.resolve()
     console.error = was
-    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.item?.address), ['notes'])
+    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.kind !== 'folder' && i.item?.address), ['notes'])
   } finally {
     mock.timers.reset()
   }
@@ -217,7 +217,7 @@ test('an edit a host makes as a document arrives is saved, whenever the host sub
     storage.change!({ ...first, skin: { wallpaper: 'ember' } })
     mock.timers.tick(1000)
     stop()
-    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.item?.address), ['notes'])
+    assert.deepEqual(storage.saved.at(-1)?.workspaces[0].home.map((i) => i.kind !== 'folder' && i.item?.address), ['notes'])
   } finally {
     mock.timers.reset()
   }

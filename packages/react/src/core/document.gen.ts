@@ -1,12 +1,19 @@
 // Generated from document.schema.json by gen.ts. Never edited by hand: change the schema and run `pnpm gen`.
 
 /**
+ * What may stand in the dock, told apart by its kind.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "dockThing".
+ */
+export type DockThing = Icon | Folder
+/**
  * What may stand on Home, told apart by its kind.
  *
  * This interface was referenced by `Document`'s JSON-Schema
  * via the `definition` "homeThing".
  */
-export type HomeThing = Icon | Card
+export type HomeThing = Icon | Card | Folder
 /**
  * The screen sizes a place is kept for.
  *
@@ -21,9 +28,9 @@ export type Bp = 'desktop' | 'phone'
 export interface Document {
   skin: Skin
   /**
-   * The dock's icons, first to last: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
+   * The dock's icons and folders, first to last: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
    */
-  dock?: Icon[]
+  dock?: DockThing[]
   /**
    * The row, first to last; ten at most.
    *
@@ -107,6 +114,25 @@ export interface Size {
   h: number
 }
 /**
+ * Icons kept together under a name, on Home or in the dock. It holds at least two: one left with fewer, those not shown counted, is that icon again, in its place.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "folder".
+ */
+export interface Folder {
+  kind: 'folder'
+  /**
+   * Its own, unique in the document.
+   */
+  id: string
+  name: string
+  /**
+   * Its icons, first to last. None is a folder.
+   */
+  items: Icon[]
+  cells?: Cells
+}
+/**
  * One workspace: its name, its open items in depth order, the last in front, and what stands on its Home.
  *
  * This interface was referenced by `Document`'s JSON-Schema
@@ -130,7 +156,7 @@ export interface Workspace {
    */
   closed?: Open[]
   /**
-   * What stands on the workspace's grid: icons and cards.
+   * What stands on the workspace's grid: icons, folders and cards.
    */
   home: HomeThing[]
   /**

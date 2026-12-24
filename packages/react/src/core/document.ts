@@ -1,7 +1,7 @@
 // The desktop's document: the skin and a row of workspaces, each with its open items and what stands on its Home. Its types are generated
 // from document.schema.json, the one declaration of its shape; here its loading (`parseDocument`, `roundTrips`), what of it is
 // shown for the entries listed (`visibleWorkspace`), and the rules every part compares and orders its items by.
-import type { Bp, Document, Item, Open, Workspace } from './document.gen.ts'
+import type { Bp, Document, Folder, HomeThing, Icon, Item, Open, Workspace } from './document.gen.ts'
 import schema from './document.schema.json' with { type: 'json' }
 import { faultsOf, type Fault, type Path } from './schema.ts'
 export type {
@@ -20,6 +20,8 @@ export type {
   WindowColumn,
   Place,
   Card,
+  DockThing,
+  Folder,
   HomeThing,
 } from './document.gen.ts'
 export type { Fault } from './schema.ts'
@@ -108,8 +110,8 @@ function validSlots(doc: Document): Document {
   const named = new Set<string>()
   const kept = doc.workspaces.filter((ws) => !named.has(ws.id) && !!named.add(ws.id))
   // What is open, and the icons, first across the whole document; then the history, whose ids none of those may have.
-  const dock = doc.dock?.filter(first)
-  const live = kept.map((ws) => ({ open: ws.open.filter(first), home: ws.home.filter(first) }))
+  const dock = doc.dock && tidy(doc.dock, first)
+  const live = kept.map((ws) => ({ open: ws.open.filter(first), home: tidy(ws.home, first) }))
   const history = new Map<string, number>()
   // A place's id is one place's in the whole document, and no window's, card's or icon's: an arrangement with one taken
   // goes, as one broken does, its windows kept.
@@ -138,15 +140,42 @@ function validSlots(doc: Document): Document {
       previous = listOf(ws.previous)
     const same =
       open.length === ws.open.length &&
-      home.length === ws.home.length &&
+      home === ws.home &&
       closed?.length === ws.closed?.length &&
       previous?.length === ws.previous?.length
     return withoutStaleOccupants(same ? ws : { ...ws, open, home, ...(closed && { closed }), ...(previous && { previous }) })
   }).map(withUniquePlaceIds) // once every window's, icon's, history's and workspace's id is known
-  return dock?.length !== doc.dock?.length || workspaces.length !== doc.workspaces.length || workspaces.some((w, i) => w !== doc.workspaces[i])
+  return dock !== doc.dock || workspaces.length !== doc.workspaces.length || workspaces.some((w, i) => w !== doc.workspaces[i])
     ? { ...doc, workspaces, ...(dock && { dock }) }
     : doc
 }
+/** A folder with the icons given in place of its own: itself with two or more, else the one left in its place, else nothing. */
+export const refilled = (f: Folder, items: Icon[]): (Folder | Icon)[] =>
+  items.length > 1 ? [{ ...f, items }] : items.map((i) => (f.cells ? { ...i, cells: f.cells } : i))
+
+// A list of what stands somewhere, each thing and each icon in a folder kept where its id came first; the list itself where all are.
+function tidy<T extends HomeThing>(things: T[], first: (t: { id: string }) => boolean): T[] {
+  const kept = things.flatMap((t): T[] => {
+    if (!first(t)) return []
+    if (t.kind !== 'folder') return [t]
+    const items = t.items.filter(first)
+    return items.length > 1 && items.length === t.items.length ? [t] : (refilled(t, items) as T[])
+  })
+  return kept.length === things.length && kept.every((t, i) => t === things[i]) ? things : kept
+}
+
+/** What is shown of a list: the icons and cards of an entry listed and those of none, and a folder with those of its
+ * icons, while it has any. The list itself where nothing is left out. */
+export function shownThings<T extends HomeThing>(things: T[], listed: (entry: string) => boolean): T[] {
+  const shown = (t: { entry?: string }) => t.entry === undefined || listed(t.entry)
+  const kept = things.flatMap((t): T[] => {
+    if (t.kind !== 'folder') return shown(t) ? [t] : []
+    const items = t.items.filter(shown)
+    return items.length === t.items.length ? [t] : items.length ? [{ ...t, items }] : []
+  })
+  return kept.length === things.length && kept.every((t, i) => t === things[i]) ? things : kept
+}
+
 // The workspace with every place whose window it does not hold, or that holds one another place holds, left empty.
 function withoutStaleOccupants(ws: Workspace): Workspace {
   const available = new Set(ws.open.filter((o) => o.mode === 'window').map((o) => o.id))
@@ -168,11 +197,11 @@ function withoutStaleOccupants(ws: Workspace): Workspace {
  * arrangement shown, its place empty, as a closed window's is. The workspace itself where nothing is left out. */
 export function visibleWorkspace(ws: Workspace, listed: (entry: string) => boolean): Workspace {
   const shown = (of: { entry?: string }) => of.entry === undefined || listed(of.entry)
-  const home = ws.home.filter(shown),
+  const home = shownThings(ws.home, listed),
     open = ws.open.filter(shown),
     closed = ws.closed?.filter(shown),
     previous = ws.previous?.filter(shown)
-  return home.length === ws.home.length &&
+  return home === ws.home &&
     open.length === ws.open.length &&
     closed?.length === ws.closed?.length &&
     previous?.length === ws.previous?.length
@@ -195,9 +224,9 @@ export function visibleOf(listed: (entry: string) => boolean) {
     if (!v) {
       // The dock's icons of a listed entry and its links, and each workspace as it is shown.
       const shown = doc.workspaces.map(workspace),
-        dock = doc.dock?.filter((i) => i.entry === undefined || listed(i.entry))
+        dock = doc.dock && shownThings(doc.dock, listed)
       v =
-        shown.every((w, i) => w === doc.workspaces[i]) && dock?.length === doc.dock?.length
+        shown.every((w, i) => w === doc.workspaces[i]) && dock === doc.dock
           ? doc
           : { ...doc, workspaces: shown, ...(dock && { dock }) }
       documents.set(doc, v)
