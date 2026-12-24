@@ -2,7 +2,7 @@
 import { view } from './view.ts'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Plus, Search, Trash2, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle, useReturnFocus } from './ui/dialog.tsx'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from './ui/alert-dialog.tsx'
 import { Button } from './ui/button.tsx'
@@ -23,7 +23,11 @@ import { insetsFor } from './shell.ts'
 import { HomeContext } from './home.tsx'
 import { useDesktop, useNarrow, keyAt } from './store.ts'
 
-const button = 'desktop-tool'
+// A finger's size, and the round ones of a dialog's corner.
+const big = 'h-11 rounded-xl px-4',
+  // Of the text's own colour, so it is seen on any theme's surface.
+  tint = 'bg-foreground/[.07] text-foreground hover:bg-foreground/[.12]',
+  round = 'size-11 rounded-full bg-foreground/[.06] hover:bg-foreground/10'
 type Pick = 'open' | 'cards'
 const title = (mode: Pick) => (mode === 'cards' ? 'Add a card' : 'Apps')
 
@@ -38,20 +42,18 @@ export function EditBar({ done = true }: { done?: boolean }) {
         role="toolbar"
         aria-label="Edit Home"
         className="home-edit-controls"
-        style={narrow ? undefined : { top: insets.top + 8, left: insets.left + 16 }}
+        data-over-dock={narrow ? undefined : ''}
+        style={narrow ? undefined : { bottom: insets.bottom + 12 }}
       >
-        <button
-          type="button"
-          aria-label="Add card"
-          className={`${button} desktop-round glass`}
-          onClick={() => setCards(true)}
-        >
-          <Plus aria-hidden className="size-5" />
-        </button>
+        <Button variant="ghost" className={big} onClick={() => setCards(true)}>
+          <Plus aria-hidden />
+          Add card
+        </Button>
         {done && (
-          <button type="button" className={`${button} glass`} onClick={() => store.getState().setEditing(false)}>
+          <Button className={big} onClick={() => store.getState().setEditing(false)}>
+            <Check aria-hidden />
             Done
-          </button>
+          </Button>
         )}
       </div>
       {cards && <AppPicker mode="cards" close={() => setCards(false)} />}
@@ -99,7 +101,8 @@ export function AppPicker({
     close()
   }
   const search = (
-    <div className="shrink-0 px-5 pb-5">
+    <div className="relative mx-5 mb-5 shrink-0">
+      <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         aria-label="Find apps"
         placeholder="Search apps"
@@ -182,14 +185,9 @@ export function AppPicker({
           <header className="flex shrink-0 items-center gap-2 px-5 pb-3 pt-4">
             <DialogTitle className="flex-1 text-xl font-semibold">{title(mode)}</DialogTitle>
             {!narrow && (
-              <button
-                type="button"
-                aria-label="Close apps"
-                className={`${button} desktop-round shrink-0`}
-                onClick={close}
-              >
-                <X aria-hidden className="size-5" />
-              </button>
+              <Button variant="ghost" aria-label="Close apps" className={round} onClick={close}>
+                <X aria-hidden />
+              </Button>
             )}
           </header>
         )}
@@ -218,34 +216,30 @@ export function AppPicker({
               ))}
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="-mx-2 flex flex-col gap-1">
               {apps.map((l) => {
                 const item = { address: l.address },
                   added = ws.home.some((t) => sameThing(t, { kind: 'card', item, entry: l.id }))
                 return (
                   <section key={l.id} className="desktop-app-row">
-                    <div className="flex items-center gap-3">
-                      <Tile {...l} size="size-12" />
-                      <span className="min-w-0 flex-1 font-semibold">{l.name}</span>
-                    </div>
-                    <div className="mt-2 flex flex-col gap-1">
-                      <button
-                        type="button"
-                        disabled={added}
-                        aria-label={`Add ${l.name} card`}
-                        className={`${button} justify-between text-left`}
-                        onClick={() => card(item, l.id)}
-                      >
-                        <span>{l.name}</span>
-                        <span>{added ? 'Added' : <Plus aria-hidden className="size-4" />}</span>
-                      </button>
-                    </div>
+                    <Tile {...l} size="size-11" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{l.name}</span>
+                    <Button
+                      variant="ghost"
+                      disabled={added}
+                      aria-label={`Add ${l.name} card`}
+                      className={added ? big : `${big} ${tint}`}
+                      onClick={() => card(item, l.id)}
+                    >
+                      {added ? <Check aria-hidden /> : <Plus aria-hidden />}
+                      {added ? 'Added' : 'Add'}
+                    </Button>
                   </section>
                 )
               })}
             </div>
           )}
-          {!apps.length && <p className="py-8 text-center text-sm text-white/70">No apps found.</p>}
+          {!apps.length && <p className="py-8 text-center text-sm text-muted-foreground">No apps found.</p>}
         </div>
         {narrow && search}
       </DialogContent>
@@ -288,11 +282,12 @@ export function Workspaces({ close }: { close(): void }) {
       >
         <header className="flex items-center gap-2">
           <DialogTitle className="flex-1 text-xl font-semibold">Workspaces</DialogTitle>
-          <button type="button" aria-label="Close workspaces" className={`${button} desktop-round`} onClick={close}>
-            <X aria-hidden className="size-5" />
-          </button>
+          <Button variant="ghost" aria-label="Close workspaces" className={round} onClick={close}>
+            <X aria-hidden />
+          </Button>
         </header>
-        <div className="flex gap-3 overflow-x-auto py-2">
+        {/* Room at the edges for the ring of the one shown. */}
+        <div className="-mx-2 flex gap-4 overflow-x-auto px-2 py-2">
           {doc.workspaces.map((w, n) => (
             <button
               key={w.id}
@@ -323,7 +318,7 @@ export function Workspaces({ close }: { close(): void }) {
                     .filter((t) => t.kind === 'card')
                     .slice(0, 2)
                     .map((o) => (
-                      <span key={o.id} className="col-span-3 h-9 rounded-md bg-white/25" />
+                      <span key={o.id} className="col-span-3 h-9 rounded-md bg-white/30" />
                     ))}
                 </span>
               </span>
@@ -334,6 +329,7 @@ export function Workspaces({ close }: { close(): void }) {
             <button
               type="button"
               aria-label="Add workspace"
+              data-add
               className="desktop-workspace"
               onClick={() => {
                 const n = doc.workspaces.length
@@ -342,16 +338,16 @@ export function Workspaces({ close }: { close(): void }) {
                 setRemoving(undefined)
               }}
             >
-              <span className="desktop-workspace-picture grid place-items-center border border-dashed border-white/30 text-3xl">
-                <Plus aria-hidden className="size-8" />
+              <span data-new className="desktop-workspace-picture">
+                <Plus aria-hidden className="size-6" />
               </span>
-              <span className="block pt-2 text-xs">New workspace</span>
+              <span className="block pt-2 text-xs font-medium text-muted-foreground">New workspace</span>
             </button>
           )}
         </div>
         {ws && (
           <>
-            <label className="flex flex-col gap-2 text-xs text-white/70">
+            <label className="flex flex-col gap-2 text-xs font-medium text-muted-foreground">
               Workspace name
               <Input
                 aria-label="Workspace name"
@@ -366,55 +362,49 @@ export function Workspaces({ close }: { close(): void }) {
                 }
               />
             </label>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={shown === 0}
-                className={`${button} flex-1`}
-                onClick={() => move(shown - 1)}
-              >
-                Move left
-              </button>
-              <button
-                type="button"
-                disabled={shown === doc.workspaces.length - 1}
-                className={`${button} flex-1`}
-                onClick={() => move(shown + 1)}
-              >
-                Move right
-              </button>
-            </div>
+            {/* The only workspace is neither moved nor removed: there is nowhere for it, or for what it holds, to go. */}
+            {doc.workspaces.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" disabled={shown === 0} className={`${big} ${tint}`} onClick={() => move(shown - 1)}>
+                  <ArrowLeft aria-hidden />
+                  Move left
+                </Button>
+                <Button variant="ghost" disabled={shown === doc.workspaces.length - 1} className={`${big} ${tint}`} onClick={() => move(shown + 1)}>
+                  Move right
+                  <ArrowRight aria-hidden />
+                </Button>
+                <Button
+                  variant="destructive"
+                  className={`${big} ml-auto max-sm:w-full`}
+                  onClick={() => {
+                    // Asked of the saved workspace: what a hidden entry left in it moves with the rest.
+                    const saved = store.getState().doc.workspaces[shown]
+                    if (saved.home.length || saved.windows.length || saved.closed?.length || saved.previous?.length) setRemoving(saved.id)
+                    else remove(saved.id)
+                  }}
+                >
+                  <Trash2 aria-hidden />
+                  Remove workspace
+                </Button>
+              </div>
+            )}
             {/* Asked in an alert dialog, which keeps the keyboard until it is answered; Escape or Cancel keeps the workspace. */}
             <AlertDialog open={!!askedName} onOpenChange={(v) => !v && setRemoving(undefined)}>
               <AlertDialogContent>
                 <AlertDialogTitle>Remove {askedName}?</AlertDialogTitle>
                 <AlertDialogDescription>Its windows, cards and icons move to the workspace beside it.</AlertDialogDescription>
-                <div className="flex justify-end gap-2">
+                <div className="mt-4 flex justify-end gap-2">
                   <AlertDialogCancel asChild>
-                    <Button variant="ghost">Cancel</Button>
+                    <Button variant="ghost" className={big}>Cancel</Button>
                   </AlertDialogCancel>
                   <AlertDialogAction asChild>
-                    <Button variant="destructive" onClick={() => removing && remove(removing)}>
+                    <Button variant="destructive" className={big} onClick={() => removing && remove(removing)}>
                       Remove workspace
                     </Button>
                   </AlertDialogAction>
                 </div>
               </AlertDialogContent>
             </AlertDialog>
-            <button
-                type="button"
-                // The only workspace is not removed: there is nowhere for what it holds to go.
-                disabled={doc.workspaces.length < 2}
-                className={`${button} text-white/65`}
-                onClick={() => {
-                  // Asked of the saved workspace: what a hidden entry left in it moves with the rest.
-                  const saved = store.getState().doc.workspaces[shown]
-                  if (saved.home.length || saved.windows.length || saved.closed?.length || saved.previous?.length) setRemoving(saved.id)
-                  else remove(saved.id)
-                }}
-              >
-                Remove workspace
-              </button>
           </>
         )}
       </DialogContent>
