@@ -811,9 +811,11 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   const { entries: shelved, folders, inside: within, enter } = useShelves(query)
   // The highlighted entry: a folder's first as it opens, and the folder as it is left.
   const [chosen, choose] = useState(''),
-    input = useRef<HTMLInputElement>(null)
+    input = useRef<HTMLInputElement>(null),
+    left = useRef<string>(undefined)
   const leave = () => {
     if (within === undefined) return
+    left.current = within
     enter(undefined)
     choose(folderId(within))
     input.current?.focus()
@@ -821,7 +823,8 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
   // Each list from its top, but for the folder just left, which is brought into view.
   useLayoutEffect(() => {
     grid.current!.scrollTop = 0
-    if (within === undefined) grid.current!.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+    if (within === undefined && left.current !== undefined)
+      grid.current!.querySelector(`[data-launcher-folder=${CSS.escape(left.current)}]`)?.scrollIntoView({ block: 'nearest' })
   }, [within])
   const open = useOpen()
   const portal = useContext(PortalContext) ?? view.el
