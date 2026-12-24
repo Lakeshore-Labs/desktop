@@ -1,6 +1,13 @@
 // Generated from document.schema.json by gen.ts. Never edited by hand: change the schema and run `pnpm gen`.
 
 /**
+ * What may stand on Home, told apart by its kind.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "homeThing".
+ */
+export type HomeThing = Icon | Card
+/**
  * The screen sizes a place is kept for.
  *
  * This interface was referenced by `Document`'s JSON-Schema
@@ -17,6 +24,10 @@ export interface Document {
    * The listed entries pinned to the dock, by id: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
    */
   pinned?: string[]
+  /**
+   * The dock's icons, first to last: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops.
+   */
+  dock?: Icon[]
   /**
    * The row, first to last; ten at most.
    *
@@ -45,6 +56,61 @@ export interface Skin {
   [k: string]: string
 }
 /**
+ * An icon on Home or in the dock. With an entry alone it is that app itself, opened at the entry's address as the host gives it now; with an item it is a file or a link, of the entry that owns its address where one does.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "icon".
+ */
+export interface Icon {
+  kind: 'icon'
+  /**
+   * Its own, unique in the document: what every action on it names.
+   */
+  id: string
+  /**
+   * The id of the host's entry it is of.
+   */
+  entry?: string
+  item?: Item
+  cells?: Cells
+}
+/**
+ * What a window, a card or an icon opens: an address, and a name and an icon of its own where no listed entry describes it, as a bookmark keeps them. How it is drawn is not kept: the address's scheme chooses the renderer when it is opened.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "item".
+ */
+export interface Item {
+  address: string
+  name?: string
+  /**
+   * The address of an image.
+   */
+  icon?: string
+}
+/**
+ * A place per screen size.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "cells".
+ */
+export interface Cells {
+  desktop?: Size
+  phone?: Size
+}
+/**
+ * A place on the grid, or a size waiting for one when it has no x and y.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "size".
+ */
+export interface Size {
+  x?: number
+  y?: number
+  w: number
+  h: number
+}
+/**
  * One workspace: its name, its open items in depth order, the last in front, and its icons.
  *
  * This interface was referenced by `Document`'s JSON-Schema
@@ -67,7 +133,11 @@ export interface Workspace {
    * @maxItems 20
    */
   closed?: Open[]
-  icons: Icon[]
+  icons: OldIcon[]
+  /**
+   * What stands on the workspace's grid: icons and cards.
+   */
+  home?: HomeThing[]
   /**
    * The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order.
    */
@@ -123,20 +193,6 @@ export interface Open {
   cells?: Cells
 }
 /**
- * What a window, a card or an icon opens: an address, and a name and an icon of its own where no listed entry describes it, as a bookmark keeps them. How it is drawn is not kept: the address's scheme chooses the renderer when it is opened.
- *
- * This interface was referenced by `Document`'s JSON-Schema
- * via the `definition` "item".
- */
-export interface Item {
-  address: string
-  name?: string
-  /**
-   * The address of an image.
-   */
-  icon?: string
-}
-/**
  * A place and size in px.
  *
  * This interface was referenced by `Document`'s JSON-Schema
@@ -159,32 +215,10 @@ export interface Weight {
   h?: number
 }
 /**
- * A place per screen size.
- *
  * This interface was referenced by `Document`'s JSON-Schema
- * via the `definition` "cells".
+ * via the `definition` "oldIcon".
  */
-export interface Cells {
-  desktop?: Size
-  phone?: Size
-}
-/**
- * A place on the grid, or a size waiting for one when it has no x and y.
- *
- * This interface was referenced by `Document`'s JSON-Schema
- * via the `definition` "size".
- */
-export interface Size {
-  x?: number
-  y?: number
-  w: number
-  h: number
-}
-/**
- * This interface was referenced by `Document`'s JSON-Schema
- * via the `definition` "icon".
- */
-export interface Icon {
+export interface OldIcon {
   /**
    * The icon's own, as a window's: what every action on it names.
    */
@@ -194,6 +228,39 @@ export interface Icon {
    * The id of the host's entry the icon is of, as a window keeps the entry that opened it; none for a link.
    */
   entry?: string
+  cells?: Cells
+}
+/**
+ * An item drawn in place on a workspace's grid, with what its renderer keeps.
+ *
+ * This interface was referenced by `Document`'s JSON-Schema
+ * via the `definition` "card".
+ */
+export interface Card {
+  kind: 'card'
+  /**
+   * Its own, unique in the document.
+   */
+  id: string
+  /**
+   * The id of the host's entry that opened it, kept wherever its address goes.
+   */
+  entry?: string
+  item: Item
+  /**
+   * Content title reported by the renderer.
+   */
+  title?: string
+  /**
+   * Short content summary, such as a tab count.
+   */
+  detail?: string
+  /**
+   * Serializable state owned and validated by the renderer.
+   */
+  state?: {
+    [k: string]: unknown
+  }
   cells?: Cells
 }
 /**

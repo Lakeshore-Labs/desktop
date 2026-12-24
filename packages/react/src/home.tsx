@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.tsx'
-import { normalize, type Icon, type Item, type Open } from './core/index.ts'
+import { normalize, type OldIcon as Icon, type Item, type Open } from './core/index.ts'
 import { sameIcon, type Of } from './core/workspace.ts'
 import { entryOf, nameOf, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'

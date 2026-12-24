@@ -19,6 +19,9 @@ export type {
   Workspace,
   WindowColumn,
   Place,
+  Card,
+  HomeThing,
+  OldIcon,
 } from './document.gen.ts'
 export type { Fault } from './schema.ts'
 
@@ -88,7 +91,8 @@ function validSlots(doc: Document): Document {
   const named = new Set<string>()
   const kept = doc.workspaces.filter((ws) => !named.has(ws.id) && !!named.add(ws.id))
   // What is open, and the icons, first across the whole document; then the history, whose ids none of those may have.
-  const live = kept.map((ws) => ({ open: ws.open.filter(first), icons: ws.icons.filter(first) }))
+  const dock = doc.dock?.filter(first)
+  const live = kept.map((ws) => ({ open: ws.open.filter(first), icons: ws.icons.filter(first), home: ws.home?.filter(first) }))
   const history = new Map<string, number>()
   // A place's id is one place's in the whole document, and no window's, card's or icon's: an arrangement with one taken
   // goes, as one broken does, its windows kept.
@@ -104,7 +108,7 @@ function validSlots(doc: Document): Document {
     return rest
   }
   const workspaces = kept.map((ws, n) => {
-    const { open, icons } = live[n]
+    const { open, icons, home } = live[n]
     // A closed window may also be a previous one, the same window kept for both: each list is checked on its own, and
     // a window kept in one workspace's history is in no other's.
     const listOf = (list?: Open[]) => {
@@ -118,12 +122,13 @@ function validSlots(doc: Document): Document {
     const same =
       open.length === ws.open.length &&
       icons.length === ws.icons.length &&
+      home?.length === ws.home?.length &&
       closed?.length === ws.closed?.length &&
       previous?.length === ws.previous?.length
-    return withoutStaleOccupants(same ? ws : { ...ws, open, icons, ...(closed && { closed }), ...(previous && { previous }) })
+    return withoutStaleOccupants(same ? ws : { ...ws, open, icons, ...(home && { home }), ...(closed && { closed }), ...(previous && { previous }) })
   }).map(withUniquePlaceIds) // once every window's, icon's, history's and workspace's id is known
-  return workspaces.length !== doc.workspaces.length || workspaces.some((w, i) => w !== doc.workspaces[i])
-    ? { ...doc, workspaces }
+  return dock?.length !== doc.dock?.length || workspaces.length !== doc.workspaces.length || workspaces.some((w, i) => w !== doc.workspaces[i])
+    ? { ...doc, workspaces, ...(dock && { dock }) }
     : doc
 }
 // The workspace with every place whose window it does not hold, or that holds one another place holds, left empty.
@@ -148,15 +153,17 @@ function withoutStaleOccupants(ws: Workspace): Workspace {
 export function visibleWorkspace(ws: Workspace, listed: (entry: string) => boolean): Workspace {
   const shown = (of: { entry?: string }) => of.entry === undefined || listed(of.entry)
   const icons = ws.icons.filter(shown),
+    home = ws.home?.filter(shown),
     open = ws.open.filter(shown),
     closed = ws.closed?.filter(shown),
     previous = ws.previous?.filter(shown)
   return icons.length === ws.icons.length &&
+    home?.length === ws.home?.length &&
     open.length === ws.open.length &&
     closed?.length === ws.closed?.length &&
     previous?.length === ws.previous?.length
     ? ws
-    : withoutStaleOccupants({ ...ws, icons, open, ...(closed && { closed }), ...(previous && { previous }) })
+    : withoutStaleOccupants({ ...ws, icons, open, ...(home && { home }), ...(closed && { closed }), ...(previous && { previous }) })
 }
 
 /** What is shown of a document for one set of the host's entries, each workspace worked out once per saved one, so what
@@ -174,11 +181,12 @@ export function visibleOf(listed: (entry: string) => boolean) {
     if (!v) {
       // The dock's pins of a listed entry, and each workspace as it is shown.
       const shown = doc.workspaces.map(workspace),
-        pinned = doc.pinned?.filter(listed)
+        pinned = doc.pinned?.filter(listed),
+        dock = doc.dock?.filter((i) => i.entry === undefined || listed(i.entry))
       v =
-        shown.every((w, i) => w === doc.workspaces[i]) && pinned?.length === doc.pinned?.length
+        shown.every((w, i) => w === doc.workspaces[i]) && pinned?.length === doc.pinned?.length && dock?.length === doc.dock?.length
           ? doc
-          : { ...doc, workspaces: shown, ...(pinned && { pinned }) }
+          : { ...doc, workspaces: shown, ...(pinned && { pinned }), ...(dock && { dock }) }
       documents.set(doc, v)
     }
     return v
@@ -186,7 +194,7 @@ export function visibleOf(listed: (entry: string) => boolean) {
   return { document }
 }
 
-export const emptyWorkspace = (id: string): Workspace => ({ id, open: [], icons: [] })
+export const emptyWorkspace = (id: string): Workspace => ({ id, open: [], icons: [], home: [] })
 /** A document of one empty workspace. */
 export const empty: Document = { skin: {}, workspaces: [emptyWorkspace('1')] }
 

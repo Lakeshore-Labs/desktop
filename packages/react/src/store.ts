@@ -22,9 +22,11 @@ import {
   type Workspace,
   visibleWorkspace,
   newId,
+  normalize,
 } from './core/index.ts'
 import { moveToWorkspace, pin, unpin, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
+import { findThing, reduceHome, type HomeAction } from './core/home.ts'
 import { listedItem } from './listed.ts'
 import { shallow as shallowEqual } from 'zustand/shallow'
 import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
@@ -78,6 +80,10 @@ export type DesktopStore = StoreApi<{
    * none where it would not be done or would change nothing. What a gesture draws while it lasts; let go, it dispatches
    * the same action, which is worked out again on the workspace as it is then. */
   preview(key: string, a: Action): Workspace | undefined
+  /** The one way Home and the dock change: icons and cards added, moved between any two of them, placed and removed, as
+   * `reduceHome` says. A workspace is named by its key (`next`, a new one past the last). Answers the id of what it acted
+   * on and the workspace it is in, none for the dock; or nothing where it was not applied. */
+  home(action: HomeAction): { id: string; workspace?: string } | undefined
   /** A window, a card or an icon moved, by its id where it is shown, from the workspace of one key to that of another
    * (`next`: a new one past the last), wherever they are when it comes. */
   moveToWorkspace(from: string, to: string, what: { id: string } | { icon: string }): Done | undefined
@@ -154,9 +160,11 @@ const sameEntry = (a: Entry, b: Entry) => {
 
 // Whether a window, card or icon of the document, open, closed or kept, has the id.
 const taken = (doc: Document, id: string) =>
+  !!doc.dock?.some((i) => i.id === id) ||
   doc.workspaces.some(
     (w) =>
       w.icons.some((i) => i.id === id) ||
+      w.home?.some((t) => t.id === id) ||
       [...w.open, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
   )
 
@@ -285,6 +293,36 @@ export function createDesktopStore({
         return (a.type === 'open' || a.type === 'focus') && e.ws.open.some((o) => o.id === e.id) ? { workspace: key, id: e.id } : undefined
       set(documented(e.d, get().next))
       return { workspace: e.next.id, id: e.id }
+    },
+    home(given) {
+      let a: HomeAction
+      try {
+        a = JSON.parse(JSON.stringify(given)) as HomeAction
+      } catch {
+        return
+      }
+      const { doc, next, capture, listed } = get()
+      if (a.type === 'add') {
+        const { thing } = a
+        if (thing.id !== undefined && taken(doc, thing.id)) return
+        thing.id ??= newId()
+        if (thing.item) thing.entry ??= capture(thing.item)
+        // The app's own address is the app itself: kept by its entry alone, so it follows the address the host gives it.
+        const entry = thing.kind === 'icon' && thing.item && !thing.item.name && !thing.item.icon && listed.find((l) => l.id === thing.entry)
+        if (entry && normalize(thing.item!.address) === normalize(entry.address)) delete thing.item
+      }
+      // On the page past the last, the workspace kept ready is made in the same change.
+      const to = 'to' in a && 'workspace' in a.to && a.to.workspace === next.id
+      if (to && doc.workspaces.length >= MAX_WORKSPACES) return
+      const base = to ? { ...doc, workspaces: [...doc.workspaces, next] } : doc,
+        done = reduceHome(base, a, (entry) => ids.has(entry))
+      if (!done) return
+      if (done.doc !== base) {
+        if (!roundTrips(done.doc)) return
+        set({ ...documented(done.doc, next), shown: kept(get().shown, doc, done.doc) })
+      }
+      const at = findThing(done.doc, done.id)?.in
+      return { id: done.id, ...(at && 'workspace' in at && { workspace: at.workspace }) }
     },
     preview(key, given) {
       const n = indexOf(key),

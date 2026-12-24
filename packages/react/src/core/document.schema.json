@@ -8,6 +8,7 @@
   "properties": {
     "skin": { "$ref": "#/$defs/skin" },
     "pinned": { "type": "array", "items": { "type": "string" }, "description": "The listed entries pinned to the dock, by id: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops." },
+    "dock": { "type": "array", "items": { "$ref": "#/$defs/icon" }, "description": "The dock's icons, first to last: one dock for the whole desktop, as macOS, Windows and GNOME have one across their desktops." },
     "workspaces": { "type": "array", "items": { "$ref": "#/$defs/workspace" }, "minItems": 1, "maxItems": 10, "description": "The row, first to last; ten at most." },
     "sidebars": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sidebar" }, "description": "What is the user's of each sidebar, by its side: `left` and `right`. A sidebar keeps its width from the workspaces, so no window is under it." },
     "shells": { "type": "array", "items": { "type": "object" }, "description": "Shells of the user's own, beside the host's. Each is checked against the shell's schema where it is drawn, and one that breaks it is not offered." }
@@ -40,7 +41,8 @@
         "open": { "type": "array", "items": { "$ref": "#/$defs/open" } },
         "previous": { "type": "array", "items": { "$ref": "#/$defs/open" }, "description": "Previous open windows kept for app launch recovery." },
         "closed": { "type": "array", "items": { "$ref": "#/$defs/open" }, "maxItems": 20, "description": "Recently closed windows, oldest first." },
-        "icons": { "type": "array", "items": { "$ref": "#/$defs/icon" } },
+        "icons": { "type": "array", "items": { "$ref": "#/$defs/oldIcon" } },
+        "home": { "type": "array", "items": { "$ref": "#/$defs/homeThing" }, "description": "What stands on the workspace's grid: icons and cards." },
         "order": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order." },
         "arrangement": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/windowColumn"}, "description": "The chosen window arrangement, shared by every shell: columns of places, each with an id of its own. A place with no window is empty."}
       }
@@ -81,8 +83,8 @@
         "cells": { "$ref": "#/$defs/cells" }
       }
     },
-    "icon": {
-      "title": "Icon",
+    "oldIcon": {
+      "title": "OldIcon",
       "type": "object",
       "required": ["id", "item"],
       "properties": {
@@ -91,6 +93,42 @@
         "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry the icon is of, as a window keeps the entry that opened it; none for a link." },
         "cells": { "$ref": "#/$defs/cells" }
       }
+    },
+    "icon": {
+      "title": "Icon",
+      "description": "An icon on Home or in the dock. With an entry alone it is that app itself, opened at the entry's address as the host gives it now; with an item it is a file or a link, of the entry that owns its address where one does.",
+      "type": "object",
+      "required": ["kind", "id"],
+      "if": { "not": { "required": ["entry"] } },
+      "then": { "required": ["item"] },
+      "properties": {
+        "kind": { "const": "icon" },
+        "id": { "type": "string", "minLength": 1, "description": "Its own, unique in the document: what every action on it names." },
+        "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry it is of." },
+        "item": { "$ref": "#/$defs/item" },
+        "cells": { "$ref": "#/$defs/cells" }
+      }
+    },
+    "card": {
+      "title": "Card",
+      "description": "An item drawn in place on a workspace's grid, with what its renderer keeps.",
+      "type": "object",
+      "required": ["kind", "id", "item"],
+      "properties": {
+        "kind": { "const": "card" },
+        "id": { "type": "string", "minLength": 1, "description": "Its own, unique in the document." },
+        "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry that opened it, kept wherever its address goes." },
+        "item": { "$ref": "#/$defs/item" },
+        "title": { "type": "string", "description": "Content title reported by the renderer." },
+        "detail": { "type": "string", "description": "Short content summary, such as a tab count." },
+        "state": { "type": "object", "additionalProperties": true, "description": "Serializable state owned and validated by the renderer." },
+        "cells": { "$ref": "#/$defs/cells" }
+      }
+    },
+    "homeThing": {
+      "title": "HomeThing",
+      "description": "What may stand on Home, told apart by its kind.",
+      "anyOf": [{ "$ref": "#/$defs/icon" }, { "$ref": "#/$defs/card" }]
     },
     "box": {
       "title": "Box",

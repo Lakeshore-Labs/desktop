@@ -30,7 +30,7 @@ import {
   type Action,
   type Bp,
   type Cell,
-  type Icon,
+  type OldIcon as Icon,
   type Open,
   type Size,
 } from './core/index.ts'
