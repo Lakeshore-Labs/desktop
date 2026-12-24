@@ -173,6 +173,33 @@ test.describe('on a phone', () => {
       await page.keyboard.press('Escape')
     }
   })
+  test("a mouse that only passes an item opens no menu of its own", async ({ page }) => {
+    const cells = (x: number) => ({ cells: { phone: { x, y: 1, w: 1, h: 1 } } })
+    await desktop(page, [icon('notes', 3, cells(3)), icon('chat', 0, cells(0))])
+    await at(page, 'notes').click({ button: 'right' })
+    const passed = (await item(page, 'Group with').boundingBox())!,
+      rest = (await item(page, 'Add shortcut to Home').boundingBox())!
+    const x = passed.x + passed.width / 2
+    // Within the tenth of a second an item is pointed at before its menu opens: at once, however slow the machine is.
+    await page.evaluate(
+      ([x, ys]) => {
+        let was: Element | null = null
+        for (const y of ys) {
+          const el = document.elementFromPoint(x, y)!
+          const init = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'mouse' }
+          if (was && was !== el) was.dispatchEvent(new PointerEvent('pointerout', { ...init, relatedTarget: el }))
+          el.dispatchEvent(new PointerEvent('pointermove', init))
+          was = el
+        }
+      },
+      [x, [passed.y + passed.height / 2, rest.y + rest.height / 2]] as const,
+    )
+    const sub = page.locator('[data-slot=dropdown-menu-sub-content]')
+    await expect(sub.getByRole('menuitem', { name: 'New note' })).toBeVisible()
+    await page.waitForTimeout(300)
+    await expect(sub).toHaveCount(1)
+    await expect(sub.getByRole('menuitem', { name: 'Chat' })).toHaveCount(0)
+  })
   test("a menu's own menu stands whole on the screen", async ({ page }) => {
     for (const [x, y] of [[0, 1], [3, 1], [3, 5]]) {
       await desktop(page, [icon('notes', x, { cells: { phone: { x, y, w: 1, h: 1 } } })])
