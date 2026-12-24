@@ -16,10 +16,10 @@ const icon = (id: string, x: number, more: object = {}) => ({ kind: 'icon', id, 
 type Thing = { kind: string; id: string; entry?: string; shortcut?: string; icons?: Thing[]; cells?: { desktop?: { x: number; y: number } } }
 type Doc = { dock?: Thing[]; workspaces: { home: Thing[]; windows: { entry?: string; item: { address: string; name?: string } }[] }[] }
 
-async function desktop(page: Page, home: object[], dock: object[] = []) {
+async function desktop(page: Page, home: object[], dock: object[] = [], shortcuts: object[] = notes.shortcuts) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const doc = { skin: {}, dock, workspaces: [{ id: '1', windows: [], home }] }
-  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed: [notes, chat], doc })
+  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed: [{ ...notes, shortcuts }, chat], doc })
   await page.goto('/')
   await page.locator('[data-desktop]').waitFor()
 }
@@ -152,6 +152,26 @@ test.describe('on a phone', () => {
     await desktop(page, [], [{ kind: 'icon', id: 's', entry: 'notes', shortcut: 'new' }])
     await at(page, 's', 'dock').tap()
     await expect(page.locator('[data-pane="desktop:notes?new"]')).toBeVisible()
+  })
+  test("a mouse moved straight down into a menu's own menu keeps it open, and so does one it covers", async ({ page }) => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, name: `Shortcut ${i}`, address: `desktop:notes?${i}` }))
+    for (const [x, y, shortcuts] of [[0, 1, 2], [3, 1, 2], [3, 1, 9], [2, 4, 9]]) {
+      await desktop(page, [icon('notes', x, { cells: { phone: { x, y, w: 1, h: 1 } } })], undefined, shortcuts === 9 ? many : undefined)
+      await at(page, 'notes').click({ button: 'right' })
+      const opener = item(page, 'Add shortcut to Home')
+      const o = (await opener.boundingBox())!
+      const sub = page.locator('[data-slot=dropdown-menu-sub-content]')
+      await opener.hover()
+      await expect(sub).toBeVisible()
+      await page.waitForTimeout(250)
+      const s = (await sub.boundingBox())!
+      // Down with a slight drift to the left, a pixel at a time, where the two overlap.
+      const from = Math.min(Math.max(o.x + o.width / 2, s.x + 20), s.x + s.width - 20)
+      for (let y = o.y + o.height / 2; y < o.y + o.height + 30; y++) await page.mouse.move(Math.round(from - (y - o.y) / 10), Math.round(y))
+      await page.waitForTimeout(400)
+      await expect(sub).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
   })
   test("a menu's own menu stands whole on the screen", async ({ page }) => {
     for (const [x, y] of [[0, 1], [3, 1], [3, 5]]) {
