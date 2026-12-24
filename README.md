@@ -127,6 +127,8 @@ and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage
 - **Entries and renderers.** You list apps as entries: a name, an icon, the address each opens at and its scope,
   usually read from a Web App Manifest with `fromManifest`. When an address is opened, its renderer is chosen by
   its entry, else by its scheme: `frame` for `https:`, the `mcp` renderer for `ui:`, or a component of your own.
+  A renderer of your own can put its own controls (a Save button, say) in its window's title bar by rendering
+  them inside `<WindowActions>`.
 - **Shortcuts.** An entry may offer actions of its own, listed first in its icon's menu and dragged out of it to Home:
   `shortcuts: [{ id: 'new', name: 'New note', address: '/notes/new' }, { id: 'sync', name: 'Sync now', run: () => sync() }]`.
   Its `icon`, where it has one, is an image's address or a glyph, as `<SquarePen />`.

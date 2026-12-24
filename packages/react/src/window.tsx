@@ -60,6 +60,7 @@ import { Outline, WindowLayouts } from './window-layouts.tsx'
 import { hue } from './tile.tsx'
 import { entryOf as listedEntry, nameOf } from './listed.ts'
 import { Content } from './content.tsx'
+import { WindowActionsContext } from './window-actions.tsx'
 import { WindowMenu } from './windows.tsx'
 import { tilesOf } from './overview.tsx'
 import { enter, exit, exitOverview, enterOverview, fade, jumpTo, reset, restoreFrom, springTo } from './animate.ts'
@@ -616,6 +617,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
   }
 
   const Frame = shell.layout.frame === 'lights' ? Lights : Buttons
+  const [actions, setActions] = useState<HTMLElement | null>(null)
   // By depth, an arrangement's floating windows over the rest, the front window over every one.
   return (
     <>
@@ -666,9 +668,12 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
           minimise={minimise}
           zoom={() => dispatch({ type: 'zoom', id: open.id })}
           close={() => dispatch({ type: 'close', id: open.id })}
+          actions={setActions}
         />
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-[calc(var(--window-r)-1px)] border-t border-foreground/[.07]">
-          {present && <Content key={loads} open={open} front={isFront} dispatch={dispatch} />}
+          <WindowActionsContext.Provider value={actions}>
+            {present && <Content key={loads} open={open} front={isFront} dispatch={dispatch} />}
+          </WindowActionsContext.Provider>
         </div>
         {slot ? (
           <>
@@ -718,6 +723,8 @@ type FrameProps = {
   title: { onPointerDown(e: ReactPointerEvent<HTMLElement>): void; onDoubleClick(): void }
   /** In an arrangement: whether the window floats, and the button that changes it. */
   float?: { floating: boolean; toggle(): void }
+  /** Where the content's own controls go (WindowActions). */
+  actions(slot: HTMLElement | null): void
 }
 // The buttons take their own clicks: no drag, no zoom by a double-click on them.
 const own = {
@@ -795,7 +802,7 @@ export function PageButtons({ name, page }: { name: string; page: NonNullable<Fr
 }
 
 // Three lights at the left, the name centred.
-function Lights({ name, front, title, minimise, zoom, close, float, page, menu, layout }: FrameProps) {
+function Lights({ name, front, title, minimise, zoom, close, float, page, menu, layout, actions }: FrameProps) {
   return (
     <header {...title} className="relative flex h-(--frame-h) shrink-0 touch-none select-none items-center px-3.5">
       <div {...own} className="group/lights z-10 flex items-center gap-2">
@@ -817,6 +824,7 @@ function Lights({ name, front, title, minimise, zoom, close, float, page, menu, 
         {name}
       </span>
       <div {...own} className="z-10 ml-auto flex items-center">
+        <div ref={actions} className="flex items-center gap-1 empty:hidden" />
         {page && <PageButtons name={name} page={page} />}
         {menu}
         {float && <FloatButton name={name} float={float} />}
@@ -855,7 +863,7 @@ function Light({
 }
 
 // The name at the left, three quiet buttons at the right.
-function Buttons({ name, front, title, minimise, zoom, close, float, page, menu, layout }: FrameProps) {
+function Buttons({ name, front, title, minimise, zoom, close, float, page, menu, layout, actions }: FrameProps) {
   const icon = (d: string) => (
     <svg aria-hidden viewBox="0 0 12 12" className="fill-none stroke-current stroke-[1.2]">
       <path d={d} />
@@ -865,6 +873,7 @@ function Buttons({ name, front, title, minimise, zoom, close, float, page, menu,
     <header {...title} className="flex h-(--frame-h) shrink-0 touch-none select-none items-center gap-2 pl-3">
       <span className={`min-w-0 flex-1 truncate text-[13px] font-semibold ${front ? '' : 'opacity-70'}`}>{name}</span>
       <div {...own} className="flex h-full items-center py-1 pr-1">
+        <div ref={actions} className="flex items-center gap-1 empty:hidden" />
         {page && <PageButtons name={name} page={page} />}
         {menu}
         {float && <FloatButton name={name} float={float} />}
