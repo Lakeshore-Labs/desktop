@@ -32,6 +32,12 @@ test('a right click where nothing is gives the menu there, and on an icon its ow
   await expect(item(page, 'New workspace')).toHaveCount(0)
 })
 
+test('asked for at the edge of the screen, it stands clear of it', async ({ page }) => {
+  await start(page)
+  await page.mouse.click(1390, 600, { button: 'right' })
+  await expect.poll(async () => { const b = (await page.getByRole('menu').boundingBox())!; return Math.round(b.x + b.width) }).toBeLessThanOrEqual(1392)
+})
+
 test('a card is added from it', async ({ page }) => {
   await start(page)
   await ask(page)
