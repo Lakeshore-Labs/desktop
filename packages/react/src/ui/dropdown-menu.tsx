@@ -239,10 +239,11 @@ function DropdownMenuSubTrigger({
         className
       )}
       // Radix closes a submenu whose item the mouse leaves other than sideways. One over its menu is reached downward, or
-      // is under the mouse already: it stays until another item is pointed at.
+      // is under the mouse already: it stays until another item is pointed at. One not open yet is left as Radix has it,
+      // which then does not open it.
       onPointerLeave={(e) => {
         onPointerLeave?.(e)
-        if (over()) e.preventDefault()
+        if (over() && e.currentTarget.dataset.state === 'open') e.preventDefault()
       }}
       {...props}
     >
