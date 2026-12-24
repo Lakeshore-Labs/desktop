@@ -319,6 +319,8 @@ test('a name being typed is kept when the page closes; one left empty is the one
   await page.keyboard.press('End')
   for (let i = 0; i < 'Reading'.length; i++) await page.keyboard.press('Backspace')
   await expect(field).toHaveValue('')
+  // Already, as the page may close now.
+  expect(await name()).toBe('Reading')
   await page.keyboard.press('Escape')
   await expect.poll(name).toBe('Reading')
 })

@@ -3,7 +3,7 @@
 // `Desktop`); the frame, where it stands, how it closes, its focus and the drag, is the desktop's either way. The
 // behaviour is a home screen's (Launcher3, iOS): a folder opens in place, over Home, and is no window.
 import { Dialog } from 'radix-ui'
-import { useContext, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Folder, HomeThing, Icon } from './core/index.ts'
 import { Badge, Badged, says, useBadge } from './badge.tsx'
@@ -163,18 +163,10 @@ export function HomeFolder({ folder }: { folder: Folder }) {
 export function FolderPanel({ folder, icons, open }: FolderProps) {
   const { store } = useDesktop(),
     phone = useNarrow()
-  // What is typed is the folder's as it is typed, so a page that is closed keeps it; left empty, the folder has the name
-  // it had before again.
+  // What is typed is the folder's as it is typed, so a page that is closed keeps it; while the field is empty, the folder
+  // has the name it had before.
   const [name, setName] = useState<string>(),
-    typing = useRef<{ was: string; now: string }>(undefined)
-  const rename = (to: string) => store.getState().home({ type: 'rename', id: folder.id, name: to })
-  const leave = () => {
-    if (typing.current && !typing.current.now.trim()) rename(typing.current.was)
-    typing.current = undefined
-  }
-  const left = useEffectEvent(leave)
-  // A layout effect ends before a host's effect that stops the storage does.
-  useLayoutEffect(() => () => left(), [])
+    was = useRef<string>(undefined)
   return (
     <div className="folder-panel">
       <input
@@ -183,12 +175,12 @@ export function FolderPanel({ folder, icons, open }: FolderProps) {
         value={name ?? folder.name}
         onChange={(e) => {
           const now = e.target.value
-          typing.current = { was: typing.current?.was ?? folder.name, now }
+          was.current ??= folder.name
           setName(now)
-          if (now.trim()) rename(now)
+          store.getState().home({ type: 'rename', id: folder.id, name: now.trim() ? now : was.current })
         }}
         onBlur={() => {
-          leave()
+          was.current = undefined
           setName(undefined)
         }}
         onKeyDown={(e) => {

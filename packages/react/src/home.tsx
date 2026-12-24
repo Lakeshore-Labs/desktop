@@ -44,7 +44,6 @@ export const HomeContext = createContext<
       apps(v: boolean): void
       grid: RefObject<HomeGrid | undefined>
       dragging: boolean
-      /** Opens the folder of an id, its name to be written where `naming`. */
       /** Opens the folder of an id, its name to be written where `naming`; of none, closes the one open. */
       openFolder(id?: string, naming?: boolean): void
       announce(says: string): void
