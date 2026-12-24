@@ -12,10 +12,10 @@ import {
   closeWorkspace,
   MAX_WORKSPACES,
   reorder,
+  sameThing,
   type Item,
 } from './core/index.ts'
 import { drawn } from './wallpaper.ts'
-import { sameGroup } from './core/workspace.ts'
 import { Tile } from './tile.tsx'
 import { FolderFace } from './folder.tsx'
 import { entryOf, nameOf, ofIcon } from './listed.ts'
@@ -93,10 +93,9 @@ export function AppPicker({
     if (visible) setLifted(!!home?.dragging)
   }, [visible, home?.dragging])
   const apps = listed.filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()))
-  const dispatch = store.getState().dispatch
   // A card of the app picked, as that app's.
   const card = (item: Item, entry: string) => {
-    dispatch(keyAt(store.getState(), shown), { type: 'open', item, entry, mode: 'card', viewport: { w: view.w, h: view.h } })
+    store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), shown) }, thing: { kind: 'card', item, entry } })
     close()
   }
   const search = (
@@ -222,7 +221,7 @@ export function AppPicker({
             <div className="flex flex-col gap-2">
               {apps.map((l) => {
                 const item = { address: l.address },
-                  added = ws.open.some((o) => sameGroup(o, { item, entry: l.id }, 'card'))
+                  added = ws.home.some((t) => sameThing(t, { kind: 'card', item, entry: l.id }))
                 return (
                   <section key={l.id} className="desktop-app-row">
                     <div className="flex items-center gap-3">
@@ -323,8 +322,8 @@ export function Workspaces({ close }: { close(): void }) {
                       />
                     )
                   })}
-                  {w.open
-                    .filter((o) => o.mode === 'card')
+                  {w.home
+                    .filter((t) => t.kind === 'card')
                     .slice(0, 2)
                     .map((o) => (
                       <span key={o.id} className="col-span-3 h-9 rounded-md bg-white/25" />
@@ -413,7 +412,7 @@ export function Workspaces({ close }: { close(): void }) {
                 onClick={() => {
                   // Asked of the saved workspace: what a hidden entry left in it moves with the rest.
                   const saved = store.getState().doc.workspaces[shown]
-                  if (saved.home.length || saved.open.length || saved.closed?.length || saved.previous?.length) setRemoving(saved.id)
+                  if (saved.home.length || saved.windows.length || saved.closed?.length || saved.previous?.length) setRemoving(saved.id)
                   else remove(saved.id)
                 }}
               >

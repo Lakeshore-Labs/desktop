@@ -9,7 +9,7 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({ kind: 'card', id
 const doc = (dock: (Icon | Folder)[], ...homes: (Icon | Card | Folder)[][]): Document => ({
   skin: {},
   dock,
-  workspaces: homes.map((home, i) => ({ id: `w${i + 1}`, open: [], home })),
+  workspaces: homes.map((home, i) => ({ id: `w${i + 1}`, windows: [], home })),
 })
 const act = (d: Document, a: HomeAction, listed: (e: string) => boolean = all) => reduceHome(d, a, listed)
 const dockOf = (d?: Document) => d?.dock?.map((t) => t.id)
@@ -99,7 +99,7 @@ test('placing and reporting change only what differs', () => {
   assert.equal(act(d, { type: 'card', id: 'a', title: 'T' }), undefined)
 })
 
-const folder = (id: string, items: Icon[], more: Partial<Folder> = {}): Folder => ({ kind: 'folder', id, name: 'Folder', items, ...more })
+const folder = (id: string, items: Icon[], more: Partial<Folder> = {}): Folder => ({ kind: 'folder', id, name: 'Folder', icons: items, ...more })
 const inside = (d: Document | undefined, id: string) => (thingsIn(d!, { folder: id }) ?? []).map((t) => t.id)
 
 test('an icon put on another makes a folder in its place, on Home and in the dock; the next goes in it, last', () => {
@@ -188,4 +188,9 @@ test('a thing saved of no kind there is goes alone, and says so once', () => {
   assert.deepEqual(homeOf(d), ['a'])
   assert.equal(dropped.length, 1)
   assert.match(dropped[0].says, /^document\.workspaces\[0\]\.home\[1\]\.kind/)
+})
+
+test('a card whose page went to another address is found there, and its id stays', () => {
+  const d = act(doc([], [card('c')]), { type: 'card', id: 'c', address: 'https://other.example/' })!.doc
+  assert.equal(act(d, { type: 'add', to: { workspace: 'w1' }, thing: { kind: 'card', id: 'new', item: { address: 'https://other.example/' } } })!.id, 'c')
 })

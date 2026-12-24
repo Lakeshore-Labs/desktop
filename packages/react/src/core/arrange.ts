@@ -82,7 +82,7 @@ const settled = (o: Open): Open => {
 // Out of its zoom: a window sized against its neighbours, or moved among them by a key, is in its place.
 const unzoomed = (o: Open): Open => (o.zoomed ? { ...o, zoomed: false } : o)
 // The window in front of every other.
-const inFront = (ws: Workspace, id: string): Workspace => ({ ...ws, open: toFront(ws.open, ws.open.find((o) => o.id === id)!) })
+const inFront = (ws: Workspace, id: string): Workspace => ({ ...ws, windows: toFront(ws.windows, ws.windows.find((o) => o.id === id)!) })
 // A preset's columns: those of the arrangement there where it has the preset's shape, emptied, so each place keeps its
 // id (a closed window still comes back to its own); else new ones.
 const presetFor = (ws: Workspace, layout: SnapLayout, newId: () => string): WindowColumn[] => {
@@ -101,7 +101,7 @@ const fill = (cs: WindowColumn[], shown: Workspace, id: string) => {
 // The chosen arrangement given, each window in it settled, the one named in front.
 const chosen = (ws: Workspace, cs: WindowColumn[], id: string): Workspace => {
   const named = new Set(cs.flatMap((c) => c.rows.flatMap((r) => (r.window ? [r.window] : []))))
-  return inFront({ ...ws, arrangement: cs, open: ws.open.map((o) => (named.has(o.id) ? settled(o) : o)) }, id)
+  return inFront({ ...ws, arrangement: cs, windows: ws.windows.map((o) => (named.has(o.id) ? settled(o) : o)) }, id)
 }
 
 // The line on a window's edge: the one after its column or under its row, as `resize` and `even` move it.
@@ -127,7 +127,7 @@ function arrangedBy(ws: Workspace, shown: Workspace, a: LayoutAction, newId: () 
     return rest
   }
   const g = a.geometry
-  if (!shown.open.some((o) => o.id === a.id && o.mode === 'window')) return ws
+  if (!shown.windows.some((o) => o.id === a.id)) return ws
   switch (a.type) {
     case 'join':
     case 'swap': {
@@ -200,7 +200,7 @@ function arrangedBy(ws: Workspace, shown: Workspace, a: LayoutAction, newId: () 
           line.side === 'e' || i === line.col ? c.rows.map((r) => [r.window!, line.side === 'e' ? { w: c.w } : { h: r.h }] as const) : [],
         ),
       )
-      const sized = { ...ws, open: ws.open.map((o) => (weights.has(o.id) ? { ...o, weight: { ...o.weight, ...weights.get(o.id) } } : o)) }
+      const sized = { ...ws, windows: ws.windows.map((o) => (weights.has(o.id) ? { ...o, weight: { ...o.weight, ...weights.get(o.id) } } : o)) }
       return update(sized, a.id, unzoomed)
     }
   }
@@ -210,19 +210,18 @@ function arrangedBy(ws: Workspace, shown: Workspace, a: LayoutAction, newId: () 
 // the command carries the screen it is drawn on), state and the one in front. Two the same draw the same, however their
 // weights or places' ids are written.
 const drawnOf = (ws: Workspace, isShown: Set<string>, g?: Geometry) => {
-  const view = { ...ws, open: ws.open.filter((o) => isShown.has(o.id)) }
+  const view = { ...ws, windows: ws.windows.filter((o) => isShown.has(o.id)) }
   return JSON.stringify({
     chosen: !!ws.arrangement,
     // The chosen arrangement's places as drawn, empty ones too: a layout of other places is another layout.
     places: g && ws.arrangement ? columnBoxes(ws.arrangement, g.area, g.gap, placeMin(ws)) : null,
-    windows: view.open
-      .filter((o) => o.mode === 'window')
+    windows: view.windows
       .map((o) => [o.id, g && windowBox(view, o, g.area, g.gap, g.automatic), !!o.floating, !!o.zoomed, o.minimised]),
-    front: view.open.at(-1)?.id ?? null,
+    front: view.windows.at(-1)?.id ?? null,
   })
 }
 // Whether the saved workspace `next` draws as `shown` does.
 function sameDrawn(shown: Workspace, next: Workspace, g?: Geometry): boolean {
-  const isShown = new Set(shown.open.map((o) => o.id))
+  const isShown = new Set(shown.windows.map((o) => o.id))
   return drawnOf(shown, isShown, g) === drawnOf(next, isShown, g)
 }

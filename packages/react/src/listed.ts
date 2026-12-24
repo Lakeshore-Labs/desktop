@@ -118,11 +118,11 @@ export function fromManifest(manifest: Manifest, manifestUrl: string): Entry {
 export function iconOpen(listed: Entry[], windows: Open[], of: Of, viewport: { w: number; h: number }): WorkspaceAction {
   const { item } = of,
     entry = entryOf(listed, of)
-  const open = { type: 'open', item, mode: 'window', viewport } as const
+  const open = { type: 'open', item, viewport } as const
   if (!entry) return { ...open, activate: true }
   if (normalize(item.address) === normalize(entry.address)) return { ...open, entry: entry.id, activate: true }
   const showing = windows.findLast(
-    (o) => o.mode === 'window' && o.entry === entry.id && normalize(o.item.address) === normalize(item.address),
+    (o) => o.entry === entry.id && normalize(o.item.address) === normalize(item.address),
   )
   if (showing) return { type: 'focus', id: showing.id }
   return entry.multiple ? { ...open, entry: entry.id, newWindow: true } : { ...open, entry: entry.id }

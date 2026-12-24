@@ -11,7 +11,7 @@ test("an entry's own renderer draws its items; the scheme's draws the rest", () 
   store.getState().setListed(listed)
   const at = (address: string) => (
     <DesktopContext value={{ store, renderers: { 'https:': () => <p>by scheme</p> }, shells, wallpapers: [] }}>
-      <Content open={{ id: 'window:1', item: { address }, mode: 'window', minimised: false }} front dispatch={() => {}} />
+      <Content open={{ id: 'window:1', item: { address }, minimised: false }} front dispatch={() => {}} />
     </DesktopContext>
   )
   const { rerender } = render(at('https://host.test/notes/1'))
@@ -35,8 +35,8 @@ test("a window opened from a window is its entry's, and so are the phone's full-
   const store = createDesktopStore()
   store.getState().setListed([notes])
   const dispatch = (a: Parameters<ReturnType<typeof store.getState>['dispatch']>[1]) => store.getState().dispatch(keyAt(store.getState(), 0), a)
-  dispatch({ type: 'open', item: { address: notes.address }, mode: 'window', viewport: { w: 800, h: 600 } })
-  const first = store.getState().doc.workspaces[0].open[0]
+  dispatch({ type: 'open', item: { address: notes.address }, viewport: { w: 800, h: 600 } })
+  const first = store.getState().doc.workspaces[0].windows[0]
   const context = { store, renderers: {}, shells, wallpapers: [] }
   const { unmount } = render(
     <DesktopContext value={context}>
@@ -45,12 +45,12 @@ test("a window opened from a window is its entry's, and so are the phone's full-
   )
   // An address no entry owns, opened from the Notes window, is a Notes window.
   ask!({ address: 'desktop:notes?doc=2' })
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.entry)).toEqual(['notes', 'notes'])
+  expect(store.getState().doc.workspaces[0].windows.map((o) => o.entry)).toEqual(['notes', 'notes'])
   unmount()
 
   // The first window goes elsewhere; it is still shown full screen by its id, and its menu still closes Notes' windows.
   dispatch({ type: 'navigated', id: first.id, address: 'https://elsewhere.test/page' })
-  const moved = store.getState().doc.workspaces[0].open.find((o) => o.id === first.id)!
+  const moved = store.getState().doc.workspaces[0].windows.find((o) => o.id === first.id)!
   store.getState().setFull({ windowId: moved.id, workspace: store.getState().doc.workspaces[0].id })
   expect(store.getState().full?.windowId).toBe(first.id)
   render(
@@ -63,7 +63,7 @@ test("a window opened from a window is its entry's, and so are the phone's full-
     </DesktopContext>,
   )
   fireEvent.click(screen.getByText(/Close all .* windows here/))
-  expect(store.getState().doc.workspaces[0].open).toEqual([])
+  expect(store.getState().doc.workspaces[0].windows).toEqual([])
 })
 
 test('an app that throws is stopped in its own place, with its name and a way to reload it; the others are drawn', async () => {
@@ -88,7 +88,6 @@ test('an app that throws is stopped in its own place, with its name and a way to
     id: address,
     item: { address },
     entry: listed.find((l) => l.address === address)?.id,
-    mode: 'window' as const,
     minimised: false,
   })
   const quiet = console.error
@@ -127,9 +126,24 @@ test('a link keeps what it draws when an entry owning its address is listed: it 
   const store = createDesktopStore()
   render(
     <DesktopContext value={{ store, renderers: { 'https:': Counted }, shells, wallpapers: [] }}>
-      <Content open={{ id: 'window:1', item: { address: 'https://link.example/a' }, mode: 'window', minimised: false }} front dispatch={() => {}} />
+      <Content open={{ id: 'window:1', item: { address: 'https://link.example/a' }, minimised: false }} front dispatch={() => {}} />
     </DesktopContext>,
   )
   act(() => store.getState().setListed([{ id: 'site', name: 'Site', address: 'https://link.example/' }]))
   expect(mounts).toBe(1)
+})
+
+test("a card's renderer keeps its state and its page's address on Home, and closing it takes it off; it is not zoomed", async () => {
+  const { cardDispatch } = await import('./content.tsx')
+  const card = { kind: 'card' as const, id: 'c', item: { address: 'desktop:notes' } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', windows: [], home: [card] }] } })
+  const say = (a: Parameters<typeof cardDispatch>[2]) => cardDispatch(store, 'w', a),
+    home = () => store.getState().doc.workspaces[0].home
+  say({ type: 'state', id: 'c', state: { n: 1 }, title: 'One' })
+  expect(home()).toEqual([{ ...card, state: { n: 1 }, title: 'One' }])
+  say({ type: 'navigated', id: 'c', address: 'desktop:notes?doc=2' })
+  say({ type: 'zoom', id: 'c', zoomed: true })
+  expect(home()).toEqual([{ ...card, item: { address: 'desktop:notes?doc=2' }, state: { n: 1 }, title: 'One' }])
+  say({ type: 'close', id: 'c' })
+  expect(home()).toEqual([])
 })

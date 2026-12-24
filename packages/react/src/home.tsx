@@ -11,7 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.tsx'
-import { GRID, type Folder, type HomeThing, type Icon, type Item, type Open } from './core/index.ts'
+import { GRID, type Card, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
 import { findThing, standsIn } from './core/home.ts'
 import { entryOf, isApp, isIcon, nameOf, ofIcon, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
@@ -22,11 +22,10 @@ import { IconMenu } from './icon-menu.tsx'
 import { Tile } from './tile.tsx'
 
 type Rect = { x: number; y: number; width: number; height: number }
-/** Where a drop goes, and its commit: for a card, into the workspace of the key given (where it was moved).
- * The commit says whether what was dropped moved: another icon placed meanwhile is not the drop. */
+/** Where a drop goes, and its commit, which says whether what was dropped moved: another icon placed meanwhile is not the drop. */
 type HomeDrop = {
   box: Rect
-  commit(at?: string): boolean
+  commit(): boolean
   /** What it would put together with what is dropped: said as it is done. */
   group?: string
 }
@@ -35,7 +34,7 @@ type HomeDrop = {
 export type HomeGrid = (
   x: number,
   y: number,
-  of: { id?: string; entry?: string; item?: Item } | { card: Open; dx: number; dy: number },
+  of: { id?: string; entry?: string; item?: Item } | { card: Card; dx: number; dy: number },
 ) => HomeDrop | undefined
 export const HomeContext = createContext<
   | {
@@ -55,7 +54,7 @@ type Picked = {
   app?: Entry
   thing?: Icon | Folder
   of?: Omit<Icon, 'id'>
-  card?: Open
+  card?: Card
   name: string
   item: Item
   source?: string
@@ -115,8 +114,8 @@ export function Home({ children }: { children: ReactNode }) {
           ? target.closest<HTMLElement>('[data-card-id]')
           : null
       if (held) {
-        const card = s.visible.workspaces[s.shown]?.open.find((o) => o.id === held.dataset.cardId && o.mode === 'card')
-        return card && { card, name: nameOf(listed, card), item: card.item, key: keyAt(s, s.shown), opener: held }
+        const card = s.visible.workspaces[s.shown]?.home.find((t) => t.id === held.dataset.cardId)
+        return card?.kind === 'card' ? { card, name: nameOf(listed, card), item: card.item, key: keyAt(s, s.shown), opener: held } : undefined
       }
       // An app's entry from the dock or the launcher; or any icon on Home, an app's or a bookmark of none, as a home
       // screen moves every icon.
@@ -149,7 +148,7 @@ export function Home({ children }: { children: ReactNode }) {
         !thing || (inDock && from && !('dock' in from))
           ? (inDock ? s.visible.dock : s.visible.workspaces[s.shown]?.home)?.find((t) => isIcon(listed, t, of))
           : undefined
-      if (onto.kind === 'folder' && onto.items.some((i) => i.id === thing?.id)) return
+      if (onto.kind === 'folder' && onto.icons.some((i) => i.id === thing?.id)) return
       if (onto.kind === 'icon' && isIcon(listed, onto, of)) return
       const its = onto.kind === 'icon' ? ofIcon(listed, onto) : undefined
       return {
@@ -170,7 +169,7 @@ export function Home({ children }: { children: ReactNode }) {
     const reorder = (x: number, y: number, p: Picked, panel: HTMLElement): HomeDrop | undefined => {
       const { thing } = p,
         folder = findThing(store.getState().visible, panel.dataset.folderPanel!)?.thing
-      if (!thing || folder?.kind !== 'folder' || !folder.items.some((i) => i.id === thing.id)) return
+      if (!thing || folder?.kind !== 'folder' || !folder.icons.some((i) => i.id === thing.id)) return
       const others = [...panel.querySelectorAll<HTMLElement>('[data-icon-id]')].filter((e) => e.dataset.iconId !== thing.id)
       const before = others.find((e) => {
         const b = rectOf(e)
@@ -201,24 +200,8 @@ export function Home({ children }: { children: ReactNode }) {
       // Over the open folder, only that folder; and beside it nothing, until what is held there takes the drag out of it.
       const panel = panelOf()
       if (panel && !taken.current) return inside(x, y, rectOf(panel)) ? reorder(x, y, p, panel) : undefined
-      if (p.card) {
-        // A card goes on the page shown, at its size, its corner where the outline's is: moved there from its own first
-        // where that is another.
-        const card = p.card,
-          drop = grid.current?.(x, y, { card, dx: p.dx, dy: p.dy })
-        return (
-          drop && {
-            ...drop,
-            commit() {
-              const s = store.getState(),
-                here = keyAt(s, s.shown)
-              if (p.key === here) return drop.commit()
-              const there = s.moveToWorkspace(p.key, here, { id: card.id })
-              return !!there && drop.commit(there.workspace)
-            },
-          }
-        )
-      }
+      // A card goes on the page shown, at its size, its corner where the outline's is.
+      if (p.card) return grid.current?.(x, y, { card: p.card, dx: p.dx, dy: p.dy })
       const { thing, of } = p
       const s = store.getState(),
         from = thing && standsIn(s.visible, thing.id),

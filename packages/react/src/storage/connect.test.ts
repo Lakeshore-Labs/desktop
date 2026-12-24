@@ -6,7 +6,7 @@ import { connect } from './index.ts'
 import { memoryStorage } from '../test/memory-storage.ts'
 
 const item = { address: 'notes' }
-const first: Document = { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] }
+const first: Document = { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] }
 
 test('a document the host replaces the store with while a change waits is saved', () => {
   mock.timers.enable({ apis: ['setTimeout'] })
@@ -57,8 +57,8 @@ test('two changes from elsewhere close together are both taken; a later edit her
     const storage = memoryStorage(),
       store = createDesktopStore({ document: storage.load(), fallback: first }),
       stop = connect(store, storage)
-    const a: Document = { skin: { wallpaper: 'ink' }, workspaces: [{ id: 'w1', home: [], open: [] }] }
-    const b: Document = { skin: { wallpaper: 'ember' }, workspaces: [{ id: 'w1', home: [], open: [] }] }
+    const a: Document = { skin: { wallpaper: 'ink' }, workspaces: [{ id: 'w1', home: [], windows: [] }] }
+    const b: Document = { skin: { wallpaper: 'ember' }, workspaces: [{ id: 'w1', home: [], windows: [] }] }
     storage.change!(structuredClone(a))
     mock.timers.tick(100)
     storage.change!(structuredClone(b))

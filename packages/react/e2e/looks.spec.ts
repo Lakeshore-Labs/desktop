@@ -21,7 +21,7 @@ async function look(page: import('@playwright/test').Page, shell: string, mode: 
         id: '1',
         home: [],
         order: ['window:1'],
-        open: [{ id: 'window:1', entry: 'books', item: { address: 'desktop:books', name: 'Books' }, mode: 'window', minimised: false }],
+        windows: [{ id: 'window:1', entry: 'books', item: { address: 'desktop:books', name: 'Books' }, minimised: false }],
       },
     ],
   }

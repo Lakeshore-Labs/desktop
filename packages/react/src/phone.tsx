@@ -76,10 +76,10 @@ export function Phone() {
   // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
   const openFull = (of: Of) => {
     const s = store.getState(),
-      windows = s.visible.workspaces[s.shown]?.open ?? [],
+      windows = s.visible.workspaces[s.shown]?.windows ?? [],
       done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, windows, of, { w: desktopView.w, h: desktopView.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
-    if (o?.mode === 'window') setFull({ workspace: done!.workspace, windowId: o.id })
+    if (o) setFull({ workspace: done!.workspace, windowId: o.id })
   }
   const home = () => {
     setFull()
@@ -230,7 +230,7 @@ function Full({
     const done = s.dispatch(view.workspace, given)
     if (!done?.id || !(given.type === 'open' || given.type === 'resume' || given.type === 'restore')) return
     const o = windowAt(store.getState(), done.workspace, done.id)
-    if (o?.mode === 'window') store.getState().setFull({ workspace: done.workspace, windowId: o.id })
+    if (o) store.getState().setFull({ workspace: done.workspace, windowId: o.id })
   }
   const name = open.title || nameOf(listed, open)
   const { page, loads } = usePage(open.item)

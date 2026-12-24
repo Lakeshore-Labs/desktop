@@ -9,7 +9,6 @@
 import { rectOf } from './view.ts'
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { useShallow } from 'zustand/react/shallow'
 import { Input } from './ui/input.tsx'
 import { GridLayout, useContainerWidth, type Compactor, type EventCallback, type LayoutItem } from 'react-grid-layout'
 import { HomeContext, type HomeGrid } from './home.tsx'
@@ -29,22 +28,22 @@ import {
   placementChanges,
   type Action,
   type Bp,
+  type Card,
   type Cell,
   type Folder,
   type Icon,
-  type Open,
   type Size,
 } from './core/index.ts'
 import { findThing } from './core/home.ts'
 import { isIcon, nameOf } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { DesktopContext, useDesktop, WorkspaceContext } from './store.ts'
-import { Content } from './content.tsx'
+import { cardDispatch, Content } from './content.tsx'
 
 const { gap: GAP, padding: PAD } = GRID
 const cellOf = ({ x, y, w, h }: Cell): Cell => ({ x, y, w, h })
 
-type GridItem = { i: string; cell?: Size; open?: Open; icon?: Icon | Folder }
+type GridItem = { i: string; cell?: Size; card?: Card; icon?: Icon | Folder }
 
 // Its workspace's cards and icons by selectors, so a window's change draws no grid.
 /** phone: the grid takes its whole page.
@@ -53,13 +52,10 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
   const { store, shell, editing, folder: folders } = useDesktop(),
     home = useContext(HomeContext)!
   const { n, key } = useContext(WorkspaceContext)!
-  const cards = useStore(
-    store,
-    useShallow((s) => s.visible.workspaces[n]?.open.filter((o) => o.mode === 'card') ?? []),
-  )
+  const things = useStore(store, (s) => s.visible.workspaces[n]?.home) ?? []
+  const cards = things.filter((t) => t.kind === 'card')
   // Its icons and folders.
-  const icons = drawnThings(useStore(store, (s) => s.visible.workspaces[n]?.home) ?? [], folders !== null).filter((t) => t.kind !== 'card')
-  const dispatch = (a: Action) => store.getState().dispatch(key, a)
+  const icons = drawnThings(things, folders !== null).filter((t) => t.kind !== 'card')
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
   // Windows fill the area over it: it is not drawn, and takes no drop anywhere, its margins at the windows' side included.
   const hidden = covered && !editing
@@ -87,7 +83,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
   const entries: GridItem[] = [
     // Each by its kind and id together, so a card and an icon of one id are two.
     // A card of no saved size has the default card's: what its first place is saved at, whatever narrower fit is drawn.
-    ...cards.map((o) => ({ i: JSON.stringify(['card', o.id]), cell: o.cells?.[bp] ?? { w: CARD.w, h: CARD.h }, open: o })),
+    ...cards.map((o) => ({ i: JSON.stringify(['card', o.id]), cell: o.cells?.[bp] ?? { w: CARD.w, h: CARD.h }, card: o })),
     ...icons.map((icon) => {
       const c = icon.cells?.[bp]
       return { i: JSON.stringify(['icon', icon.id]), cell: c && { ...c, w: 1, h: 1 }, icon }
@@ -96,7 +92,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
   // Fit saved cells to the grid, then put unplaced entries in its first free cells.
   const saved: LayoutItem[] = []
   const byDesktop = (e: GridItem) => {
-    const c = (e.open ?? e.icon)?.cells?.desktop
+    const c = (e.card ?? e.icon)?.cells?.desktop
     return c?.y !== undefined ? c.y * 1000 + (c.x ?? 0) : Infinity
   }
   for (const e of entries) if (hasCell(e.cell)) saved.push({ i: e.i, ...cellOf(e.cell), w: Math.min(cols, e.cell.w) })
@@ -112,12 +108,12 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
 
   const place = (l: LayoutItem) => {
     const e = entries.find((e) => e.i === l.i)
-    if (e?.open) return dispatch({ type: 'placeCard', id: e.open.id, bp, cell: cellOf(l) })
+    if (e?.card) return store.getState().home({ type: 'place', id: e.card.id, bp, cell: cellOf(l) })
     // A folder an icon was just taken out of may be the one icon left, in its place.
     const { icon } = e ?? {}
     if (!icon) return
     const { doc, home } = store.getState()
-    const left = icon.kind === 'folder' && !findThing(doc, icon.id) ? icon.items.find((i) => 'workspace' in (findThing(doc, i.id)?.in ?? {})) : undefined
+    const left = icon.kind === 'folder' && !findThing(doc, icon.id) ? icon.icons.find((i) => 'workspace' in (findThing(doc, i.id)?.in ?? {})) : undefined
     return home({ type: 'place', id: (left ?? icon).id, bp, cell: cellOf(l) })
   }
 
@@ -187,7 +183,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
         return { next, target, box }
       }
       if ('card' in of) {
-        // A card, by its id: here already, or moved here from another page (`at`) before it is placed.
+        // A card, by its id: here already, or moved here from another page.
         const card = of.card,
           id = JSON.stringify(['card', card.id]),
           { w = CARD.w, h = CARD.h } = card.cells?.[bp] ?? {},
@@ -196,17 +192,18 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
         const { next, target, box } = to
         return {
           box,
-          commit(at) {
-            const there = at ?? key
-            // Placed at the cell let go at, at its own size: the width a narrow page draws it at is not saved.
-            const cell = { ...cellOf(target), w, h }
-            if (at) store.getState().dispatch(at, { type: 'placeCard', id: card.id, bp, cell })
-            save(at ? next.filter((l) => l.i !== id) : next, layout, id)
-            const now = store.getState().doc.workspaces.find((w) => w.id === there)?.open.find((o) => o.id === card.id)
-            // Moved where, as the store has it afterwards, it is on that page at the cell it was let go at, and that is not
-            // where it was drawn.
-            const landed = now?.cells?.[bp]
-            return landed?.x === target.x && landed.y === target.y && (!!at || !sameCell(layout.find((l) => l.i === id), target))
+          commit() {
+            if (cards.some((c) => c.id === card.id)) save(next, layout, id)
+            else {
+              // From another page, with its place, in one change, at its own size: the width a narrow page draws it at is
+              // not saved.
+              const cell = { ...cellOf(target), w, h }
+              if (!store.getState().home({ type: 'move', id: card.id, to: { workspace: key }, at: { bp, cell } })?.workspace) return false
+              save(next.filter((l) => l.i !== id), layout, id)
+            }
+            // Where it was let go, as the store has it afterwards, and that is not where it was drawn.
+            const landed = store.getState().doc.workspaces.find((w) => w.id === key)?.home.find((t) => t.id === card.id)?.cells?.[bp]
+            return landed?.x === target.x && landed.y === target.y && !sameCell(layout.find((l) => l.i === id), target)
           },
         }
       }
@@ -283,8 +280,8 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           {entries
             .toSorted((a, b) => (a.i < b.i ? -1 : 1))
             .map((e) => (
-              <div key={e.i} data-card-id={e.open?.id}>
-                {e.open ? <Card open={e.open} /> : e.icon!.kind === 'folder' ? <HomeFolder folder={e.icon!} /> : <HomeIcon icon={e.icon!} in="home" />}
+              <div key={e.i} data-card-id={e.card?.id}>
+                {e.card ? <HomeCard card={e.card} /> : e.icon!.kind === 'folder' ? <HomeFolder folder={e.icon!} /> : <HomeIcon icon={e.icon!} in="home" />}
               </div>
             ))}
         </GridLayout>
@@ -296,12 +293,12 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
 // A card: its item drawn by its renderer on glass, the page inert while editing and a
 // frame's address editable then, its page loaded again at the new one. The grid draws it again whenever its item
 // changes: react-grid-layout's items compare their children.
-const Card = memo(function Card({ open }: { open: Open }) {
+const HomeCard = memo(function HomeCard({ card: open }: { card: Card }) {
   const { store } = useContext(DesktopContext)!,
     listed = useStore(store, (s) => s.listed)
   const { key } = useContext(WorkspaceContext)!
   const editing = useStore(store, (s) => s.editing)
-  const dispatch = (a: Action) => store.getState().dispatch(key, a)
+  const dispatch = (a: Action) => cardDispatch(store, key, a)
   const [loads, setLoads] = useState(0) // the renderer is remounted at the typed address, each time
   return (
     <>

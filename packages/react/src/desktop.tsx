@@ -7,7 +7,7 @@ import { registerTools, type CallTool } from './tools.ts'
 import { Sidebar } from './sidebar.tsx'
 import { variantOf, sides, widthOf, type Side } from './sidebars.ts'
 import { watch } from './view.ts'
-import type { Action, Item, Open } from './core/index.ts'
+import type { Action, Card, Item, Open } from './core/index.ts'
 import { Overview, useOverviewWays } from './overview.tsx'
 import type { FolderProps, FolderTileProps } from './folder.tsx'
 import type { IconMenuProps } from './icon-menu.tsx'
@@ -28,7 +28,8 @@ const roomOf = (entry?: Parameters<typeof widthOf>[0], dragged?: number) =>
 export type Rect = Pick<DOMRectReadOnly, 'x' | 'y' | 'width' | 'height'>
 
 export type RendererProps = {
-  open: Open
+  /** The window it draws; or the card, which has a `kind` and no window's state. */
+  open: Open | Card
   front: boolean
   dispatch(a: Action): void
   onNewWindow?(item?: Item): void

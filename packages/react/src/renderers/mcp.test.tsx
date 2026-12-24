@@ -61,7 +61,7 @@ test('a view on a workspace kept hidden while the scheme changes is given the sc
   const shown = (mode: 'visible' | 'hidden') => (
     <Activity mode={mode}>
       <Mcp
-        open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false }}
+        open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false }}
         front
         dispatch={() => {}}
       />
@@ -86,7 +86,7 @@ test('a view on a workspace kept hidden while the scheme changes is given the sc
 
 test("a view is drawn in the host's sandbox proxy, on another origin, and given its HTML once the proxy is ready", async () => {
   const csp = { connectDomains: ['https://api.example'] }
-  const window1 = { id: 'window:1', item: { address: 'ui://view' }, mode: 'window' as const, minimised: false }
+  const window1 = { id: 'window:1', item: { address: 'ui://view' }, minimised: false }
   const Mcp = mcp({ 'ui://view': { html: '<p>view</p>', csp } }, { sandbox: 'https://sandbox.test/' })
   const { container, unmount } = render(<Mcp open={window1} front dispatch={() => {}} />)
   const frame = container.querySelector('iframe')!
@@ -250,7 +250,7 @@ test('a view calls through the server\'s client only the tools its server leaves
   }
   const Mcp = mcp({ 'ui://view': { html: '<p>view</p>', client: client as never } }, { sandbox: 'https://sandbox.test/' })
   const { container, unmount } = render(
-    <Mcp open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false }} front dispatch={() => {}} />,
+    <Mcp open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false }} front dispatch={() => {}} />,
   )
   window.dispatchEvent(
     new MessageEvent('message', {
@@ -323,7 +323,7 @@ async function initialised(view: Parameters<typeof mcp>[0][string], state?: Reco
   const Mcp = mcp({ 'ui://view': view }, { sandbox: 'https://sandbox.test/' })
   const r = render(
     <Mcp
-      open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false, ...(state && { state }) }}
+      open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false, ...(state && { state }) }}
       front
       dispatch={(a) => void dispatched.push(a)}
     />,
@@ -397,7 +397,7 @@ test("a tool's error is its result too: kept, and a view loaded again is sent it
 test("a view whose window's arguments and result change is sent them, as the window now has them", async () => {
   const Mcp = mcp({ 'ui://view': { html: '<p>v</p>' } }, { sandbox: 'https://sandbox.test/' })
   const at = (city: string) => ({ arguments: { city }, result: { content: [{ type: 'text', text: city }] } })
-  const shown = (state: Record<string, unknown>) => <Mcp open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false, state }} front dispatch={() => {}} />
+  const shown = (state: Record<string, unknown>) => <Mcp open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false, state }} front dispatch={() => {}} />
   const r = render(shown(at('Boston')))
   window.dispatchEvent(
     new MessageEvent('message', { source: windowOf(r.container.querySelector('iframe')!), origin: 'https://sandbox.test', data: { method: 'ui/notifications/sandbox-proxy-ready' } }),
@@ -429,7 +429,7 @@ test("a view is told the desktop's styles again when the skin changes them, not 
 test('an address an object inherits, such as constructor, is no view', () => {
   const Mcp = mcp({ 'ui://view': { html: '<p>v</p>' } }, { sandbox: 'https://sandbox.test/' })
   const { container, unmount } = render(
-    <Mcp open={{ id: 'window:1', item: { address: 'constructor' }, mode: 'window', minimised: false }} front dispatch={() => {}} />,
+    <Mcp open={{ id: 'window:1', item: { address: 'constructor' }, minimised: false }} front dispatch={() => {}} />,
   )
   expect(container.textContent).toContain('No view is given for constructor')
   unmount()
@@ -464,7 +464,7 @@ test("a view's late result belongs to the call that made it: one for arguments t
   const dispatched: { state: Record<string, unknown> }[] = []
   const shown = () => (
     <Mcp
-      open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false, state }}
+      open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false, state }}
       front
       dispatch={(a) => void dispatched.push(a as never)}
     />
@@ -507,7 +507,7 @@ test("a view's result is not kept from another view the window was taken to, wha
   const Mcp = mcp({ 'ui://old': { html: '<p>old</p>', call }, 'ui://new': { html: '<p>new</p>', call } }, { sandbox: 'https://sandbox.test/' })
   const dispatched: { state: Record<string, unknown> }[] = []
   const shown = (address: string) => (
-    <Mcp open={{ id: 'window:1', item: { address }, mode: 'window', minimised: false }} front dispatch={(a) => void dispatched.push(a as never)} />
+    <Mcp open={{ id: 'window:1', item: { address }, minimised: false }} front dispatch={(a) => void dispatched.push(a as never)} />
   )
   // The window's bridge, its proxy ready.
   const ready = async (r: ReturnType<typeof render>) => {
@@ -543,7 +543,7 @@ test("a hidden window's late result for arguments it no longer has is not kept, 
   const shown = (mode: 'visible' | 'hidden', city: string) => (
     <Activity mode={mode}>
       <Mcp
-        open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false, state: { arguments: { city } } }}
+        open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false, state: { arguments: { city } } }}
         front
         dispatch={(a) => void dispatched.push(a)}
       />
@@ -567,7 +567,7 @@ test("a hidden window's late result for arguments it no longer has is not kept, 
 test('a window in picture-in-picture reports pip when its view is loaded again, as after a reload', async () => {
   presented.mockClear()
   const Mcp = mcp({ 'ui://view': { html: '<p>v</p>' } }, { sandbox: 'https://sandbox.test/' })
-  const r = render(<Mcp open={{ id: 'window:1', item: { address: 'ui://view' }, mode: 'window', minimised: false, pip: true }} front dispatch={() => {}} />)
+  const r = render(<Mcp open={{ id: 'window:1', item: { address: 'ui://view' }, minimised: false, pip: true }} front dispatch={() => {}} />)
   window.dispatchEvent(
     new MessageEvent('message', { source: windowOf(r.container.querySelector('iframe')!), origin: 'https://sandbox.test', data: { method: 'ui/notifications/sandbox-proxy-ready' } }),
   )
@@ -584,7 +584,7 @@ test("a view's first call answering after the window was given a newer result fo
   let state: Record<string, unknown> | undefined
   const dispatched: { state: Record<string, unknown> }[] = []
   const shown = () => (
-    <Mcp open={{ id: 'card:1', item: { address: 'ui://report' }, mode: 'card', minimised: false, state }} front dispatch={(a) => void dispatched.push(a as never)} />
+    <Mcp open={{ id: 'card:1', item: { address: 'ui://report' }, kind: 'card', state }} front dispatch={(a) => void dispatched.push(a as never)} />
   )
   const r = render(shown())
   window.dispatchEvent(
@@ -613,7 +613,7 @@ test("a view's call answering after the window's arguments were written again as
   let state: Record<string, unknown> = { arguments: { store: 7 } }
   const dispatched: { state: Record<string, unknown> }[] = []
   const shown = () => (
-    <Mcp open={{ id: 'card:1', item: { address: 'ui://report' }, mode: 'card', minimised: false, state }} front dispatch={(a) => void dispatched.push(a as never)} />
+    <Mcp open={{ id: 'card:1', item: { address: 'ui://report' }, kind: 'card', state }} front dispatch={(a) => void dispatched.push(a as never)} />
   )
   const r = render(shown())
   window.dispatchEvent(
@@ -640,7 +640,7 @@ test("of two calls with the same arguments, made either side of others, the late
   let state: Record<string, unknown> = { arguments: { store: 'A' } }
   const dispatched: { state: Record<string, unknown> }[] = []
   const shown = () => (
-    <Mcp open={{ id: 'card:1', item: { address: 'ui://report' }, mode: 'card', minimised: false, state }} front dispatch={(a) => void dispatched.push(a as never)} />
+    <Mcp open={{ id: 'card:1', item: { address: 'ui://report' }, kind: 'card', state }} front dispatch={(a) => void dispatched.push(a as never)} />
   )
   const r = render(shown())
   window.dispatchEvent(

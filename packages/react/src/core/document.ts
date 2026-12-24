@@ -1,4 +1,4 @@
-// The desktop's document: the skin and a row of workspaces, each with its open items and what stands on its Home. Its types are generated
+// The desktop's document: the skin and a row of workspaces, each with its windows and what stands on its Home. Its types are generated
 // from document.schema.json, the one declaration of its shape; here its loading (`parseDocument`, `roundTrips`), what of it is
 // shown for the entries listed (`visibleWorkspace`), and the rules every part compares and orders its items by.
 import type { Bp, Document, Folder, HomeThing, Icon, Item, Open, Workspace } from './document.gen.ts'
@@ -36,17 +36,27 @@ const later = (a: Path, b: Path) => {
   return b.length - a.length
 }
 
-// A document from before Home and the dock held one kind of thing: the icons and pins it kept are not read, and what it
-// lacks is empty. The value itself where there is nothing to do, so a sound document is loaded as the object it is.
+// A document from before Home and the dock held one kind of thing: the icons and pins it kept are not read, its cards
+// stand on Home, and what it lacks is empty. The value itself where there is nothing to do, so a sound document is loaded as the object it is.
 function current(value: unknown): unknown {
   const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
   if (!record(value)) return value
   const { pinned, ...rest } = value
   const saved = Array.isArray(value.workspaces) ? (value.workspaces as unknown[]) : undefined
   const workspaces = saved?.map((w) => {
-    if (!record(w) || !('icons' in w)) return w
-    const { icons: _, ...ws } = w
-    return { ...ws, home: ws.home ?? [] }
+    if (!record(w) || !('open' in w)) return w
+    const { icons: _, open, ...ws } = w
+    const isCard = (o: unknown) => record(o) && o.mode === 'card'
+    const without = (o: unknown) => (record(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'mode')) : o)
+    const windows = (list: unknown) => (Array.isArray(list) ? list.filter((o) => !isCard(o)).map(without) : list)
+    const cards = Array.isArray(open) ? open.filter(isCard).map(({ minimised: _, mode: __, ...o }) => ({ kind: 'card', ...o })) : []
+    return {
+      ...ws,
+      windows: windows(open),
+      ...(w.closed !== undefined && { closed: windows(w.closed) }),
+      ...(w.previous !== undefined && { previous: windows(w.previous) }),
+      home: cards,
+    }
   })
   return pinned === undefined && (!workspaces || workspaces.every((w, i) => w === saved![i]))
     ? value
@@ -111,7 +121,7 @@ function validSlots(doc: Document): Document {
   const kept = doc.workspaces.filter((ws) => !named.has(ws.id) && !!named.add(ws.id))
   // What is open, and the icons, first across the whole document; then the history, whose ids none of those may have.
   const dock = doc.dock && tidy(doc.dock, first)
-  const live = kept.map((ws) => ({ open: ws.open.filter(first), home: tidy(ws.home, first) }))
+  const live = kept.map((ws) => ({ windows: ws.windows.filter(first), home: tidy(ws.home, first) }))
   const history = new Map<string, number>()
   // A place's id is one place's in the whole document, and no window's, card's or icon's: an arrangement with one taken
   // goes, as one broken does, its windows kept.
@@ -127,7 +137,7 @@ function validSlots(doc: Document): Document {
     return rest
   }
   const workspaces = kept.map((ws, n) => {
-    const { open, home } = live[n]
+    const { windows, home } = live[n]
     // A closed window may also be a previous one, the same window kept for both: each list is checked on its own, and
     // a window kept in one workspace's history is in no other's.
     const listOf = (list?: Open[]) => {
@@ -139,27 +149,27 @@ function validSlots(doc: Document): Document {
     const closed = listOf(ws.closed),
       previous = listOf(ws.previous)
     const same =
-      open.length === ws.open.length &&
+      windows.length === ws.windows.length &&
       home === ws.home &&
       closed?.length === ws.closed?.length &&
       previous?.length === ws.previous?.length
-    return withoutStaleOccupants(same ? ws : { ...ws, open, home, ...(closed && { closed }), ...(previous && { previous }) })
+    return withoutStaleOccupants(same ? ws : { ...ws, windows, home, ...(closed && { closed }), ...(previous && { previous }) })
   }).map(withUniquePlaceIds) // once every window's, icon's, history's and workspace's id is known
   return dock !== doc.dock || workspaces.length !== doc.workspaces.length || workspaces.some((w, i) => w !== doc.workspaces[i])
     ? { ...doc, workspaces, ...(dock && { dock }) }
     : doc
 }
 /** A folder with the icons given in place of its own: itself with two or more, else the one left in its place, else nothing. */
-export const refilled = (f: Folder, items: Icon[]): (Folder | Icon)[] =>
-  items.length > 1 ? [{ ...f, items }] : items.map((i) => (f.cells ? { ...i, cells: f.cells } : i))
+export const refilled = (f: Folder, icons: Icon[]): (Folder | Icon)[] =>
+  icons.length > 1 ? [{ ...f, icons }] : icons.map((i) => (f.cells ? { ...i, cells: f.cells } : i))
 
 // A list of what stands somewhere, each thing and each icon in a folder kept where its id came first; the list itself where all are.
 function tidy<T extends HomeThing>(things: T[], first: (t: { id: string }) => boolean): T[] {
   const kept = things.flatMap((t): T[] => {
     if (!first(t)) return []
     if (t.kind !== 'folder') return [t]
-    const items = t.items.filter(first)
-    return items.length > 1 && items.length === t.items.length ? [t] : (refilled(t, items) as T[])
+    const icons = t.icons.filter(first)
+    return icons.length > 1 && icons.length === t.icons.length ? [t] : (refilled(t, icons) as T[])
   })
   return kept.length === things.length && kept.every((t, i) => t === things[i]) ? things : kept
 }
@@ -170,15 +180,15 @@ export function shownThings<T extends HomeThing>(things: T[], listed: (entry: st
   const shown = (t: { entry?: string }) => t.entry === undefined || listed(t.entry)
   const kept = things.flatMap((t): T[] => {
     if (t.kind !== 'folder') return shown(t) ? [t] : []
-    const items = t.items.filter(shown)
-    return items.length === t.items.length ? [t] : items.length ? [{ ...t, items }] : []
+    const icons = t.icons.filter(shown)
+    return icons.length === t.icons.length ? [t] : icons.length ? [{ ...t, icons }] : []
   })
   return kept.length === things.length && kept.every((t, i) => t === things[i]) ? things : kept
 }
 
 // The workspace with every place whose window it does not hold, or that holds one another place holds, left empty.
 function withoutStaleOccupants(ws: Workspace): Workspace {
-  const available = new Set(ws.open.filter((o) => o.mode === 'window').map((o) => o.id))
+  const available = new Set(ws.windows.map((o) => o.id))
   let changed = false
   const arrangement = ws.arrangement?.map((c) => ({
     ...c,
@@ -198,15 +208,15 @@ function withoutStaleOccupants(ws: Workspace): Workspace {
 export function visibleWorkspace(ws: Workspace, listed: (entry: string) => boolean): Workspace {
   const shown = (of: { entry?: string }) => of.entry === undefined || listed(of.entry)
   const home = shownThings(ws.home, listed),
-    open = ws.open.filter(shown),
+    windows = ws.windows.filter(shown),
     closed = ws.closed?.filter(shown),
     previous = ws.previous?.filter(shown)
   return home === ws.home &&
-    open.length === ws.open.length &&
+    windows.length === ws.windows.length &&
     closed?.length === ws.closed?.length &&
     previous?.length === ws.previous?.length
     ? ws
-    : withoutStaleOccupants({ ...ws, home, open, ...(closed && { closed }), ...(previous && { previous }) })
+    : withoutStaleOccupants({ ...ws, home, windows, ...(closed && { closed }), ...(previous && { previous }) })
 }
 
 /** What is shown of a document for one set of the host's entries, each workspace worked out once per saved one, so what
@@ -236,7 +246,7 @@ export function visibleOf(listed: (entry: string) => boolean) {
   return { document }
 }
 
-export const emptyWorkspace = (id: string): Workspace => ({ id, open: [], home: [] })
+export const emptyWorkspace = (id: string): Workspace => ({ id, windows: [], home: [] })
 /** A document of one empty workspace. */
 export const empty: Document = { skin: {}, workspaces: [emptyWorkspace('1')] }
 
@@ -269,20 +279,14 @@ export const entryKey = (of: { entry?: string; item: Item }): string =>
 export const MAX_WORKSPACES: number = schema.properties.workspaces.maxItems
 export const MAX_CLOSED: number = schema.$defs.workspace.properties.closed.maxItems
 
-/** The open items with `o` in front: a window in front of everything; a card in front of the other cards and under every
- * window. */
-export function toFront(open: Open[], o: Open): Open[] {
-  const rest = open.filter((x) => x.id !== o.id)
-  if (o.mode === 'window') return [...rest, o]
-  const at = rest.findIndex((x) => x.mode === 'window')
-  return rest.toSpliced(at < 0 ? rest.length : at, 0, o)
-}
-/** The workspace with the open item `id` changed by `f`; the workspace itself where there is none, or `f` changes none. */
+/** The windows with `o` in front. */
+export const toFront = (open: Open[], o: Open): Open[] => [...open.filter((x) => x.id !== o.id), o]
+/** The workspace with the window `id` changed by `f`; the workspace itself where there is none, or `f` changes none. */
 export const update = (ws: Workspace, id: string, f: (o: Open) => Open): Workspace => {
-  const o = ws.open.find((o) => o.id === id)
+  const o = ws.windows.find((o) => o.id === id)
   if (!o) return ws
   const next = f(o)
-  return next === o ? ws : { ...ws, open: ws.open.map((x) => (x === o ? next : x)) }
+  return next === o ? ws : { ...ws, windows: ws.windows.map((x) => (x === o ? next : x)) }
 }
 
 /** Whether an address is a web page's: http or https. */

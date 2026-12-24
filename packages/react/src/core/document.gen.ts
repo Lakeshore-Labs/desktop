@@ -129,11 +129,11 @@ export interface Folder {
   /**
    * Its icons, first to last. None is a folder.
    */
-  items: Icon[]
+  icons: Icon[]
   cells?: Cells
 }
 /**
- * One workspace: its name, its open items in depth order, the last in front, and what stands on its Home.
+ * One workspace: its name, its windows in depth order, the last in front, and what stands on its Home.
  *
  * This interface was referenced by `Document`'s JSON-Schema
  * via the `definition` "workspace".
@@ -144,7 +144,7 @@ export interface Workspace {
    */
   id: string
   name?: string
-  open: Open[]
+  windows: Open[]
   /**
    * Previous open windows kept for app launch recovery.
    */
@@ -160,7 +160,7 @@ export interface Workspace {
    */
   home: HomeThing[]
   /**
-   * The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order.
+   * The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `windows`, which is the stacking order.
    */
   order?: string[]
   /**
@@ -171,7 +171,7 @@ export interface Workspace {
   arrangement?: WindowColumn[]
 }
 /**
- * An item open in a workspace: a window placed in pixels, or a card placed in cells per screen size. In a workspace whose shell arranges its windows, a window floats at its own box above the arranged ones, or takes the arrangement's place for its position in the workspace's tiling order, as big as its weight.
+ * A window of a workspace: an item open in it, placed in pixels. In a workspace whose shell arranges its windows, a window floats at its own box above the arranged ones, or takes the arrangement's place for its position in the workspace's tiling order, as big as its weight.
  *
  * This interface was referenced by `Document`'s JSON-Schema
  * via the `definition` "open".
@@ -179,7 +179,6 @@ export interface Workspace {
 export interface Open {
   id: string
   item: Item
-  mode: 'window' | 'card'
   /**
    * The id of the host's entry that opened it, kept wherever its address goes: the windows of one entry go together.
    */
@@ -211,7 +210,6 @@ export interface Open {
   pip?: boolean
   floating?: boolean
   weight?: Weight
-  cells?: Cells
 }
 /**
  * A place and size in px.

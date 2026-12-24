@@ -31,17 +31,17 @@
     },
     "workspace": {
       "title": "Workspace",
-      "description": "One workspace: its name, its open items in depth order, the last in front, and what stands on its Home.",
+      "description": "One workspace: its name, its windows in depth order, the last in front, and what stands on its Home.",
       "type": "object",
-      "required": ["id", "open", "home"],
+      "required": ["id", "windows", "home"],
       "properties": {
         "id": { "type": "string", "minLength": 1, "description": "The workspace's own, unique in the document: what an action that comes late names it by." },
         "name": { "type": "string" },
-        "open": { "type": "array", "items": { "$ref": "#/$defs/open" } },
+        "windows": { "type": "array", "items": { "$ref": "#/$defs/open" } },
         "previous": { "type": "array", "items": { "$ref": "#/$defs/open" }, "description": "Previous open windows kept for app launch recovery." },
         "closed": { "type": "array", "items": { "$ref": "#/$defs/open" }, "maxItems": 20, "description": "Recently closed windows, oldest first." },
         "home": { "type": "array", "items": { "$ref": "#/$defs/homeThing" }, "description": "What stands on the workspace's grid: icons, folders and cards." },
-        "order": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `open`, which is the stacking order." },
+        "order": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The tiling order: the ids of the workspace's windows, first to last, as the automatic arrangement places them. Separate from `windows`, which is the stacking order." },
         "arrangement": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/windowColumn"}, "description": "The chosen window arrangement, shared by every shell: columns of places, each with an id of its own. A place with no window is empty."}
       }
     },
@@ -60,13 +60,12 @@
     },
     "open": {
       "title": "Open",
-      "description": "An item open in a workspace: a window placed in pixels, or a card placed in cells per screen size. In a workspace whose shell arranges its windows, a window floats at its own box above the arranged ones, or takes the arrangement's place for its position in the workspace's tiling order, as big as its weight.",
+      "description": "A window of a workspace: an item open in it, placed in pixels. In a workspace whose shell arranges its windows, a window floats at its own box above the arranged ones, or takes the arrangement's place for its position in the workspace's tiling order, as big as its weight.",
       "type": "object",
-      "required": ["id", "item", "mode", "minimised"],
+      "required": ["id", "item", "minimised"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "item": { "$ref": "#/$defs/item" },
-        "mode": { "enum": ["window", "card"] },
         "entry": { "type": "string", "minLength": 1, "description": "The id of the host's entry that opened it, kept wherever its address goes: the windows of one entry go together." },
         "minimised": { "type": "boolean" },
         "place": { "type": "string", "minLength": 1, "description": "The id of the place a closed window held in the arrangement, taken again when it comes back if that place is still there and empty." },
@@ -77,8 +76,7 @@
         "zoomed": { "type": "boolean" },
         "pip": { "type": "boolean", "description": "Picture-in-picture: small in the area's bottom right corner, its box kept to go back to, as zoomed keeps it." },
         "floating": { "type": "boolean" },
-        "weight": { "$ref": "#/$defs/weight" },
-        "cells": { "$ref": "#/$defs/cells" }
+        "weight": { "$ref": "#/$defs/weight" }
       }
     },
     "icon": {
@@ -116,12 +114,12 @@
       "title": "Folder",
       "description": "Icons kept together under a name, on Home or in the dock. It holds at least two: one left with fewer, those not shown counted, is that icon again, in its place.",
       "type": "object",
-      "required": ["kind", "id", "name", "items"],
+      "required": ["kind", "id", "name", "icons"],
       "properties": {
         "kind": { "const": "folder" },
         "id": { "type": "string", "minLength": 1, "description": "Its own, unique in the document." },
         "name": { "type": "string", "minLength": 1 },
-        "items": { "type": "array", "items": { "$ref": "#/$defs/icon" }, "description": "Its icons, first to last. None is a folder." },
+        "icons": { "type": "array", "items": { "$ref": "#/$defs/icon" }, "description": "Its icons, first to last. None is a folder." },
         "cells": { "$ref": "#/$defs/cells" }
       }
     },

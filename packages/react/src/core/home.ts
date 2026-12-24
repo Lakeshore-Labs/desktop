@@ -47,14 +47,14 @@ export const sameThing = (a: Of, b: Of) =>
   a.kind !== 'folder' && a.kind === b.kind && a.entry === b.entry && (a.item && normalize(a.item.address)) === (b.item && normalize(b.item.address))
 
 /** The things of a list and the icons in its folders, each folder before its own. */
-export const flat = (things: HomeThing[]): HomeThing[] => things.flatMap((t): HomeThing[] => (t.kind === 'folder' ? [t, ...t.items] : [t]))
+export const flat = (things: HomeThing[]): HomeThing[] => things.flatMap((t): HomeThing[] => (t.kind === 'folder' ? [t, ...t.icons] : [t]))
 
 /** The thing of an id and the container it stands in. */
 export function findThing(d: Document, id: string): { thing: HomeThing; in: Container } | undefined {
   const within = (things: HomeThing[], c: Container) => {
     for (const thing of things) {
       if (thing.id === id) return { thing, in: c }
-      const inside = thing.kind === 'folder' && thing.items.find((i) => i.id === id)
+      const inside = thing.kind === 'folder' && thing.icons.find((i) => i.id === id)
       if (inside) return { thing: inside, in: { folder: thing.id } }
     }
   }
@@ -70,7 +70,7 @@ export function thingsIn(d: Document, c: Container): HomeThing[] | undefined {
   if ('dock' in c) return d.dock ?? []
   if ('workspace' in c) return d.workspaces.find((w) => w.id === c.workspace)?.home
   const folder = findThing(d, c.folder)?.thing
-  return folder?.kind === 'folder' ? folder.items : undefined
+  return folder?.kind === 'folder' ? folder.icons : undefined
 }
 /** Where a thing stands, the dock or a workspace: its folder's place for an icon in one. */
 export function standsIn(d: Document, id: string): Exclude<Container, { folder: string }> | undefined {
@@ -150,18 +150,18 @@ export function reduceHome(
     if (thing.id === icon.id || thing.kind === 'card') return
     if (moved && same(moved.in, { folder: thing.id })) return
     // Not put beside its like: a new one of what is there already is that one.
-    const had = !moved && (thing.kind === 'folder' ? thing.items : [thing]).some((t) => sameThing(t, icon))
+    const had = !moved && (thing.kind === 'folder' ? thing.icons : [thing]).some((t) => sameThing(t, icon))
     if (had) return thing.kind === 'folder' ? { doc: d, id: thing.id } : undefined
     if (thing.kind === 'icon' && (!a.folder || a.folder === icon.id || findThing(d, a.folder))) return
     const folder: Folder =
       thing.kind === 'folder'
-        ? { ...thing, items: [...thing.items, uncelled(icon)] }
+        ? { ...thing, icons: [...thing.icons, uncelled(icon)] }
         : {
             kind: 'folder',
             id: a.folder!,
             name: a.name?.trim() || 'Folder',
             ...(thing.cells && { cells: thing.cells }),
-            items: [uncelled(thing), uncelled(icon)],
+            icons: [uncelled(thing), uncelled(icon)],
           }
     const from = moved ? replaced(d, icon.id, []) : d
     return { doc: replaced(from, thing.id, [folder]), id: folder.id }
@@ -177,7 +177,7 @@ export function reduceHome(
       return { doc: without(), id: a.id }
     case 'ungroup': {
       if (thing.kind !== 'folder') return
-      const [one, ...others] = thing.items
+      const [one, ...others] = thing.icons
       return { doc: replaced(d, a.id, [thing.cells ? { ...one, cells: thing.cells } : one, ...others]), id: one.id }
     }
     case 'rename': {

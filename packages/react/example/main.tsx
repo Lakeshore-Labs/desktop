@@ -135,7 +135,7 @@ const store = createDesktopStore({
     workspaces: [
       {
         id: '1',
-        open: [],
+        windows: [],
         home: listed.map((l) => ({ kind: 'icon', id: newId(), entry: l.id })), // newId: crypto.randomUUID is HTTPS-only
       },
     ],

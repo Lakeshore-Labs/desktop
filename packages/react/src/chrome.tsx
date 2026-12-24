@@ -477,7 +477,7 @@ function useOpen() {
   const { store } = useDesktop()
   const { dispatch } = useWorkspace()
   return (l: Entry) => {
-    dispatch({ type: 'open', item: { address: l.address }, entry: l.id, mode: 'window', activate: true, viewport: { w: view.w, h: view.h } })
+    dispatch({ type: 'open', item: { address: l.address }, entry: l.id, activate: true, viewport: { w: view.w, h: view.h } })
     turnOverview(store, false)
   }
 }
@@ -547,7 +547,7 @@ function Dock(launch: Launch) {
   const insets = insetsFor(shell)
   const [near, setNear] = useState(false),
     fall = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const up = !edge || home.dragging || near || !ws.open.some((o) => o.mode === 'window' && !o.minimised)
+  const up = !edge || home.dragging || near || !ws.windows.some((o) => !o.minimised)
   const surface = useRef<HTMLDivElement>(null)
   useMagnify(surface, left)
   useEffect(() => () => clearTimeout(fall.current), [])
@@ -677,7 +677,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
   const { ws, front, dispatch } = useWorkspace()
   const open = useOpen()
   // Open: a window of it, not a card on Home, which a click on the entry does not bring forward.
-  const isOpen = (l: Entry) => ws.open.some((o) => o.mode === 'window' && o.entry === l.id)
+  const isOpen = (l: Entry) => ws.windows.some((o) => o.entry === l.id)
   // One dock for the whole desktop (doc.dock), as macOS, Windows and GNOME have one across their desktops.
   const dock = useStore(store, (s) => s.visible.dock) ?? [],
     icons = list === 'pinned' ? drawnThings(dock, folders !== null) : []
@@ -750,7 +750,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
             aria-current={isFront || undefined}
             onClick={() => {
               if (app) return open(app)
-              dispatch(iconOpen(listed, ws.open, of, { w: view.w, h: view.h }))
+              dispatch(iconOpen(listed, ws.windows, of, { w: view.w, h: view.h }))
               turnOverview(store, false)
             }}
             style={strip ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}

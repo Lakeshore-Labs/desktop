@@ -130,7 +130,7 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
     on load. Opening a card of an entry and address already there brings that one forward instead, and adding an icon of
     one adds none; moving one never replaces another. A place in a chosen arrangement has an id too, so a command, and
     a closed window coming back, name it by id, wherever its column has moved. A workspace keeps its tiling order as
-    one list of window ids, `order`, apart from `open`, which is the stacking order, as i3 keeps them: a window opened,
+    one list of window ids, `order`, apart from `windows`, which is the stacking order, as i3 keeps them: a window opened,
     restored or moved in goes last, one closed or moved out leaves it, and `join` and `swap` reorder it.
   - **Workspaces have ids in the document.** A workspace's key is its `id`, given when it is made; a document from
     another tab brings its workspaces' ids, so nothing is matched up. A handler that can act late (a drag let go, an
@@ -258,10 +258,11 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   (iOS), as a file, a link or a folder does on both.
 - **Home and the dock are one model.** `workspace.home` and `dock` hold things told apart by `kind`: an icon, which is a
   listed app itself (its `entry` alone, so it follows the address the host gives) or a file or a link (an `item`); and a
-  folder of icons. A card is a thing of Home too in the schema and the reducer, but is still drawn from `open`. All of it
+  folder of icons (`icons`). A workspace's home holds its cards too, each an item drawn in its cells; its `windows` are
+  windows alone. All of it
   changes by one pure reducer over the document (`reduceHome` in `core/home.ts`; the store's `home(action)`), since a move
   goes between any two containers: `add`, `move`, `group`, `ungroup`, `rename`, `remove`, `place`. A document from before
-  this loads without its icons and pins, its windows kept.
+  this loads without its icons and pins, its windows and cards kept.
 - **Folders.** The rules are a home screen's (Launcher3, reimplemented): an icon dropped near the middle of another makes
   a folder in its place, near the middle of a folder goes in it, and elsewhere in the cell takes the cell; one held 400 ms
   outside its open folder is dragged on over Home; a folder left with one icon, hidden ones counted, is that icon again.

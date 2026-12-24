@@ -37,16 +37,16 @@ function Pane({ open, dispatch }: RendererProps) {
 
 const parts = {
   own: {
-    folder: ({ items }: FolderProps) => (
+    folder: ({ icons }: FolderProps) => (
       <div data-own-folder className="bg-card p-4">
-        {items.map((i) => (
+        {icons.map((i) => (
           <HomeIcon key={i.id} icon={i} />
         ))}
       </div>
     ),
-    folderTile: ({ items, size }: FolderTileProps) => (
+    folderTile: ({ icons, size }: FolderTileProps) => (
       <span data-own-tile className={`${size} flex items-center justify-center bg-card`}>
-        {items.length}
+        {icons.length}
       </span>
     ),
     iconMenu: (props: IconMenuProps) => (
@@ -64,6 +64,6 @@ const listed: Entry[] = (asked.listed ?? []).map(({ appearance, glyph, ...entry 
   // An icon of the entry's own, drawn where the desktop shows the entry.
   ...(glyph && { icon: <svg data-glyph={entry.id} viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg> }),
 }))
-const store = createDesktopStore({ fallback: asked.doc ?? { skin: {}, dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', open: [], home: [] }] }, entries: listed })
+const store = createDesktopStore({ fallback: asked.doc ?? { skin: {}, dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })), workspaces: [{ id: '1', windows: [], home: [] }] }, entries: listed })
 Object.assign(window, { store })
 createRoot(document.getElementById('root')!).render(<Desktop store={store} renderers={{}} sidebars={asked.sidebars} {...(asked.parts && parts[asked.parts])} />)

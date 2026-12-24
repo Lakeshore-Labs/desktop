@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { geometryOf, shellNamed, shells, withOwn } from './shell.ts'
 import { view } from './view.ts'
-import { reorder, resolveColumns } from './core/index.ts'
+import { reorder, resolveColumns, type Card } from './core/index.ts'
 import { createDesktopStore, keyAt } from './store.ts'
 import { registerTools } from './tools.ts'
 import { presets } from './wallpaper.ts'
@@ -19,7 +19,7 @@ test('each tool changes the store as the same click does, and is gone when the s
     },
   })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] } })
   store.getState().setListed([notes])
   const registration = new AbortController()
   const amber = { name: 'amber', title: 'Amber', skin: { '--primary': 'orange', '--accent': 'gold' } }
@@ -30,7 +30,7 @@ test('each tool changes the store as the same click does, and is gone when the s
     registration.signal,
   )
   const run = (name: string, a: object = {}) => tools.get(name)!.execute(a)
-  const open = (n: number) => store.getState().doc.workspaces[n]?.open ?? []
+  const open = (n: number) => store.getState().doc.workspaces[n]?.windows ?? []
 
   expect(await run('open_app', { app: 'notes' })).toMatch(/^- Notes, a window \(id [^)]+\), in front$/m)
   expect(open(0)).toHaveLength(1)
@@ -96,7 +96,7 @@ test('each tool changes the store as the same click does, and is gone when the s
   await run('open_app', { app: 'goals' })
   expect(open(1).map((o) => o.item.address)).toEqual(pair.map((l) => l.address))
   // What is opened by its address alone is captured by the entry that owns it, as a link is by an installed app.
-  store.getState().dispatch(keyAt(store.getState(), 1), { type: 'open', item: { address: pair[1].address }, mode: 'window', activate: true, viewport: { w: 800, h: 600 } })
+  store.getState().dispatch(keyAt(store.getState(), 1), { type: 'open', item: { address: pair[1].address }, activate: true, viewport: { w: 800, h: 600 } })
   expect(open(1).map((o) => o.entry)).toEqual(['books', 'goals'])
   run('close_window', { app: 'books' })
   expect(open(1).map((o) => o.item.address)).toEqual([pair[1].address])
@@ -108,13 +108,13 @@ test("open_app for the app a sidebar shows says it showed the sidebar, and opens
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', home: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', home: [], windows: [] }] } })
   // As <Desktop> sets them from the host's entries.
   store.getState().setListed([notes])
   store.getState().setSidebars({ right: { address: notes.address } })
   registerTools(store, { shells: () => shells, ownShells: true, themes: () => [], wallpapers: () => presets }, new AbortController().signal)
   expect(await tools.get('open_app')!.execute({ app: 'notes' })).toContain('Showed Notes in its sidebar.')
-  expect(store.getState().doc.workspaces[0].open).toHaveLength(0)
+  expect(store.getState().doc.workspaces[0].windows).toHaveLength(0)
   // A card of it on the workspace is no window: the sidebar is still what was shown.
   await tools.get('open_app')!.execute({ app: 'notes', card: true })
   expect(await tools.get('open_app')!.execute({ app: 'notes' })).toContain('Showed Notes in its sidebar.')
@@ -125,41 +125,44 @@ test("open_app's arguments are the saved state of what it opened, not of the win
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const a = { id: 'a', name: 'A', address: 'https://a.example/' },
     b = { id: 'b', name: 'B', address: 'https://b.example/' }
-  const drafted = { id: 'x', item: { address: a.address }, entry: 'a', mode: 'window' as const, minimised: false, state: { draft: 'kept' } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [drafted] }] }, entries: [a, b] })
+  const drafted = { id: 'x', item: { address: a.address }, entry: 'a', minimised: false, state: { draft: 'kept' } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [drafted] }] }, entries: [a, b] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   await tools.get('open_app')!.execute({ app: 'b', card: true, arguments: { q: 1 } })
-  const open = store.getState().doc.workspaces[0].open
-  expect(open.find((o) => o.id === 'x')?.state).toEqual({ draft: 'kept' })
-  expect(open.find((o) => o.entry === 'b')?.state).toEqual({ arguments: { q: 1 } })
+  const { windows, home } = store.getState().doc.workspaces[0]
+  expect(windows.find((o) => o.id === 'x')?.state).toEqual({ draft: 'kept' })
+  expect(home).toMatchObject([{ kind: 'card', entry: 'b' }])
+  expect((home[0] as Card).state).toEqual({ arguments: { q: 1 } })
 })
 
 test("open_app's arguments go to the card the store chose, though another of the same app and address is there", async () => {
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const b = { id: 'b', name: 'B', address: 'https://b.example/' }
-  const card = (id: string) => ({ id, item: { address: b.address }, entry: 'b', mode: 'card' as const, minimised: false })
-  // As a move leaves them: after a window that was there.
-  const win = { id: 'w1', item: { address: 'https://a.example/' }, mode: 'window' as const, minimised: false }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [win, card('c1'), card('c2')] }] }, entries: [b] })
+  const card = (id: string) => ({ kind: 'card' as const, id, item: { address: b.address }, entry: 'b' })
+  const win = { id: 'w1', item: { address: 'https://a.example/' }, minimised: false }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [card('c1'), card('c2')], windows: [win] }] }, entries: [b] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   await tools.get('open_app')!.execute({ app: 'b', card: true, arguments: { q: 1 } })
-  const open = store.getState().doc.workspaces[0].open
-  expect(open.find((o) => o.id === 'c2')?.state).toEqual({ arguments: { q: 1 } })
-  expect(open.find((o) => o.id === 'c1')?.state).toBeUndefined()
+  const [first, second] = store.getState().doc.workspaces[0].home as Card[]
+  expect([first.id, first.state]).toEqual(['c1', { arguments: { q: 1 } }])
+  expect(second.state).toBeUndefined()
 })
 
 test('a tool says what it did, or throws: one that changed nothing, is not allowed, or names no window', async () => {
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', home: [], open: [] }] }, entries: [notes] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', home: [], windows: [] }] }, entries: [notes] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   const run = (name: string, a: object = {}) => tools.get(name)!.execute(a)
   // A card alone on the workspace is no window: minimise, zoom and focus with no app named do nothing to it.
   await run('open_app', { app: 'notes', card: true })
   expect(() => run('minimize_window')).toThrow('Nothing of that is open')
-  expect(store.getState().doc.workspaces[0].open[0].minimised).toBe(false)
+  expect(run('list_windows')).toMatch(/- Notes, a card \(id [^)]+\)/)
+  // It is closed as a window is, by its id or its app's name.
+  run('close_window', { app: 'notes' })
+  expect(store.getState().doc.workspaces[0].home).toEqual([])
   // Minimised already: nothing changed, and it says so.
   await run('open_app', { app: 'notes' })
   run('minimize_window', { app: 'notes' })
@@ -174,14 +177,14 @@ test('a window is addressed by the id list_windows gives, though another of the 
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const win = (id: string) => ({ id, item: { address: notes.address }, entry: 'notes', mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [win('first'), win('second')] }] }, entries: [notes] })
+  const win = (id: string) => ({ id, item: { address: notes.address }, entry: 'notes', minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [win('first'), win('second')] }] }, entries: [notes] })
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, new AbortController().signal)
   const listed = await tools.get('list_windows')!.execute({})
   expect(listed).toContain('- Notes, a window (id first)')
   expect(listed).toContain('- Notes, a window (id second), in front')
   await tools.get('close_window')!.execute({ id: 'first' })
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.id)).toEqual(['second'])
+  expect(store.getState().doc.workspaces[0].windows.map((o) => o.id)).toEqual(['second'])
   expect(() => tools.get('close_window')!.execute({ id: 'first' })).toThrow('Nothing of that is open')
 })
 
@@ -189,7 +192,7 @@ test("open_app with arguments runs the host's call and opens the window with its
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
   const weather = { id: 'weather', name: 'Weather', address: 'mcp://weather' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] }, entries: [weather] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] }, entries: [weather] })
   const calls: unknown[] = []
   const call = async (app: string, args: Record<string, unknown>) => (
     calls.push([app, args]), { address: weather.address, name: 'Weather', result: { content: [{ type: 'text', text: 'sunny' }] } }
@@ -200,7 +203,7 @@ test("open_app with arguments runs the host's call and opens the window with its
   await tools.get('open_app')!.execute({ app: 'weather', arguments: { city: 'Oslo' } })
   expect(calls).toEqual([['weather', { city: 'Oslo' }]])
   expect(docs).toHaveLength(1)
-  expect(store.getState().doc.workspaces[0].open[0].state).toEqual({ arguments: { city: 'Oslo' }, result: { content: [{ type: 'text', text: 'sunny' }] } })
+  expect(store.getState().doc.workspaces[0].windows[0].state).toEqual({ arguments: { city: 'Oslo' }, result: { content: [{ type: 'text', text: 'sunny' }] } })
 })
 
 test('a registration ended by its signal is no error; any other failure is reported', async () => {
@@ -225,7 +228,7 @@ test('a registration ended by its signal is no error; any other failure is repor
 const registered = (entries: object[], call?: Parameters<typeof registerTools>[1]['call'], doc?: object) => {
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (tool: Tool) => tools.set(tool.name, tool) } })
-  const store = createDesktopStore({ fallback: (doc ?? { skin: {}, workspaces: [{ id: 'w', home: [], open: [] }] }) as never, entries: entries as never })
+  const store = createDesktopStore({ fallback: (doc ?? { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] }) as never, entries: entries as never })
   registerTools(store, { shells: () => shells, wallpapers: () => presets, call }, new AbortController().signal)
   return { store, run: (name: string, a: object = {}) => tools.get(name)!.execute(a) }
 }
@@ -237,7 +240,7 @@ test('open_app opens the view of a tool with side effects that no entry lists, b
       : undefined
   const { store, run } = registered([], call)
   await run('open_app', { app: 'book_visit', arguments: { day: 'Monday' } })
-  const o = store.getState().doc.workspaces[0].open[0]
+  const o = store.getState().doc.workspaces[0].windows[0]
   expect(o.item.address).toBe('ui://clinic#book_visit')
   expect(o.state).toEqual({ arguments: { day: 'Monday' }, result: { content: [{ type: 'text', text: 'booked Monday' }] } })
   await expect(run('open_app', { app: 'nothing', arguments: {} })).rejects.toThrow('No app is named "nothing"')
@@ -247,13 +250,13 @@ test('open_app opens where the agent asked, though the user turns to another wor
   const weather = { id: 'weather', name: 'Weather', address: 'mcp://weather' }
   let answer!: (r: object) => void
   const call = () => new Promise<{ address: string; name: string; result: unknown }>((ok) => (answer = (result) => ok({ address: weather.address, name: 'Weather', result })))
-  const doc = { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }, { id: 'b', home: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: 'a', home: [], windows: [] }, { id: 'b', home: [], windows: [] }] }
   const { store, run } = registered([weather], call, doc)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
   store.getState().show(1)
   answer({ content: [] })
   await done
-  expect(store.getState().doc.workspaces.map((w) => w.open.length)).toEqual([1, 0])
+  expect(store.getState().doc.workspaces.map((w) => w.windows.length)).toEqual([1, 0])
 })
 
 test('snap_window to the other half after one window is snapped puts the second there, as the keys do', async () => {
@@ -262,7 +265,7 @@ test('snap_window to the other half after one window is snapped puts the second 
   const { store, run } = registered([a, b])
   await run('open_app', { app: 'a' })
   await run('open_app', { app: 'b' })
-  const [ida, idb] = store.getState().doc.workspaces[0].open.map((o) => o.id)
+  const [ida, idb] = store.getState().doc.workspaces[0].windows.map((o) => o.id)
   run('snap_window', { id: ida, side: 'left' })
   run('snap_window', { id: idb, side: 'right' })
   expect(store.getState().doc.workspaces[0].arrangement?.map((c) => c.rows.map((r) => r.window))).toEqual([[ida], [idb]])
@@ -274,7 +277,7 @@ test('on a phone, open_app and focus_window show the window full screen, as a ta
   const { store, run } = registered([a, b])
   store.getState().setNarrow(true)
   await run('open_app', { app: 'a' })
-  const ida = store.getState().doc.workspaces[0].open[0].id
+  const ida = store.getState().doc.workspaces[0].windows[0].id
   expect(store.getState().full?.windowId).toBe(ida)
   await run('open_app', { app: 'b' })
   expect(store.getState().full?.windowId).not.toBe(ida)
@@ -288,11 +291,11 @@ test('a window no entry lists is found by the name list_windows shows for it', a
   const { store, run } = registered([], call)
   await run('open_app', { app: 'book_visit', arguments: { day: 'Monday' } })
   await run('open_app', { app: 'book_visit', arguments: { day: 'Tuesday' } })
-  const [first] = store.getState().doc.workspaces[0].open.map((o) => o.id)
+  const [first] = store.getState().doc.workspaces[0].windows.map((o) => o.id)
   expect(await run('list_windows')).toContain('- book_visit, a window')
   // Its last window, as for a listed app.
   run('close_window', { app: 'book_visit' })
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.id)).toEqual([first])
+  expect(store.getState().doc.workspaces[0].windows.map((o) => o.id)).toEqual([first])
   expect(run('focus_window', { app: 'Book_Visit' })).toContain('Brought to the front: book_visit.')
   expect(() => run('close_window', { app: 'nothing' })).toThrow('No app is named "nothing"')
 })
@@ -306,10 +309,10 @@ test('open_app asked on the blank page past the last opens on the workspace made
   store.getState().show(1)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
   // The user opens an app on that same blank page, which makes it a workspace.
-  store.getState().dispatch(keyAt(store.getState(), 1), { type: 'open', item: { address: notes.address }, mode: 'window', activate: true, viewport: { w: 800, h: 600 } })
+  store.getState().dispatch(keyAt(store.getState(), 1), { type: 'open', item: { address: notes.address }, activate: true, viewport: { w: 800, h: 600 } })
   answer()
   await done
-  expect(store.getState().doc.workspaces.map((w) => w.open.map((o) => o.entry))).toEqual([[], ['notes', 'weather']])
+  expect(store.getState().doc.workspaces.map((w) => w.windows.map((o) => o.entry))).toEqual([[], ['notes', 'weather']])
 })
 
 test('open_app asked on the blank page follows the workspace made there, though it is then moved before another', async () => {
@@ -317,14 +320,14 @@ test('open_app asked on the blank page follows the workspace made there, though 
     notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
   let answer!: () => void
   const call = () => new Promise<{ address: string; name: string; result: unknown }>((ok) => (answer = () => ok({ address: weather.address, name: 'Weather', result: { content: [] } })))
-  const { store, run } = registered([weather, notes], call, { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }] })
+  const { store, run } = registered([weather, notes], call, { skin: {}, workspaces: [{ id: 'a', home: [], windows: [] }] })
   store.getState().show(1)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
-  store.getState().dispatch(store.getState().next.id, { type: 'open', item: { address: notes.address }, mode: 'window', activate: true, viewport: { w: 800, h: 600 } })
+  store.getState().dispatch(store.getState().next.id, { type: 'open', item: { address: notes.address }, activate: true, viewport: { w: 800, h: 600 } })
   store.getState().setDocument((d) => reorder(d, 1, 0))
   answer()
   await done
-  expect(store.getState().doc.workspaces.map((w) => w.open.map((o) => o.entry))).toEqual([['notes', 'weather'], []])
+  expect(store.getState().doc.workspaces.map((w) => w.windows.map((o) => o.entry))).toEqual([['notes', 'weather'], []])
 })
 
 test("open_app's latest call on a card wins, though an earlier one answers last", async () => {
@@ -345,7 +348,7 @@ test("open_app's latest call on a card wins, though an earlier one answers last"
   await oslo
   answers.get('Boston')!()
   await expect(boston).rejects.toThrow('A later open_app of Weather')
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
+  expect(store.getState().doc.workspaces[0].home.map((o) => (o as Card).state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
 })
 
 test("open_app runs the tool of the exact name it is given before an app listed under that title", async () => {
@@ -358,7 +361,7 @@ test("open_app runs the tool of the exact name it is given before an app listed 
   const { store, run } = registered([weather], call)
   await run('open_app', { app: 'Overview', arguments: { date: 'today' } })
   expect(calls).toEqual(['Overview'])
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.item.address)).toEqual(['ui://x#Overview'])
+  expect(store.getState().doc.workspaces[0].windows.map((o) => o.item.address)).toEqual(['ui://x#Overview'])
 })
 
 test("an app's exact id is found before another app's name that equals it", async () => {
@@ -366,7 +369,7 @@ test("an app's exact id is found before another app's name that equals it", asyn
     second = { id: 'second', name: 'Other', address: 'https://second.example/' }
   const { store, run } = registered([first, second])
   await run('open_app', { app: 'second' })
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.entry)).toEqual(['second'])
+  expect(store.getState().doc.workspaces[0].windows.map((o) => o.entry)).toEqual(['second'])
 })
 
 test('a name finds the open window list_windows shows under it, though an app not open is listed under it too', async () => {
@@ -382,24 +385,24 @@ test('on a phone, a window open_app opens after the user turned to another works
   const weather = { id: 'weather', name: 'Weather', address: 'mcp://weather' }
   let answer!: () => void
   const call = () => new Promise<{ address: string; name: string; result: unknown }>((ok) => (answer = () => ok({ address: weather.address, name: 'Weather', result: { content: [] } })))
-  const doc = { skin: {}, workspaces: [{ id: 'a', home: [], open: [] }, { id: 'b', home: [], open: [] }] }
+  const doc = { skin: {}, workspaces: [{ id: 'a', home: [], windows: [] }, { id: 'b', home: [], windows: [] }] }
   const { store, run } = registered([weather], call, doc)
   store.getState().setNarrow(true)
   const done = run('open_app', { app: 'weather', arguments: { city: 'Oslo' } })
   store.getState().show(1)
   answer()
   await done
-  expect(store.getState().doc.workspaces[0].open).toHaveLength(1)
+  expect(store.getState().doc.workspaces[0].windows).toHaveLength(1)
   expect(store.getState().full).toBeUndefined()
 })
 
 test('snap_window in a layout keeps the window in its row, as Ctrl+Alt with an arrow does', async () => {
-  const win = (id: string) => ({ id, item: { address: `https://${id}.example/` }, mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
+  const win = (id: string) => ({ id, item: { address: `https://${id}.example/` }, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
   const arrangement = [
     { rows: [{ id: 'pa', window: 'A' }, { id: 'pb', window: 'B' }] },
     { rows: [{ id: 'pc', window: 'C' }, { id: 'pd', window: 'D' }] },
   ]
-  const doc = { skin: {}, workspaces: [{ id: 'w', home: [], open: ['A', 'B', 'C', 'D'].map(win), arrangement }] }
+  const doc = { skin: {}, workspaces: [{ id: 'w', home: [], windows: ['A', 'B', 'C', 'D'].map(win), arrangement }] }
   const { store, run } = registered([], undefined, doc)
   run('snap_window', { id: 'B', side: 'right' })
   expect(store.getState().doc.workspaces[0].arrangement?.map((c) => c.rows.map((r) => r.window))).toEqual([['A', 'D'], ['C', 'B']])
@@ -409,8 +412,8 @@ test('snap_window in the automatic arrangement does what Ctrl+Alt with an arrow 
   const was = { w: view.w, h: view.h }
   Object.assign(view, { w: 1600, h: 900 })
   try {
-    const win = (id: string) => ({ id, item: { address: `https://${id}.example/` }, mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
-    const doc = { skin: { shell: 'island' }, workspaces: [{ id: 'w', home: [], open: ['A', 'B', 'C', 'D'].map(win), order: ['A', 'B', 'C', 'D'] }] }
+    const win = (id: string) => ({ id, item: { address: `https://${id}.example/` }, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
+    const doc = { skin: { shell: 'island' }, workspaces: [{ id: 'w', home: [], windows: ['A', 'B', 'C', 'D'].map(win), order: ['A', 'B', 'C', 'D'] }] }
     const { store, run } = registered([], undefined, doc)
     const geometry = geometryOf(shellNamed(shells, { shell: 'island' }))
     const columns = () => resolveColumns(store.getState().doc.workspaces[0], geometry.area, geometry.gap, true)?.map((c) => c.rows.map((r) => r.window))
@@ -440,13 +443,13 @@ test('two apps opened at once from the blank page land on the one workspace made
   const tools = withTools()
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' },
     calendar = { id: 'calendar', name: 'Calendar', address: 'https://calendar.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] } })
   store.getState().setListed([notes, calendar])
   store.getState().show(1)
   const registration = new AbortController()
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, registration.signal)
   await Promise.all([tools.get('open_app')!.execute({ app: 'notes' }), tools.get('open_app')!.execute({ app: 'calendar' })])
-  expect(store.getState().doc.workspaces.map((w) => w.open.map((o) => o.entry))).toEqual([[], ['notes', 'calendar']])
+  expect(store.getState().doc.workspaces.map((w) => w.windows.map((o) => o.entry))).toEqual([[], ['notes', 'calendar']])
   registration.abort()
 })
 
@@ -454,7 +457,7 @@ test("an app's listed name finds its window though the window is a shortcut with
   const tools = withTools()
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' },
     calendar = { id: 'calendar', name: 'Calendar', address: 'https://calendar.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] } })
   store.getState().setListed([notes, calendar])
   const registration = new AbortController()
   registerTools(store, { shells: () => shells, wallpapers: () => presets }, registration.signal)
@@ -463,13 +466,12 @@ test("an app's listed name finds its window though the window is a shortcut with
     type: 'open',
     item: { address: 'https://notes.example/shopping', name: 'Shopping list' },
     entry: 'notes',
-    mode: 'window',
     viewport: { w: 1280, h: 800 },
   })
-  const id = store.getState().doc.workspaces[0].open[0].id
+  const id = store.getState().doc.workspaces[0].windows[0].id
   await tools.get('open_app')!.execute({ app: 'calendar' })
   await tools.get('focus_window')!.execute({ app: 'Notes' })
-  expect(store.getState().doc.workspaces[0].open.at(-1)?.id).toBe(id)
+  expect(store.getState().doc.workspaces[0].windows.at(-1)?.id).toBe(id)
   registration.abort()
 })
 
@@ -479,7 +481,7 @@ test("open_app records the window of a tool it ran as the entry of the tool's vi
     app === 'show_weather' ? Promise.resolve({ address: 'ui://x#show_weather', name: 'Weather', result: { content: [] } }) : undefined
   const { store, run } = registered([notes], call)
   await run('open_app', { app: 'show_weather', arguments: { city: 'Oslo' } })
-  const [o] = store.getState().doc.workspaces[0].open
+  const [o] = store.getState().doc.workspaces[0].windows
   expect([o.item.address, o.entry]).toEqual(['ui://x#show_weather', undefined])
 })
 
@@ -505,7 +507,7 @@ test("open_app's latest call on a card wins, though the two calls spell the app 
   await oslo
   answers.get('Boston')!()
   await expect(boston).rejects.toThrow('A later open_app of Weather')
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
+  expect(store.getState().doc.workspaces[0].home.map((o) => (o as Card).state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
 })
 
 test("open_app's latest call on a card wins, though <Desktop> registered the tools again between the two", async () => {
@@ -521,7 +523,7 @@ test("open_app's latest call on a card wins, though <Desktop> registered the too
   await oslo
   answers.get('Boston')!()
   await expect(boston).rejects.toThrow('A later open_app of Weather')
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
+  expect(store.getState().doc.workspaces[0].home.map((o) => (o as Card).state)).toEqual([{ arguments: { city: 'Oslo' }, result: result('Oslo') }])
 })
 
 test('icons are listed, grouped, moved, renamed, taken apart and removed by their ids, as the drags do; a change of nothing is an error', async () => {
@@ -531,7 +533,7 @@ test('icons are listed, grouped, moved, renamed, taken apart and removed by thei
   const icon = (entry: string) => ({ kind: 'icon' as const, id: `i-${entry}`, entry })
   const hidden = icon('hidden')
   const store = createDesktopStore({
-    fallback: { skin: {}, dock: [icon('books')], workspaces: [{ id: 'w1', open: [], home: [icon('notes'), icon('chat'), hidden] }] },
+    fallback: { skin: {}, dock: [icon('books')], workspaces: [{ id: 'w1', windows: [], home: [icon('notes'), icon('chat'), hidden] }] },
     entries: listed,
   })
   let folders = true
@@ -546,7 +548,7 @@ test('icons are listed, grouped, moved, renamed, taken apart and removed by thei
   expect(await run('group_icons', { id: 'i-notes', onto: 'i-chat', name: 'Work' })).toMatch(/^Grouped Notes with Chat\.[^]*- Work, a folder \(id [^)]+\)\n  - Chat, an icon[^]*  - Notes/)
   const folder = home().find((t) => t.kind === 'folder')!.id
   await run('move_icon', { id: 'i-books', to: folder, before: 'i-notes' })
-  expect(home().find((t) => t.id === folder)).toMatchObject({ items: [icon('chat'), icon('books'), icon('notes')] })
+  expect(home().find((t) => t.id === folder)).toMatchObject({ icons: [icon('chat'), icon('books'), icon('notes')] })
   await run('rename_folder', { id: folder, name: 'Reading' })
   await run('move_icon', { id: folder, to: 'dock' })
   expect(inDock()).toEqual([folder])

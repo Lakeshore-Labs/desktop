@@ -21,7 +21,7 @@ const draw = (
   ],
   skin: Record<string, string> = {},
 ) => {
-  const store = createDesktopStore({ fallback: { skin, workspaces: [{ id: 'w', home: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin, workspaces: [{ id: 'w', home: [], windows: [] }] } })
   render(
     <DesktopContext value={{ store, renderers: {}, shells, wallpapers: presets, themes }}>
       <Appearance />

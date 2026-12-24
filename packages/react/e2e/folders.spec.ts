@@ -10,13 +10,13 @@ const icon = (entry: string, x?: number, y = 1) => ({
   entry,
   ...(x !== undefined && { cells: { desktop: { x, y, w: 1, h: 1 }, phone: { x, y, w: 1, h: 1 } } }),
 })
-const folder = (items: string[], x?: number) => ({ ...icon('f', x), entry: undefined, kind: 'folder', name: 'Work', items: items.map((i) => icon(i)) })
-type Thing = { kind: string; id: string; entry?: string; name?: string; items?: { entry: string }[]; cells?: { desktop?: { x: number; y: number } } }
-type Doc = { dock?: Thing[]; workspaces: { home: Thing[]; open: { entry?: string }[] }[] }
+const folder = (items: string[], x?: number) => ({ ...icon('f', x), entry: undefined, kind: 'folder', name: 'Work', icons: items.map((i) => icon(i)) })
+type Thing = { kind: string; id: string; entry?: string; name?: string; icons?: { entry: string }[]; cells?: { desktop?: { x: number; y: number } } }
+type Doc = { dock?: Thing[]; workspaces: { home: Thing[]; windows: { entry?: string }[] }[] }
 
 async function desktop(page: Page, home: object[], dock: object[] = [], more: object = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const doc = { skin: {}, dock, workspaces: [{ id: '1', open: [], home }, { id: '2', open: [], home: [] }] }
+  const doc = { skin: {}, dock, workspaces: [{ id: '1', windows: [], home }, { id: '2', windows: [], home: [] }] }
   await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed, doc, ...more })
   await page.goto('/')
   await page.locator('[data-desktop]').waitFor()
@@ -35,7 +35,7 @@ async function drag(page: Page, from: { x: number; y: number }, ...to: { x: numb
 }
 const status = (page: Page) => page.getByRole('status').filter({ hasText: /./ }).first()
 const panel = (page: Page) => page.locator('[data-folder-panel]')
-const inside = async (page: Page) => (await saved(page)).workspaces[0].home.find((t) => t.kind === 'folder')?.items?.map((i) => i.entry)
+const inside = async (page: Page) => (await saved(page)).workspaces[0].home.find((t) => t.kind === 'folder')?.icons?.map((i) => i.entry)
 
 test('an icon dropped on another makes a folder there, named and ringed as it is about to; the next goes in it', async ({ page }) => {
   await desktop(page, [icon('notes', 0), icon('chat', 2), icon('books', 4)])
@@ -44,7 +44,7 @@ test('an icon dropped on another makes a folder there, named and ringed as it is
   await page.mouse.up()
   await expect(status(page)).toHaveText('Notes grouped with Chat')
   const [made] = (await saved(page)).workspaces[0].home.filter((t) => t.kind === 'folder')
-  expect([made.name, made.items?.map((i) => i.entry), made.cells?.desktop]).toEqual(['Folder', ['chat', 'notes'], { x: 2, y: 1, w: 1, h: 1 }])
+  expect([made.name, made.icons?.map((i) => i.entry), made.cells?.desktop]).toEqual(['Folder', ['chat', 'notes'], { x: 2, y: 1, w: 1, h: 1 }])
   await drag(page, await tile(page, 'books'), await tile(page, made.id))
   await page.mouse.up()
   await expect(status(page)).toHaveText('Books added to Folder')
@@ -127,7 +127,7 @@ test("the dock's icons make a folder in the dock, which opens over it; between t
   await expect(page.locator('[data-app-drop][data-group]')).toBeVisible()
   await page.mouse.up()
   const [made, chat] = (await saved(page)).dock!
-  expect([made.kind, made.items?.map((i) => i.entry), chat.id]).toEqual(['folder', ['notes', 'books'], 'chat'])
+  expect([made.kind, made.icons?.map((i) => i.entry), chat.id]).toEqual(['folder', ['notes', 'books'], 'chat'])
   const label = () => at(page, made.id, 'dock').evaluate((e) => [getComputedStyle(e, '::after').content, getComputedStyle(e, '::after').display])
   await at(page, made.id, 'dock').hover()
   expect(await label()).toEqual(['"Folder"', 'block'])
@@ -144,7 +144,7 @@ test("an app's icon dragged from Home onto the dock's is in the dock's folder an
   await page.mouse.up()
   const doc = await saved(page)
   expect(doc.workspaces[0].home.map((t) => t.id)).toEqual(['goals'])
-  expect(doc.dock!.map((t) => t.items?.map((i) => i.entry) ?? t.id)).toEqual(['notes', ['chat', 'goals']])
+  expect(doc.dock!.map((t) => t.icons?.map((i) => i.entry) ?? t.id)).toEqual(['notes', ['chat', 'goals']])
 })
 
 test('a folder is moved whole, to the dock and to another page', async ({ page }) => {
@@ -199,7 +199,7 @@ test('in edit mode a folder still opens, its icons open nothing, and its button 
   await at(page, 'f').click()
   await at(page, 'chat', 'folder').click()
   await expect(panel(page)).toBeVisible()
-  expect((await saved(page)).workspaces[0].open).toEqual([])
+  expect((await saved(page)).workspaces[0].windows).toEqual([])
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Ungroup Work' }).click()
   expect((await saved(page)).workspaces[0].home.map((t) => t.entry)).toEqual(['notes', 'chat'])

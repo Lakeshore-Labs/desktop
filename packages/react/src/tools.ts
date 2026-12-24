@@ -1,7 +1,7 @@
 // The desktop's tools for an agent, registered through WebMCP (document.modelContext). Each does
 // what the same click does and answers the desktop as the user now sees it. A refusal is thrown.
 import { view } from './view.ts'
-import { findThing, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index.ts'
+import { findThing, type Card, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index.ts'
 import { listedItem, nameOf, ofIcon } from './listed.ts'
 import { checkShell, geometryOf, shellNamed, type Shell } from './shell.ts'
 import shellSchema from './shells/shell.schema.json' with { type: 'json' }
@@ -60,13 +60,15 @@ export function registerTools(
   // The desktop as the user sees it: its windows and cards, each by its id; with all, what may be opened and chosen.
   const desktop = (done: string, all = false) => {
     const { s, n, ws } = shown()
+    const cards = cardsHere()
     const line = (o: Open) =>
-      `- ${nameOf(s.listed, o)}, a ${o.mode} (id ${o.id})${o.minimised ? ', minimised' : ''}${o === (ws && front(ws)) ? ', in front' : ''}`
+      `- ${nameOf(s.listed, o)}, a window (id ${o.id})${o.minimised ? ', minimised' : ''}${o === (ws && front(ws)) ? ', in front' : ''}`
     const lines = [
       done,
       `Workspace ${n + 1} of ${s.doc.workspaces.length}; the desktop's shell ${s.doc.skin.shell ?? p.shells()[0]?.name}.`,
-      ws?.open.length ? 'Open:' : 'Nothing is open.',
-      ...(ws?.open.map(line) ?? []),
+      ws?.windows.length || cards.length ? 'Open:' : 'Nothing is open.',
+      ...cards.map((c) => `- ${nameOf(s.listed, c)}, a card (id ${c.id})`),
+      ...(ws?.windows.map(line) ?? []),
     ]
     for (const side of sides) {
       const entry = s.sidebars[side]
@@ -89,11 +91,11 @@ export function registerTools(
   const unnamed = (name: string) => new Error(`No app is named "${name}"; list_windows shows the apps.`)
   // A window or card of an app by its name, among those open first: its entry's id, else the name list_windows shows
   // for it or its listed app's name. Else nothing of a listed app is open; else no app is of that name.
-  const ofApp = (name: string, open: Open[]) => {
+  const ofApp = (name: string, open: (Open | Card)[]) => {
     const listed = store.getState().listed,
       entry = listedAs(name)
-    const byId = (o: Open) => o.entry === name,
-      byName = (o: Open) => nameOf(listed, o).toLowerCase() === name.toLowerCase() || (!!entry && o.entry === entry.id)
+    const byId = (o: Open | Card) => o.entry === name,
+      byName = (o: Open | Card) => nameOf(listed, o).toLowerCase() === name.toLowerCase() || (!!entry && o.entry === entry.id)
     if (open.some(byId)) return byId
     if (open.some(byName) || entry) return byName
     throw unnamed(name)
@@ -102,26 +104,28 @@ export function registerTools(
   // only on the workspace shown, as the user may have turned to another while the tool ran.
   const onScreen = (done: { workspace: string; id?: string }) => {
     const s = store.getState()
-    if (s.narrow && done.id && keyAt(s, s.shown) === done.workspace && windowAt(s, done.workspace, done.id)?.mode === 'window')
+    if (s.narrow && done.id && keyAt(s, s.shown) === done.workspace && windowAt(s, done.workspace, done.id))
       s.setFull({ workspace: done.workspace, windowId: done.id })
   }
-  // The window or card a tool works on: the one of the id given; else the app's last; else the front one; of `mode` alone
-  // where it is given, so a tool on windows never takes a card.
-  const target = (a: Args, mode?: Open['mode']) => {
-    const ws = shown().ws,
-      open = ws?.open ?? [],
-      fits = (o: Open) => !mode || o.mode === mode
-    const of = a.id === undefined && a.app !== undefined ? ofApp(a.app, open) : undefined
-    const o =
-      a.id !== undefined
-        ? open.find((o) => o.id === a.id && fits(o))
-        : of
-          ? open.findLast((o) => of(o) && fits(o))
-          : mode
-            ? (open.findLast((o) => fits(o) && !o.minimised) ?? open.findLast(fits))
-            : ws && front(ws)
+  const cardsHere = () => (shown().ws?.home ?? []).filter((t) => t.kind === 'card')
+  // What a tool works on, among those of the workspace: the one of the id given; else the app's last; else `front`.
+  const chosen = <T extends Open | Card>(a: Args, among: T[], front: T | undefined): { o: T; name: string } => {
+    const of = a.id === undefined && a.app !== undefined ? ofApp(a.app, [...cardsHere(), ...(shown().ws?.windows ?? [])]) : undefined
+    const o = a.id !== undefined ? among.find((o) => o.id === a.id) : of ? among.findLast(of) : front
     if (!o) throw new Error('Nothing of that is open.')
     return { o, name: nameOf(store.getState().listed, o) }
+  }
+  // A window: with none named the front one, else one minimised.
+  const target = (a: Args) => {
+    const { ws } = shown(),
+      open = ws?.windows ?? []
+    return chosen(a, open, (ws && front(ws)) ?? open.at(-1))
+  }
+  // A window or a card, an app's window before its card: with none named the front window, else the last card.
+  const windowOrCard = (a: Args) => {
+    const { ws } = shown(),
+      cards = cardsHere()
+    return chosen<Open | Card>(a, [...cards, ...(ws?.windows ?? [])], (ws && front(ws)) ?? cards.at(-1))
   }
   // A change says what it did: one the store did not make (refused, or nothing to change) is the tool's error, not a
   // success it reports.
@@ -131,7 +135,7 @@ export function registerTools(
     return done
   }
   const onWindow = (type: 'focus' | 'minimise' | 'zoom', said: string) => (a: Args) => {
-    const { o, name } = target(a, 'window')
+    const { o, name } = target(a)
     const done = dispatch({ type, id: o.id })
     if (type === 'focus') onScreen(done)
     return desktop(`${said} ${name}.`)
@@ -149,7 +153,7 @@ export function registerTools(
         .filter((t) => t.kind !== 'card')
         .flatMap((t) => [
           `- ${labelled(t)}, ${t.kind === 'folder' ? 'a folder' : 'an icon'} (id ${t.id})`,
-          ...(t.kind === 'folder' ? t.items.map((i) => `  - ${labelled(i)}, an icon (id ${i.id})`) : []),
+          ...(t.kind === 'folder' ? t.icons.map((i) => `  - ${labelled(i)}, an icon (id ${i.id})`) : []),
         ])
     const onHome = lines(ws?.home ?? []),
       docked = lines(s.visible.dock ?? [])
@@ -170,7 +174,7 @@ export function registerTools(
     return t as DockThing
   }
   // One that changed nothing is the tool's error, as `dispatch`'s is.
-  const change = (a: HomeAction, said: string) => {
+  const change = (a: HomeAction, said = '') => {
     const was = store.getState().doc
     if (!store.getState().home(a) || store.getState().doc === was) throw new Error('That changed nothing: it is so already, or is not allowed here.')
     return home(said)
@@ -220,28 +224,25 @@ export function registerTools(
         if (card && (cards.get(card) ?? 0) > request) throw new Error(`A later open_app of ${app?.name ?? ran!.name} replaced this one.`)
         if (card) cards.set(card, request)
         const address = ran?.address ?? entry!.address
-        const done = store.getState().dispatch(asked.key, {
-          type: 'open',
-          item: { address, ...(!app && { name: ran!.name }) },
-          ...(app && { entry: app.id }),
-          mode: a.card ? 'card' : 'window',
-          newWindow: !!a.arguments,
-          activate: true,
-          viewport: { w: view.w, h: view.h },
-          ...(a.arguments && { state: { arguments: a.arguments, ...(ran && ran.result !== undefined && { result: ran.result }) } }),
-        })
+        const item = { address, ...(!app && { name: ran!.name }) },
+          state = a.arguments && { arguments: a.arguments, ...(ran && ran.result !== undefined && { result: ran.result }) },
+          of = { item, ...(app && { entry: app.id }), ...(state && { state }) }
+        const done = a.card
+          ? store.getState().home({ type: 'add', to: { workspace: asked.key }, thing: { kind: 'card', ...of } })
+          : store.getState().dispatch(asked.key, { type: 'open', ...of, newWindow: !!a.arguments, activate: true, viewport: { w: view.w, h: view.h } })
         const name = app?.name ?? ran!.name
         if (!done) throw new Error(`${name} could not be opened here.`)
         // A window opened for an entry with one instance that a sidebar shows is that sidebar, shown (store.ts).
         if (!done.id) return desktop(`Showed ${name} in its sidebar.`)
-        onScreen(done)
+        if (done.workspace) onScreen({ ...done, workspace: done.workspace })
         return desktop(`Opened ${name} as a ${a.card ? 'card' : 'window'}.`)
       },
       ['app'],
     ),
     tool('close_window', 'Closes a window or card.', which, (a) => {
-      const { o, name } = target(a)
-      dispatch({ type: 'close', id: o.id })
+      const { o, name } = windowOrCard(a)
+      if ('kind' in o) change({ type: 'remove', id: o.id })
+      else dispatch({ type: 'close', id: o.id })
       return desktop(`Closed ${name}.`)
     }),
     tool('focus_window', 'Brings a window to the front.', which, onWindow('focus', 'Brought to the front:')),
@@ -253,7 +254,7 @@ export function registerTools(
       { ...which, side: { enum: ['left', 'right'] } },
       (a) => {
         if (a.side !== 'left' && a.side !== 'right') throw new Error('side is left or right.')
-        const { o, name } = target(a, 'window')
+        const { o, name } = target(a)
         const geometry = geometryOf(shellNamed(p.shells(), store.getState().doc.skin))
         // What the keys do, by the same function.
         const snap = snapAction(shown().ws!, o.id, a.side === 'left' ? -1 : 1, geometry)
@@ -278,12 +279,13 @@ export function registerTools(
       'Moves a window or card to another workspace; one past the last makes a new workspace.',
       { ...which, workspace },
       (a) => {
-        const { o, name } = target(a),
+        const { o, name } = windowOrCard(a),
           to = index(a, true),
           { n: from, key } = shown()
         if (to === from) return desktop(`${name} is in workspace ${to + 1} already.`)
-        const done = store.getState().moveToWorkspace(key, keyAt(store.getState(), to), { id: o.id })
-        if (!done) throw new Error(`${name} could not be moved: there is no room for another workspace.`)
+        const there = keyAt(store.getState(), to)
+        const done = 'kind' in o ? store.getState().home({ type: 'move', id: o.id, to: { workspace: there } }) : store.getState().moveToWorkspace(key, there, { id: o.id })
+        if (!done?.workspace) throw new Error(`${name} could not be moved: there is no room for another workspace.`)
         return desktop(`Moved ${name} to workspace ${pageOf(store.getState(), done.workspace) + 1}.`)
       },
       ['workspace'],

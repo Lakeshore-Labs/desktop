@@ -111,7 +111,7 @@ export type DesktopStore = StoreApi<{
 }>
 
 export const windowAt = (s: { doc: Document }, workspace: string, id: string) =>
-  s.doc.workspaces.find((w) => w.id === workspace)?.open.find((o) => o.id === id)
+  s.doc.workspaces.find((w) => w.id === workspace)?.windows.find((o) => o.id === id)
 
 type Pages = Pick<ReturnType<DesktopStore['getState']>, 'doc' | 'next'>
 /** The key of the workspace on page `n`: its id; `next` past the last. */
@@ -162,7 +162,7 @@ const taken = (doc: Document, id: string) =>
   !!findThing(doc, id) ||
   doc.workspaces.some(
     (w) =>
-      [...w.open, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
+      [...w.windows, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
   )
 
 /** A store over `document`, as it was kept somewhere; over `fallback` when there is none or it cannot be loaded. The
@@ -191,7 +191,7 @@ export function createDesktopStore({
   })
   // The action as the store takes it: a copy of what was given, as JSON keeps it, so a caller changing its objects
   // afterwards changes nothing saved and what is saved means after a reload what it meant before; what is opened
-  // is its entry's unless the caller says as which, and each new window and card has an id of its own,
+  // is its entry's unless the caller says as which, and each new window has an id of its own,
   // unique in the document (one the caller gives that the document has already, anywhere, makes nothing).
   const filled = (given: Action): Action | undefined => {
     let a: Action
@@ -208,7 +208,7 @@ export function createDesktopStore({
   // no sidebar is drawn (a phone), it opens as a window.
   const sidebarOf = (a: Action): (typeof sides)[number] | undefined => {
     const { sidebars, capture, listed, narrow }: ReturnType<DesktopStore['getState']> = store.getState()
-    if (a.type !== 'open' || a.mode !== 'window' || a.newWindow || !a.entry || narrow || listed.find((l) => l.id === a.entry)?.multiple) return
+    if (a.type !== 'open' || a.newWindow || !a.entry || narrow || listed.find((l) => l.id === a.entry)?.multiple) return
     return sides.find((s) => sidebars[s] && capture(sidebars[s].item) === a.entry)
   }
   // What the action does to the workspace at `n` (past the last, the one kept ready), worked out once by `evaluate` and
@@ -284,10 +284,10 @@ export function createDesktopStore({
       }
       const e = evaluated(n, a)
       if (!e) return
-      // Nothing changed: an answer only where it chose one there, a window or card opened or focused that was in front
+      // Nothing changed: an answer only where it chose one there, a window opened or focused that was in front
       // already; any other action that changed nothing did nothing.
       if (!e.d)
-        return (a.type === 'open' || a.type === 'focus') && e.ws.open.some((o) => o.id === e.id) ? { workspace: key, id: e.id } : undefined
+        return (a.type === 'open' || a.type === 'focus') && e.ws.windows.some((o) => o.id === e.id) ? { workspace: key, id: e.id } : undefined
       set(documented(e.d, get().next))
       return { workspace: e.next.id, id: e.id }
     },
@@ -337,7 +337,7 @@ export function createDesktopStore({
       const from = indexOf(fromKey),
         to = indexOf(toKey),
         ws = get().visible.workspaces[from]
-      if (!ws?.open.some((o) => o.id === what.id) || to < 0) return
+      if (!ws?.windows.some((o) => o.id === what.id) || to < 0) return
       const was = get().doc
       get().setDocument((d) => moveToWorkspace(d, from, to, what, get().next.id, ws?.arrangement))
       if (get().doc === was) return

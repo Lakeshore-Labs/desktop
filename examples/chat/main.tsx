@@ -39,7 +39,7 @@ const storage = localStorageStorage()
 const store = createDesktopStore({ document: storage.load(), fallback: {
   skin: { wallpaper: 'dawn' },
   dock: listed.filter((l) => l !== chat).map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
-  workspaces: [{ id: '1', open: [], home: [] }],
+  workspaces: [{ id: '1', windows: [], home: [] }],
 }, entries: listed })
 connect(store, storage)
 

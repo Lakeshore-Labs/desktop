@@ -43,7 +43,7 @@ const base: Skin = first.name === 'halcyon' ? { mode: 'dark', wallpaper: lake.na
 const store = createDesktopStore({ document: asked === null ? storage.load() : undefined, fallback: {
   skin: { ...base, ...first.suggests, shell: first.name } as Skin,
   dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
-  workspaces: [{ id: '1', open: [], home: [] }],
+  workspaces: [{ id: '1', windows: [], home: [] }],
 }, entries: listed })
 if (asked === null) connect(store, storage)
 const lakeShown = () => {
@@ -93,7 +93,7 @@ function Overlay() {
   // Whether a window is shown on the page: one of an entry the host does not list is not.
   const open = useSyncExternalStore(store.subscribe, () => {
     const s = store.getState()
-    return !!s.visible.workspaces[s.shown]?.open.some((o) => o.mode === 'window' && !o.minimised)
+    return !!s.visible.workspaces[s.shown]?.windows.some((o) => !o.minimised)
   })
   const docked = !useNarrow() && open
   const state = useEyeState()

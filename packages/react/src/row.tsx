@@ -181,7 +181,7 @@ function Page() {
     narrow = useNarrow()
   const shell = shellNamed(shells, useStore(store, (s) => s.doc.skin))
   const home = useContext(HomeContext)
-  const windows = ws.open.filter((o) => o.mode === 'window')
+  const windows = ws.windows
   // Arranged windows fill the area: the grid under them is kept and not drawn.
   useViewport()
   const insets = insetsFor(shell),
@@ -194,7 +194,7 @@ function Page() {
   return (
     <>
       <Grid phone={narrow} covered={covered} />
-      {narrow && !ws.home.length && !ws.open.some((o) => o.mode === 'card') && (
+      {narrow && !ws.home.length && (
         <div className="phone-empty">
           <span aria-hidden className="phone-empty-mark">
             <svg viewBox="0 0 48 48" className="size-10 fill-none stroke-current stroke-[1.5]">

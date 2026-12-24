@@ -13,14 +13,14 @@ import { keyAt, useDesktop, useNarrow, windowAt } from './store.ts'
 import { Tile } from './tile.tsx'
 import { onView, rectOf, view } from './view.ts'
 
-/** What an open folder is given: `items` its icons shown; `open` opens one of them, by its id. */
-export type FolderProps = { folder: Folder; items: Icon[]; open(id: string): void; close(): void }
+/** What an open folder is given: `icons` its icons shown; `open` opens one of them, by its id. */
+export type FolderProps = { folder: Folder; icons: Icon[]; open(id: string): void; close(): void }
 /** What a closed one is given: `size` the classes that size a tile there. */
-export type FolderTileProps = { folder: Folder; items: Icon[]; size: string }
+export type FolderTileProps = { folder: Folder; icons: Icon[]; size: string }
 
 /** What is drawn of a list where a host has no folders: a folder saved is its icons. */
 export const drawnThings = <T extends HomeThing>(things: T[], folders: boolean): (T | Icon)[] =>
-  folders ? things : things.flatMap((t): (T | Icon)[] => (t.kind === 'folder' ? t.items : [t]))
+  folders ? things : things.flatMap((t): (T | Icon)[] => (t.kind === 'folder' ? t.icons : [t]))
 
 /** Opens what an icon is of on the workspace shown: its window there brought forward, else a new one; full screen on a phone. */
 export function useOpenIcon() {
@@ -29,10 +29,10 @@ export function useOpenIcon() {
     const of = ofIcon(listed, icon),
       s = store.getState()
     if (!of) return
-    const done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, s.visible.workspaces[s.shown]?.open ?? [], of, { w: view.w, h: view.h }))
+    const done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, s.visible.workspaces[s.shown]?.windows ?? [], of, { w: view.w, h: view.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
     if (!s.narrow) turnOverview(store, false)
-    else if (o?.mode === 'window') s.setFull({ workspace: done!.workspace, windowId: o.id })
+    else if (o) s.setFull({ workspace: done!.workspace, windowId: o.id })
   }
 }
 
@@ -97,11 +97,11 @@ export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in
 }
 
 /** A closed folder as the library draws it: its first four icons, small, on a tile of the shell's shape. */
-export function FolderTile({ items, size }: FolderTileProps) {
+export function FolderTile({ icons, size }: FolderTileProps) {
   const { listed } = useDesktop()
   return (
     <span aria-hidden className={`folder-tile ${size}`}>
-      {items.slice(0, 4).map((icon) => {
+      {icons.slice(0, 4).map((icon) => {
         const of = ofIcon(listed, icon)
         if (!of) return null
         const entry = entryOf(listed, of)
@@ -116,7 +116,7 @@ export function FolderFace({ folder, size }: { folder: Folder; size: string }) {
   const { folderTile: Drawn = FolderTile } = useDesktop()
   return (
     <span data-tile className={`${size} relative block shrink-0`}>
-      <Drawn folder={folder} items={folder.items} size="size-full" />
+      <Drawn folder={folder} icons={folder.icons} size="size-full" />
     </span>
   )
 }
@@ -150,7 +150,7 @@ export function HomeFolder({ folder }: { folder: Folder }) {
 }
 
 /** An open folder as the library draws it: its name, to be written over, and its icons. */
-export function FolderPanel({ folder, items, open }: FolderProps) {
+export function FolderPanel({ folder, icons, open }: FolderProps) {
   const { store } = useDesktop(),
     phone = useNarrow()
   // What is typed: the folder takes it as it is typed, but an empty name, which it does not.
@@ -172,9 +172,9 @@ export function FolderPanel({ folder, items, open }: FolderProps) {
       />
       <div
         className="folder-icons"
-        style={{ ['--folder-fit' as string]: phone ? 3 : Math.min(4, Math.max(3, items.length)) }}
+        style={{ ['--folder-fit' as string]: phone ? 3 : Math.min(4, Math.max(3, icons.length)) }}
       >
-        {items.map((icon) => (
+        {icons.map((icon) => (
           <div key={icon.id} className="relative">
             <HomeIcon icon={icon} open={() => open(icon.id)} />
           </div>
@@ -246,10 +246,10 @@ export function OpenFolder({ id, naming, hidden, close }: { id: string; naming?:
           <Dialog.Title className="sr-only">{folder.name}</Dialog.Title>
           <Drawn
             folder={folder}
-            items={folder.items}
+            icons={folder.icons}
             close={close}
             open={(of) => {
-              const icon = folder.items.find((i) => i.id === of)
+              const icon = folder.icons.find((i) => i.id === of)
               if (!icon) return
               leaving.current = true
               close()
