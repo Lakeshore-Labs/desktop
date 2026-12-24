@@ -1335,3 +1335,13 @@ test('a link dragged from Home stands in the dock, and dragged out of it goes ba
   await expect.poll(async () => (await saved(page)).workspaces[0].icons).toHaveLength(1)
   expect(entries(await saved(page))).toEqual(['notes'])
 })
+
+test('a file dragged is drawn as its icon is, under its own name and not its app\'s', async ({ page }) => {
+  const file = { id: 'f', entry: 'notes', item: { address: 'desktop:notes/plan', name: 'Plan' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
+  const doc = { skin: {}, workspaces: [{ id: '1', open: [], icons: [file] }] }
+  await desktop(page, { listed: [notes], doc: doc as unknown as Document })
+  const b = await box(page, '[data-home-icon]')
+  await drag(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, { x: b.x + 200, y: b.y + 150 })
+  await expect(page.locator('[data-app-drag]')).toHaveText('P')
+  await page.mouse.up()
+})

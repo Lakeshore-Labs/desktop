@@ -232,7 +232,8 @@ export function Home({ children }: { children: ReactNode }) {
       )
     const paint = () => {
       if (!press || !moving) return
-      const tile = press.app ?? { name: press.name, tile: press.item.icon }
+      // As its icon is drawn: a file under its own name, on its app's artwork.
+      const tile = { ...press.app, name: press.name, tile: press.item.icon ?? press.app?.tile }
       const next = { tile, ...last, dx: press.dx, dy: press.dy, size: press.size, target: target(last.x, last.y, press)?.box }
       const at = (v?: { x: number; y: number; target?: Rect }) => JSON.stringify([v?.x, v?.y, v?.target])
       draw((was) => (at(was) === at(next) ? was : next))
