@@ -13,8 +13,9 @@ export type ImageResource = { src: string; sizes?: string; type?: string; purpos
 export type Shortcut = {
   id: string
   name: string
-  /** The address of an image; its app's own picture when not given. */
-  icon?: string
+  /** The address of an image; or a glyph in `currentColor`, as an entry's `icon` is, drawn on its app's colour. Its app's own
+   * picture when not given. */
+  icon?: ReactNode
 } & ({ address: string } | { run(): void })
 
 /** An entry of the host's: what the dock and the launcher list. */
@@ -78,15 +79,17 @@ export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item; shortc
   const address = listed.find((l) => l.id === i.entry)?.address
   if (i.shortcut !== undefined) {
     const s = shortcutOf(listed, i)
-    return s && { entry: i.entry, item: { address: 'address' in s ? s.address : address!, name: s.name, ...(s.icon && { icon: s.icon }) } }
+    return s && { entry: i.entry, item: { address: 'address' in s ? s.address : address!, name: s.name, ...(typeof s.icon === 'string' && { icon: s.icon }) } }
   }
   const item = i.item ?? (address === undefined ? undefined : { address })
   return item && { ...(i.entry !== undefined && { entry: i.entry }), item }
 }
 /** What an icon's tile is drawn from: its own picture, under its own name; else its entry's. A shortcut with no picture is
  * drawn as its app is, whose name gives a tile of no artwork its letter and its colour. */
-export function iconTile(listed: Entry[], i: { shortcut?: string }, of: Of) {
-  const entry = entryOf(listed, of)
+export function iconTile(listed: Entry[], i: { entry?: string; shortcut?: string }, of: Of) {
+  const entry = entryOf(listed, of),
+    glyph = shortcutOf(listed, i)?.icon
+  if (entry && glyph && typeof glyph !== 'string') return { ...entry, tile: undefined, icons: undefined, icon: glyph }
   return { ...entry, name: i.shortcut !== undefined && !of.item.icon && entry ? entry.name : nameOf(listed, of), tile: of.item.icon ?? entry?.tile }
 }
 /** Whether an icon is a listed app itself, not one of its files or shortcuts or a link: of its entry, at its entry's own address. */

@@ -556,7 +556,7 @@ export function Home({ children }: { children: ReactNode }) {
           />
           <DropdownMenuContent
             data-icon-menu
-            className="w-72"
+            className="w-auto min-w-56 max-w-72"
             align="start"
             sideOffset={6}
             onCloseAutoFocus={(e) => {

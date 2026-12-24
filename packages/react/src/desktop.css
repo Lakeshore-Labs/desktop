@@ -208,7 +208,9 @@
   border-radius: var(--menu-r);
   box-shadow: var(--surface-shadow);
 }
-[data-desktop] :is([data-slot=dropdown-menu-item], [data-slot=select-item]) { border-radius: calc(var(--menu-r) * .57); }
+/* Concentric with their menu, whose padding is 6 px; the pictures beside the words quieter than them. */
+[data-desktop] :is([data-slot=dropdown-menu-item], [data-slot=dropdown-menu-sub-trigger], [data-slot=dropdown-menu-checkbox-item], [data-slot=dropdown-menu-radio-item], [data-slot=select-item]) { border-radius: max(0px, calc(var(--menu-r) - 6px)); }
+[data-desktop] :is([data-slot=dropdown-menu-item], [data-slot=dropdown-menu-sub-trigger]) > svg { opacity: .65; }
 [data-desktop] :is([data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=sheet-content]):not([data-full]) {
   background: var(--menu-bg);
   -webkit-backdrop-filter: var(--surface-blur);

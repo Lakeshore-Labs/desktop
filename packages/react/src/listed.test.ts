@@ -201,6 +201,10 @@ test("a shortcut's icon is named and drawn as the host gives it, is not the app 
   const tile = (id: string) => iconTile([notes], icon(id), ofIcon([notes], icon(id))!)
   assert.deepEqual([tile('new').name, tile('new').tile], ['New note', 'new.png'])
   assert.deepEqual([tile('sync').name, tile('sync').tile], ['Notes', undefined])
+  // A glyph of its own is drawn on its app's colour, in place of the app's artwork.
+  const drawn = [{ ...notes, color: 'gold', tile: 'notes.png', shortcuts: [{ id: 'new', name: 'New note', icon: 7, address: 'x:new' }] }]
+  const glyph = iconTile(drawn, icon('new'), ofIcon(drawn, icon('new'))!)
+  assert.deepEqual([glyph.color, glyph.icon, glyph.tile], ['gold', 7, undefined])
   assert.equal(isApp([notes], icon('new')), false)
   assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes', shortcut: 'new' }), true)
   assert.equal(isIcon([notes], icon('new'), icon('sync')), false)
