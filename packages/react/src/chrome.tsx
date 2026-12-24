@@ -32,7 +32,7 @@ import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
 import type { Folder, Icon } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
 import { Ellipsis, PanelLeft, PanelRight } from 'lucide-react'
-import { entryOf, isApp, listedItem, nameOf, ofIcon, type Entry } from './listed.ts'
+import { entryOf, isApp, listedItem, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
 import type { Of } from './core/workspace.ts'
 import { variantOf, sidebarVariants, sidebarName, sides, type SidebarVariant } from './sidebars.ts'
 
@@ -772,7 +772,7 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
               />
             ) : (
               <>
-                <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-(--tile)" />
+                <Tile {...iconTile(listed, icon ?? {}, of)} size="size-(--tile)" />
                 {on && <span aria-hidden className={`absolute size-1 rounded-full bg-foreground/70 ${mark}`} />}
               </>
             )}

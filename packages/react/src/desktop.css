@@ -277,6 +277,8 @@
 .app-drop[data-group] { border-radius: calc(var(--tile-r) + 6px); background: rgb(255 255 255 / .28); outline-width: 3px; animation: pop-in .16s ease-out; }
 :is([data-app-icon], [data-icon-id])[data-held] { opacity: .55; transform: scale(1.08); }
 
+/* A part of the menu with nothing in it leaves one line, not two. */
+[data-icon-menu] [role=separator] + [role=separator] { display: none; }
 /* An icon's menu a shortcut is dragged out of: hidden, and what is under it takes the drop though the menu holds the page. */
 body:has([data-app-drag]) [data-icon-menu] { visibility: hidden; }
 body:has([data-app-drag]) [data-desktop] { pointer-events: auto; }

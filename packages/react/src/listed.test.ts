@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, iconTile, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -197,6 +197,10 @@ test("a shortcut's icon is named and drawn as the host gives it, is not the app 
   assert.deepEqual(ofIcon([notes], icon('new')), { entry: 'notes', item: { address: 'https://notes.test/new', name: 'New note', icon: 'new.png' } })
   assert.equal(ofIcon([notes], icon('sync'))?.item.name, 'Sync')
   assert.equal(ofIcon([notes], icon('gone')), undefined)
+  // Its own picture, else its app's: the app's letter and colour where that has no artwork.
+  const tile = (id: string) => iconTile([notes], icon(id), ofIcon([notes], icon(id))!)
+  assert.deepEqual([tile('new').name, tile('new').tile], ['New note', 'new.png'])
+  assert.deepEqual([tile('sync').name, tile('sync').tile], ['Notes', undefined])
   assert.equal(isApp([notes], icon('new')), false)
   assert.equal(isIcon([notes], icon('new'), { kind: 'icon', entry: 'notes', shortcut: 'new' }), true)
   assert.equal(isIcon([notes], icon('new'), icon('sync')), false)

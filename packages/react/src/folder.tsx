@@ -7,7 +7,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Folder, HomeThing, Icon } from './core/index.ts'
 import { HomeContext } from './home.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf, iconTile } from './listed.ts'
 import { turnOverview } from './overview.tsx'
 import { keyAt, useDesktop, useNarrow, windowAt } from './store.ts'
 import { Tile } from './tile.tsx'
@@ -91,7 +91,7 @@ export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in
         }}
         className={`${buttonClass(phone, editing)} ${source === 'home' ? 'text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`}
       >
-        <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size={tileSize(phone)} />
+        <Tile {...iconTile(listed, icon, of)} size={tileSize(phone)} />
         <span title={name} className={nameClass(phone)}>
           {name}
         </span>
@@ -109,8 +109,7 @@ export function FolderTile({ icons, size }: FolderTileProps) {
       {icons.slice(0, 4).map((icon) => {
         const of = ofIcon(listed, icon)
         if (!of) return null
-        const entry = entryOf(listed, of)
-        return <Tile key={icon.id} {...entry} name={nameOf(listed, of)} tile={of.item.icon ?? entry?.tile} size="size-full" />
+        return <Tile key={icon.id} {...iconTile(listed, icon, of)} size="size-full" />
       })}
     </span>
   )

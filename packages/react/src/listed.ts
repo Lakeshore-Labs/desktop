@@ -83,6 +83,12 @@ export function ofIcon(listed: Entry[], i: { entry?: string; item?: Item; shortc
   const item = i.item ?? (address === undefined ? undefined : { address })
   return item && { ...(i.entry !== undefined && { entry: i.entry }), item }
 }
+/** What an icon's tile is drawn from: its own picture, under its own name; else its entry's. A shortcut with no picture is
+ * drawn as its app is, whose name gives a tile of no artwork its letter and its colour. */
+export function iconTile(listed: Entry[], i: { shortcut?: string }, of: Of) {
+  const entry = entryOf(listed, of)
+  return { ...entry, name: i.shortcut !== undefined && !of.item.icon && entry ? entry.name : nameOf(listed, of), tile: of.item.icon ?? entry?.tile }
+}
 /** Whether an icon is a listed app itself, not one of its files or shortcuts or a link: of its entry, at its entry's own address. */
 export const isApp = (listed: Entry[], i: { entry?: string; item?: Item; shortcut?: string }) => {
   const entry = listed.find((l) => l.id === i.entry)

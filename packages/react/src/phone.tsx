@@ -8,7 +8,7 @@ import { Button } from './ui/button.tsx'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog.tsx'
 import type { Action, Of, Open } from './core/index.ts'
 import { Tile } from './tile.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon, iconTile } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
@@ -158,7 +158,7 @@ export function Phone() {
                       onClick={() => openIcon(icon)}
                       className="desktop-app shrink-0"
                     >
-                      <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-[52px]" />
+                      <Tile {...iconTile(listed, icon, of)} size="size-[52px]" />
                     </button>
                   )
                 })}

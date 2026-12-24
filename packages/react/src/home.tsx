@@ -13,7 +13,7 @@ import {
 } from './ui/dropdown-menu.tsx'
 import { GRID, type Card, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
 import { findThing, standsIn } from './core/home.ts'
-import { entryOf, isApp, isIcon, nameOf, ofIcon, type Entry } from './listed.ts'
+import { entryOf, isApp, isIcon, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
 import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
 import { shellNamed } from './shell.ts'
@@ -334,7 +334,7 @@ export function Home({ children }: { children: ReactNode }) {
     const paint = () => {
       if (!press || !moving) return
       // As its icon is drawn: a file under its own name, on its app's artwork.
-      const tile = { ...press.app, name: press.name, tile: press.item.icon ?? press.app?.tile }
+      const tile = press.of?.shortcut === undefined ? { ...press.app, name: press.name, tile: press.item.icon ?? press.app?.tile } : iconTile(listed, press.of, { entry: press.of.entry, item: press.item })
       const over = target(last.x, last.y, press)
       const next = { tile, ...last, dx: press.dx, dy: press.dy, size: press.size, target: over?.box, group: !!over?.group }
       const at = (v?: { x: number; y: number; target?: Rect; group?: boolean }) => JSON.stringify([v?.x, v?.y, v?.target, v?.group])

@@ -18,7 +18,7 @@ import {
 import { drawn } from './wallpaper.ts'
 import { Tile } from './tile.tsx'
 import { FolderFace } from './folder.tsx'
-import { entryOf, nameOf, ofIcon } from './listed.ts'
+import { ofIcon, iconTile } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { HomeContext } from './home.tsx'
 import { useDesktop, useNarrow, keyAt } from './store.ts'
@@ -311,13 +311,10 @@ export function Workspaces({ close }: { close(): void }) {
                     if (i.kind === 'folder') return <FolderFace key={i.id} folder={i} size="size-6" />
                     const of = ofIcon(listed, i)
                     if (!of) return null
-                    const l = entryOf(listed, of)
                     return (
                       <Tile
                         key={i.id}
-                        {...l}
-                        name={nameOf(listed, of)}
-                        tile={of.item.icon ?? l?.tile}
+                        {...iconTile(listed, i, of)}
                         size="size-6"
                       />
                     )
