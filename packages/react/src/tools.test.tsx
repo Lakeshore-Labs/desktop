@@ -529,7 +529,7 @@ test("open_app's latest call on a card wins, though <Desktop> registered the too
 test('icons are listed, grouped, moved, renamed, taken apart and removed by their ids, as the drags do; a change of nothing is an error', async () => {
   const tools = new Map<string, Tool>()
   Object.assign(document, { modelContext: { registerTool: (t: Tool) => void tools.set(t.name, t) } })
-  const listed = ['Notes', 'Chat', 'Books'].map((name) => ({ id: name.toLowerCase(), name, address: `desktop:${name}` }))
+  const listed = ['Notes', 'Chat', 'Books'].map((name) => ({ id: name.toLowerCase(), name, address: `desktop:${name}`, ...(name === 'Books' && { shortcuts: [{ id: 'new', name: 'New book', address: 'desktop:Books?new' }] }) }))
   const icon = (entry: string) => ({ kind: 'icon' as const, id: `i-${entry}`, entry })
   const hidden = icon('hidden')
   const store = createDesktopStore({
@@ -562,6 +562,13 @@ test('icons are listed, grouped, moved, renamed, taken apart and removed by thei
   await expect(run('move_icon', { id: 'i-books', to: 'dock', before: 'i-notes' })).rejects.toThrow('the dock has no "i-notes"')
   store.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', id: 'again', entry: 'books' } })
   await expect(run('move_icon', { id: 'again', to: 'dock' })).rejects.toThrow('Books is in the dock already')
+  // A shortcut's icon is that shortcut's, not its app's.
+  for (const [id, to] of [['s1', { dock: true }], ['s2', { workspace: 'w1' }]] as const)
+    store.getState().home({ type: 'add', to, thing: { kind: 'icon', id, entry: 'books', shortcut: 'new' } })
+  await expect(run('move_icon', { id: 's2', to: 'dock' })).rejects.toThrow('in the dock already')
+  await run('remove_icon', { id: 's1' })
+  await run('move_icon', { id: 's2', to: 'dock' })
+  expect(inDock()).toContain('s2')
   await expect(run('remove_icon', { id: 'i-hidden' })).rejects.toThrow('No icon has the id')
   await expect(run('ungroup_folder', { id: 'i-books' })).rejects.toThrow('No folder has the id')
   folders = false
