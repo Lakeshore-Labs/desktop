@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { useStore } from 'zustand'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { DismissableLayer, FocusScope } from 'radix-ui/internal'
@@ -32,8 +33,9 @@ import { HomeContext } from './home.tsx'
 import { drawnThings, FolderFace, useOpenIcon } from './folder.tsx'
 import type { Folder, Icon } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
-import { Check, Ellipsis, LayoutGrid, PanelLeft, PanelRight, Plus, Search } from 'lucide-react'
+import { Check, ChevronLeft, Ellipsis, LayoutGrid, PanelLeft, PanelRight, Plus, Search } from 'lucide-react'
 import { entryOf, isApp, listedItem, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
+import { folderId, once, useShelves } from './shelves.ts'
 import type { Of } from './core/workspace.ts'
 import { variantOf, sidebarVariants, sidebarName, sides, type SidebarVariant } from './sidebars.ts'
 
@@ -805,7 +807,27 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
 /** inside: grown out of the island, `tools` beside its field. */
 function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; tools?: ReactNode }) {
   const returnFocus = useReturnFocus()
-  const { listed, shell } = useDesktop()
+  const { shell } = useDesktop()
+  const [query, setQuery] = useState('')
+  const { entries: shelved, folders, inside: within, enter } = useShelves(query)
+  // The highlighted entry: a folder's first as it opens, and the folder as it is left.
+  const [chosen, choose] = useState(''),
+    input = useRef<HTMLInputElement>(null),
+    left = useRef<string>(undefined)
+  const leave = () => {
+    if (within === undefined) return
+    left.current = within
+    // Before the folder's entries go: Command highlights the first entry as the highlighted one goes.
+    flushSync(() => choose(folderId(within)))
+    enter(undefined)
+    input.current?.focus()
+  }
+  // Each list from its top, but for the folder just left, which is brought into view.
+  useLayoutEffect(() => {
+    grid.current!.scrollTop = 0
+    if (within === undefined && left.current !== undefined)
+      grid.current!.querySelector(`[data-launcher-folder=${CSS.escape(left.current)}]`)?.scrollIntoView({ block: 'nearest' })
+  }, [within])
   const open = useOpen()
   const portal = useContext(PortalContext) ?? view.el
   const grid = useRef<HTMLDivElement>(null),
@@ -845,7 +867,14 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
     <span className={`relative flex shrink-0 items-center ${screen ? 'mb-10 w-80 max-w-[calc(100%-2rem)] text-white' : island ? 'm-3 mb-2 min-w-0 flex-1' : 'm-3'}`}>
     <Search aria-hidden className="pointer-events-none absolute left-3.5 size-4 opacity-60" />
     <CommandInput
+      ref={input}
       autoFocus={!island}
+      value={query}
+      onValueChange={setQuery}
+      onKeyDown={(e) => {
+        // Out of a folder, as Escape is.
+        if (e.key === 'Backspace' && !query) leave()
+      }}
       onClick={(e) => e.stopPropagation()}
       placeholder={shell.labels?.search ?? 'Search'}
       aria-label="Search"
@@ -853,13 +882,43 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
     />
     </span>
   )
+  const itemClass = `group flex items-center ${panel ? 'rounded-(--item-r)' : 'rounded-[calc(var(--item-r)*2)]'} ${panel ? 'gap-3 px-3 py-2 text-left text-sm hover:bg-foreground/[.06]' : 'flex-col gap-2 p-2 text-center font-medium'} ${screen ? 'text-[13px] text-white data-[selected=true]:bg-white/15' : panel ? '' : island ? 'text-[12px] hover:bg-foreground/[.07]' : 'text-[12px] hover:bg-foreground/[.05]'}`,
+    tileSize = screen ? 'size-[84px]' : panel ? 'size-7' : island ? 'size-12' : 'size-11',
+    nameClass = `line-clamp-1 ${island ? 'w-full' : ''} ${screen ? '[text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`
+  // The keyboard stays in the field when a folder is opened or left with the mouse.
+  const keep = (e: { preventDefault(): void }) => e.preventDefault()
+  const back = within !== undefined && (
+    <button
+      type="button"
+      data-launcher-back
+      aria-label={`Back from ${within}`}
+      onMouseDown={keep}
+      onKeyDown={(e) => {
+        // Enter is this button's own, not the highlighted entry's (Command).
+        if (e.key === 'Enter') e.stopPropagation()
+      }}
+      onClick={(e) => {
+        e.stopPropagation()
+        leave()
+      }}
+      className={`mx-3 mb-2 flex shrink-0 items-center gap-1 self-start rounded-(--item-r) py-1.5 pl-1.5 pr-3 text-sm font-semibold ${screen ? 'text-white hover:bg-white/15' : 'hover:bg-foreground/[.07]'}`}
+    >
+      <ChevronLeft aria-hidden className="size-4" />
+      {within}
+    </button>
+  )
   const entries = (
     <CommandList
       ref={grid}
+      // A folder is opened in the launcher, which a press on an entry closes.
+      onClickCapture={once}
+      // A double-click's second press leaves the keyboard in the field too.
+      onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
+      onClick={(e) => (e.target as Element).closest('[data-launcher-folder]') && e.stopPropagation()}
       className={`min-h-0 ${screen ? 'w-full max-w-5xl px-8 *:grid *:grid-cols-4 *:gap-x-6 *:gap-y-8 sm:*:grid-cols-6 lg:*:grid-cols-7' : panel ? 'flex-1 px-2 pb-3 *:flex *:flex-col' : island ? 'max-h-[min(56vh,440px)] px-3 pb-3 *:grid *:grid-cols-5 *:gap-1' : 'px-3 pb-3 *:grid *:grid-cols-4 *:gap-1'}`}
     >
       <CommandEmpty>No app is named so.</CommandEmpty>
-      {listed.map((l) => (
+      {shelved.map((l) => (
         <CommandItem
           key={l.id}
           value={l.id}
@@ -868,18 +927,34 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           data-app-icon={l.id}
           data-app-source="drawer"
           aria-label={l.name + says(badgeIn(l.id))}
-          className={`group flex items-center ${panel ? 'rounded-(--item-r)' : 'rounded-[calc(var(--item-r)*2)]'} ${panel ? 'gap-3 px-3 py-2 text-left text-sm hover:bg-foreground/[.06]' : 'flex-col gap-2 p-2 text-center font-medium'} ${screen ? 'text-[13px] text-white data-[selected=true]:bg-white/15' : panel ? '' : island ? 'text-[12px] hover:bg-foreground/[.07]' : 'text-[12px] hover:bg-foreground/[.05]'}`}
+          className={itemClass}
         >
           <span className="transition-transform group-hover:scale-105">
-            <Badged badge={badgeIn(l.id)} size={screen ? 'size-[84px]' : panel ? 'size-7' : island ? 'size-12' : 'size-11'}>
+            <Badged badge={badgeIn(l.id)} size={tileSize}>
               <Tile {...l} size="size-full" />
             </Badged>
           </span>
-          <span
-            className={`line-clamp-1 ${island ? 'w-full' : ''} ${screen ? '[text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`}
-          >
-            {l.name}
+          <span className={nameClass}>{l.name}</span>
+        </CommandItem>
+      ))}
+      {folders.map((f) => (
+        <CommandItem
+          key={f.id}
+          value={f.id}
+          keywords={[f.name]}
+          onMouseDown={keep}
+          onSelect={() => {
+            enter(f.name)
+            choose(f.icons[0].entry!)
+          }}
+          data-launcher-folder={f.name}
+          aria-label={`${f.name}, folder${says(badgeIn(f))}`}
+          className={itemClass}
+        >
+          <span className="transition-transform group-hover:scale-105">
+            <FolderFace folder={f} size={tileSize} badge={badgeIn(f)} />
           </span>
+          <span className={nameClass}>{f.name}</span>
         </CommandItem>
       ))}
     </CommandList>
@@ -893,11 +968,18 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
         data-launcher="island"
         className="flex w-[min(600px,calc(100cqw-24px))] flex-col"
       >
-        <Command filter={byName} loop label="Launcher">
+        <Command
+          filter={byName}
+          loop
+          label="Launcher"
+          value={chosen}
+          onValueChange={choose}
+        >
           <div className="flex items-center pr-2">
             {field}
             {tools}
           </div>
+          {back}
           {entries}
         </Command>
       </div>
@@ -911,13 +993,19 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           aria-label="Launcher"
           aria-modal
           onCloseAutoFocus={returnFocus}
+          onEscapeKeyDown={(e) => {
+            if (within === undefined) return
+            e.preventDefault()
+            leave()
+          }}
           data-launcher={how}
           style={place}
-          onClick={screen ? close : undefined}
+          onClick={screen ? (e) => e.detail < 2 && close() : undefined}
           className={`pop-in fixed z-50 flex flex-col outline-none ${screen ? 'inset-0 items-center bg-black/30 backdrop-blur-3xl' : 'surface-blur overflow-hidden border border-(--surface-border) bg-(--menu-bg) text-foreground shadow-2xl'} ${panel ? 'w-[380px] max-w-[calc(100%-16px)] border-y-0 border-l-0' : screen ? '' : 'w-[460px] rounded-(--menu-r)'}`}
         >
-          <Command filter={byName} loop label="Launcher" className={`min-h-0 ${screen ? 'items-center pt-1' : ''}`}>
+          <Command filter={byName} loop label="Launcher" value={chosen} onValueChange={choose} className={`min-h-0 ${screen ? 'items-center pt-1' : ''}`}>
             {field}
+            {back}
             {entries}
           </Command>
         </DialogPrimitive.Content>
@@ -1079,6 +1167,13 @@ function Island({
           asChild
           disableOutsidePointerEvents={grown}
           onDismiss={grown ? shrink : undefined}
+          // In a folder of the launcher, Escape leaves that alone, wherever in the island the keyboard is.
+          onEscapeKeyDown={(e) => {
+            const back = view.el?.querySelector<HTMLElement>('[data-launcher=island] [data-launcher-back]')
+            if (!back) return
+            e.preventDefault()
+            back.click()
+          }}
         >
         {/* Grown, the keyboard is kept round all it holds, the Control Center's button and the host's tools in the corner
             included (Radix's focus scope, trapped while grown); at rest it is part of the page. */}

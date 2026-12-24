@@ -263,6 +263,9 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   changes by one pure reducer over the document (`reduceHome` in `core/home.ts`; the store's `home(action)`), since a move
   goes between any two containers: `add`, `move`, `group`, `ungroup`, `rename`, `remove`, `place`. A document from before
   this loads without its icons and pins, its windows and cards kept.
+- **The launcher's folders.** The host's, by an entry's `folder`, and never saved: they come after the entries in none, open in
+  the launcher itself, and Escape, Back or Backspace leaves one. Searching looks through every entry. A folder of one is that
+  entry, and a host that draws no folders has none here.
 - **Folders.** The rules are a home screen's (Launcher3, reimplemented): an icon dropped near the middle of another makes
   a folder in its place, near the middle of a folder goes in it, and elsewhere in the cell takes the cell; one held 400 ms
   outside its open folder is dragged on over Home; a folder left with one icon, hidden ones counted, is that icon again.
