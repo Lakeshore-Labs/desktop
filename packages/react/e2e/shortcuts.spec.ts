@@ -16,10 +16,10 @@ const icon = (id: string, x: number, more: object = {}) => ({ kind: 'icon', id, 
 type Thing = { kind: string; id: string; entry?: string; shortcut?: string; icons?: Thing[]; cells?: { desktop?: { x: number; y: number } } }
 type Doc = { dock?: Thing[]; workspaces: { home: Thing[]; windows: { entry?: string; item: { address: string; name?: string } }[] }[] }
 
-async function desktop(page: Page, home: object[], dock: object[] = []) {
+async function desktop(page: Page, home: object[], dock: object[] = [], shortcuts: object[] = notes.shortcuts) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const doc = { skin: {}, dock, workspaces: [{ id: '1', windows: [], home }] }
-  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed: [notes, chat], doc })
+  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed: [{ ...notes, shortcuts }, chat], doc })
   await page.goto('/')
   await page.locator('[data-desktop]').waitFor()
 }
@@ -122,6 +122,30 @@ test('what a shortcut run focuses keeps the focus; a menu closed with nothing ch
   await expect(at(page, 'chat')).toBeFocused()
 })
 
+test('chosen in the menu of an icon in a folder, one closes the folder as a click there does, and keeps the focus it gives', async ({ page }) => {
+  await desktop(page, [{ ...icon('f', 0), entry: undefined, kind: 'folder', name: 'Pair', icons: ['notes', 'chat'].map((id) => ({ kind: 'icon', id, entry: id })) }])
+  await page.evaluate(() => {
+    const own = document.body.appendChild(document.createElement('input'))
+    own.setAttribute('aria-label', 'Own')
+    ;(window as unknown as { ran: { push(): void } }).ran.push = () => own.focus()
+  })
+  const panel = page.locator('[data-folder-panel]')
+  const inside = panel.locator('[data-icon-id=notes]')
+  for (const name of ['Sync now', 'New note']) {
+    await page.locator('[data-folder]').click()
+    await inside.click({ button: 'right' })
+    await item(page, name).click()
+    await expect(panel).toHaveCount(0)
+    if (name === 'Sync now') await expect(page.getByLabel('Own')).toBeFocused()
+  }
+  await expect(page.locator('[data-pane="desktop:notes?new"]')).toBeVisible()
+  // Closed with nothing chosen, the menu gives the focus back to its icon in the folder, still open.
+  await page.locator('[data-folder]').click({ force: true })
+  await inside.click({ button: 'right' })
+  await page.keyboard.press('Escape')
+  await expect(inside).toBeFocused()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test("a shortcut's icon in the dock opens the app at its address, full screen", async ({ page }) => {
@@ -129,15 +153,65 @@ test.describe('on a phone', () => {
     await at(page, 's', 'dock').tap()
     await expect(page.locator('[data-pane="desktop:notes?new"]')).toBeVisible()
   })
+  test("a mouse moved straight down into a menu's own menu keeps it open, and so does one it covers", async ({ page }) => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, name: `Shortcut ${i}`, address: `desktop:notes?${i}` }))
+    for (const [x, y, shortcuts] of [[0, 1, 2], [3, 1, 2], [3, 1, 9], [2, 4, 9]]) {
+      await desktop(page, [icon('notes', x, { cells: { phone: { x, y, w: 1, h: 1 } } })], undefined, shortcuts === 9 ? many : undefined)
+      await at(page, 'notes').click({ button: 'right' })
+      const opener = item(page, 'Add shortcut to Home')
+      const o = (await opener.boundingBox())!
+      const sub = page.locator('[data-slot=dropdown-menu-sub-content]')
+      await opener.hover()
+      await expect(sub).toBeVisible()
+      await page.waitForTimeout(250)
+      const s = (await sub.boundingBox())!
+      // Down with a slight drift to the left, a pixel at a time, where the two overlap.
+      const from = Math.min(Math.max(o.x + o.width / 2, s.x + 20), s.x + s.width - 20)
+      for (let y = o.y + o.height / 2; y < o.y + o.height + 30; y++) await page.mouse.move(Math.round(from - (y - o.y) / 10), Math.round(y))
+      await page.waitForTimeout(400)
+      await expect(sub).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+  })
+  test("a mouse that only passes an item opens no menu of its own", async ({ page }) => {
+    const cells = (x: number) => ({ cells: { phone: { x, y: 1, w: 1, h: 1 } } })
+    await desktop(page, [icon('notes', 3, cells(3)), icon('chat', 0, cells(0))])
+    await at(page, 'notes').click({ button: 'right' })
+    const passed = (await item(page, 'Group with').boundingBox())!,
+      rest = (await item(page, 'Add shortcut to Home').boundingBox())!
+    const x = passed.x + passed.width / 2
+    // Within the tenth of a second an item is pointed at before its menu opens: at once, however slow the machine is.
+    await page.evaluate(
+      ([x, ys]) => {
+        let was: Element | null = null
+        for (const y of ys) {
+          const el = document.elementFromPoint(x, y)!
+          const init = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'mouse' }
+          if (was && was !== el) was.dispatchEvent(new PointerEvent('pointerout', { ...init, relatedTarget: el }))
+          el.dispatchEvent(new PointerEvent('pointermove', init))
+          was = el
+        }
+      },
+      [x, [passed.y + passed.height / 2, rest.y + rest.height / 2]] as const,
+    )
+    const sub = page.locator('[data-slot=dropdown-menu-sub-content]')
+    await expect(sub.getByRole('menuitem', { name: 'New note' })).toBeVisible()
+    await page.waitForTimeout(300)
+    await expect(sub).toHaveCount(1)
+    await expect(sub.getByRole('menuitem', { name: 'Chat' })).toHaveCount(0)
+  })
   test("a menu's own menu stands whole on the screen", async ({ page }) => {
-    for (const x of [0, 3]) {
-      await desktop(page, [icon('notes', x)])
+    for (const [x, y] of [[0, 1], [3, 1], [3, 5]]) {
+      await desktop(page, [icon('notes', x, { cells: { phone: { x, y, w: 1, h: 1 } } })])
       await at(page, 'notes').click({ button: 'right' })
       await item(page, 'Add shortcut to Home').click()
       const sub = page.locator('[data-slot=dropdown-menu-sub-content]')
       await expect(sub).toBeVisible()
       await expect.poll(async () => { const b = (await sub.boundingBox())!; return b.x >= 0 && b.x + b.width <= 390 }).toBe(true)
-      await page.keyboard.press('Escape')
+      // It stays, under the mouse that opened it, and its items can be chosen.
+      await page.waitForTimeout(400)
+      await sub.getByRole('menuitem', { name: 'New note' }).click()
+      await expect.poll(async () => (await saved(page)).workspaces[0].home.length).toBe(2)
     }
   })
 })

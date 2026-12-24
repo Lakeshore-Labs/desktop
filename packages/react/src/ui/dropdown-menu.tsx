@@ -218,10 +218,14 @@ function DropdownMenuSub({
   return <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />
 }
 
+// A narrow view has no room beside a menu: a submenu stands over a part of it, under the item that opens it.
+const over = () => view.w < 600
+
 function DropdownMenuSubTrigger({
   className,
   inset,
   children,
+  onPointerLeave,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & {
   inset?: boolean
@@ -234,6 +238,13 @@ function DropdownMenuSubTrigger({
         "flex cursor-default items-center gap-2.5 rounded-2xl px-3 py-2 text-sm font-medium outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-9.5 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
+      // Radix closes a submenu whose item the mouse leaves other than sideways. One over its menu is reached downward, or
+      // is under the mouse already: it stays until another item is pointed at. One not open yet is left as Radix has it,
+      // which then does not open it.
+      onPointerLeave={(e) => {
+        onPointerLeave?.(e)
+        if (over() && e.currentTarget.dataset.state === 'open') e.preventDefault()
+      }}
       {...props}
     >
       {children}
@@ -252,8 +263,8 @@ function DropdownMenuSubContent({
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
         collisionPadding={8}
-        // A phone has no room beside a menu: it stands over a part of it.
-        sideOffset={view.w < 560 ? -120 : 0}
+        sideOffset={over() ? -120 : 0}
+        alignOffset={over() ? 36 : 0}
         className={cn("z-50 min-w-36 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
         {...props}
       />

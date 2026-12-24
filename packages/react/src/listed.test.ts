@@ -226,4 +226,8 @@ test('a file saved with no entry is the one saved with the entry that owns it', 
   assert.equal(isIcon(listed, file, { ...file, entry: 'files:Home' }), true)
   assert.equal(isIcon(listed, { ...file, entry: 'files:Home' }, file), true)
   assert.equal(isIcon(listed, file, { ...file, entry: 'other' }), false)
+  // A link at the app's own address is the app itself.
+  const link = { kind: 'icon' as const, id: 'l', item: { address: 'files:/Home' } }
+  assert.equal(isIcon(listed, link, { kind: 'icon', entry: 'files:Home' }), true)
+  assert.equal(isIcon(listed, { kind: 'icon', id: 'a', entry: 'files:Home' }, link), true)
 })

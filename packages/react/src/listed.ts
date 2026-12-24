@@ -106,8 +106,11 @@ const owned = <T extends HomeThing | Omit<Icon, 'id'>>(listed: Entry[], t: T): T
 
 /** Whether what stands there is the icon given: the same thing, or both the same app itself, whether written with its
  * entry's own address or by its entry alone. A file or a link saved with no entry is that of the entry that owns it. */
-export const isIcon = (listed: Entry[], there: HomeThing, icon: Omit<Icon, 'id'>) =>
-  sameThing(owned(listed, there), owned(listed, icon)) || (there.kind === 'icon' && there.entry === icon.entry && isApp(listed, there) && isApp(listed, icon))
+export const isIcon = (listed: Entry[], there: HomeThing, icon: Omit<Icon, 'id'>) => {
+  const a = owned(listed, there),
+    b = owned(listed, icon)
+  return sameThing(a, b) || (a.kind === 'icon' && a.entry === b.entry && isApp(listed, a) && isApp(listed, b))
+}
 
 /** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */
 export function within(address: string, scope: string): boolean {

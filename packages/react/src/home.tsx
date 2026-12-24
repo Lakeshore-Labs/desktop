@@ -44,8 +44,8 @@ export const HomeContext = createContext<
       apps(v: boolean): void
       grid: RefObject<HomeGrid | undefined>
       dragging: boolean
-      /** Opens the folder of an id, its name to be written where `naming`. */
-      openFolder(id: string, naming?: boolean): void
+      /** Opens the folder of an id, its name to be written where `naming`; of none, closes the one open. */
+      openFolder(id?: string, naming?: boolean): void
       announce(says: string): void
       /** Opens the picker of a card to add. */
       addCard(): void
@@ -88,7 +88,7 @@ export function Home({ children }: { children: ReactNode }) {
   // The open folder; and whether an icon taken out of it is being dragged over Home, which hides it until the drag ends.
   const [opened, setOpened] = useState<{ id: string; naming?: boolean }>(),
     [out, setOut] = useState(false)
-  const openFolder = useCallback((id: string, naming?: boolean) => setOpened({ id, naming }), []),
+  const openFolder = useCallback((id?: string, naming?: boolean) => setOpened(id === undefined ? undefined : { id, naming }), []),
     closeFolder = useCallback(() => setOpened(undefined), []),
     addCard = useCallback(() => setAdding(true), [])
   const shownKey = useStore(store, (s) => keyAt(s, s.shown)),
@@ -617,10 +617,10 @@ export function Home({ children }: { children: ReactNode }) {
             sideOffset={6}
             onCloseAutoFocus={(e) => {
               e.preventDefault()
+              // What was chosen, a host's own shortcut among it, may have taken it.
+              if (document.activeElement !== document.body && !document.activeElement?.closest('[data-folder-panel]')) return
               // The folder it opened, or the one its icon was in and is gone from, has the focus; else the icon does again.
               if (opened && focusFolder(opened.naming, menu.opener)) return
-              // What was chosen, a host's own shortcut among it, may have taken it.
-              if (document.activeElement !== document.body) return
               menu.opener.focus({ preventScroll: true })
               if (document.activeElement !== menu.opener) document.querySelector<HTMLElement>('[data-app-launcher]')?.focus({ preventScroll: true })
             }}

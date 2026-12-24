@@ -82,9 +82,13 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
   const iconOfShortcut = (shortcut: string) => ({ kind: 'icon' as const, entry: of.entry, shortcut })
   const onHome = (shortcut: string) => there.some((t) => isIcon(listed, t, iconOfShortcut(shortcut)))
   const addable = shortcuts.filter((s) => !onHome(s.id))
-  // The menu is gone before it is done: an open menu takes the focus back from what a host's shortcut gives it to.
+  // The menu is gone before it is done, and the folder it is in, as for a click there: an open one takes the focus back
+  // from what a host's shortcut gives it to.
   const away = (icon: Icon) => {
-    flushSync(close)
+    flushSync(() => {
+      close()
+      openFolder()
+    })
     open(icon)
   }
   return (

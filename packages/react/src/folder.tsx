@@ -3,7 +3,7 @@
 // `Desktop`); the frame, where it stands, how it closes, its focus and the drag, is the desktop's either way. The
 // behaviour is a home screen's (Launcher3, iOS): a folder opens in place, over Home, and is no window.
 import { Dialog } from 'radix-ui'
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Folder, HomeThing, Icon } from './core/index.ts'
 import { Badge, Badged, says, useBadge } from './badge.tsx'
@@ -163,15 +163,10 @@ export function HomeFolder({ folder }: { folder: Folder }) {
 export function FolderPanel({ folder, icons, open }: FolderProps) {
   const { store } = useDesktop(),
     phone = useNarrow()
-  // What is typed, the folder's once the field or the folder is left; an empty name leaves it the one it has.
+  // What is typed is the folder's as it is typed, so a page that is closed keeps it; while the field is empty, the folder
+  // has the name it had before.
   const [name, setName] = useState<string>(),
-    typed = useRef<string>(undefined)
-  const rename = () => {
-    if (typed.current !== undefined) store.getState().home({ type: 'rename', id: folder.id, name: typed.current })
-    typed.current = undefined
-  }
-  const left = useEffectEvent(rename)
-  useEffect(() => () => left(), [])
+    was = useRef<string>(undefined)
   return (
     <div className="folder-panel">
       <input
@@ -179,10 +174,13 @@ export function FolderPanel({ folder, icons, open }: FolderProps) {
         className="folder-name"
         value={name ?? folder.name}
         onChange={(e) => {
-          setName((typed.current = e.target.value))
+          const now = e.target.value
+          was.current ??= folder.name
+          setName(now)
+          store.getState().home({ type: 'rename', id: folder.id, name: now.trim() ? now : was.current })
         }}
         onBlur={() => {
-          rename()
+          was.current = undefined
           setName(undefined)
         }}
         onKeyDown={(e) => {
@@ -259,7 +257,7 @@ export function OpenFolder({ id, naming, hidden, close }: { id: string; naming?:
           onCloseAutoFocus={(e) => {
             e.preventDefault()
             // What it opened has the focus then; else its icon does again.
-            if (!leaving.current) iconOf(id)?.focus({ preventScroll: true })
+            if (!leaving.current && document.activeElement === document.body) iconOf(id)?.focus({ preventScroll: true })
           }}
         >
           <Dialog.Title className="sr-only">{folder.name}</Dialog.Title>
