@@ -171,6 +171,7 @@ export function reduceHome(
   const { thing } = found,
     here = thingsIn(d, found.in)!
   const changed = (next: HomeThing) => ({ doc: holding(d, found.in, here.map((t) => (t === thing ? next : t))), id: a.id })
+  const moved = (doc?: Document) => doc && { doc, id: a.id }
   const without = () => holding(d, found.in, here.filter((t) => t !== thing))
   switch (a.type) {
     case 'remove':
@@ -212,8 +213,11 @@ export function reduceHome(
         const order = (things: HomeThing[]) => JSON.stringify(things.filter(shown).map((t) => t.id))
         return order(next) === order(here) ? undefined : { doc: holding(d, a.to, next), id: a.id }
       }
-      const doc = put(without(), a.to, thing, a.at, shown)
-      return doc && { doc, id: a.id }
+      // Before the folder it is taken out of: before the one icon left, where that is no folder now.
+      const doc = without(),
+        from = 'folder' in found.in ? found.in.folder : undefined
+      const left = a.at && 'before' in a.at && a.at.before === from && !findThing(doc, from!) ? here.find((t) => t !== thing) : undefined
+      return moved(put(doc, a.to, thing, left ? { before: left.id } : a.at, shown))
     }
   }
 }

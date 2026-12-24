@@ -44,7 +44,8 @@ function current(value: unknown): unknown {
   const { pinned, ...rest } = value
   const saved = Array.isArray(value.workspaces) ? (value.workspaces as unknown[]) : undefined
   const workspaces = saved?.map((w) => {
-    if (!record(w) || !('open' in w)) return w
+    if (!record(w)) return w
+    if (!('open' in w)) return 'home' in w ? w : { ...w, home: [] }
     const { icons: _, open, ...ws } = w
     const isCard = (o: unknown) => record(o) && o.mode === 'card'
     const without = (o: unknown) => (record(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'mode')) : o)

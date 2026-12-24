@@ -2,7 +2,7 @@
 // unmounts, so reopening an app resumes its page and unfinished input.
 import { rectOf, view as desktopView } from './view.ts'
 import { Minimize2 } from 'lucide-react'
-import { Activity, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Activity, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { Button } from './ui/button.tsx'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog.tsx'
@@ -22,7 +22,8 @@ import { AppPicker, EditBar, Workspaces } from './arrange.tsx'
 // A full-screen view kept mounted: of a window, by its workspace and id.
 type View = { key: string; windowId: string; workspace: string }
 
-export function Phone() {
+/** The phone's home; status is the host's slot, an account's avatar and its menu say, beside the pages' controls. */
+export function Phone({ status }: { status?: ReactNode }) {
   const { store, shown, editing, listed, folder: folders } = useDesktop()
   // One dock for every workspace, as iOS's.
   const dock = useStore(store, (s) => s.visible.dock) ?? []
@@ -120,6 +121,7 @@ export function Phone() {
               <path d="M8 3h10a3 3 0 0 1 3 3v8" />
             </svg>
           </button>
+          {status && <div className="phone-status">{status}</div>}
         </div>
         <nav aria-label="Dock" className="phone-dock">
           <div data-app-dock="horizontal" className="glass phone-dock-surface">

@@ -257,6 +257,7 @@
 [data-phone] .phone-empty { bottom: var(--home-bottom, 0px); }
 .phone-pages { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 4px; height: 48px; color: white; }
 .phone-pages .desktop-round { flex-shrink: 0; background: transparent; }
+.phone-status { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
 .phone-dock { display: flex; justify-content: center; flex-shrink: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
 .phone-dock-surface { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 12px; border-radius: max(22px, var(--dock-r)); background: rgb(255 255 255 / .15); border: 1px solid rgb(255 255 255 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 12px 36px -10px rgb(0 0 0 / .25); }
 .phone-pins { display: flex; gap: 14px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px; margin: -3px; }

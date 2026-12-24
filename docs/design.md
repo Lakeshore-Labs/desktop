@@ -266,7 +266,8 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
 - **Folders.** The rules are a home screen's (Launcher3, reimplemented): an icon dropped near the middle of another makes
   a folder in its place, near the middle of a folder goes in it, and elsewhere in the cell takes the cell; one held 400 ms
   outside its open folder is dragged on over Home; a folder left with one icon, hidden ones counted, is that icon again.
-  A folder holds no folder. It opens in place and is no window. Whatever a drag does, the icon's menu does too. A folder
+  A folder holds no folder. It opens in place and is no window. The icon's menu groups it, takes it
+  out of its folder and adds it to Home or the dock without a drag; an order inside a folder or the dock is a drag's alone. A folder
   taken apart puts its first icon in its cell and the grid finds the others the first free ones.
   What an open folder, a closed one and the menu draw is the host's to give (`folder`, `folderTile`, `iconMenu`; the
   library's `FolderPanel`, `FolderTile` and `IconMenu` when not given, and `HomeIcon` for an icon in a folder of its own);

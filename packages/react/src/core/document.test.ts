@@ -112,6 +112,11 @@ test('a workspace whose own fields break it is dropped, and one past the tenth',
   )
 })
 
+test('a workspace with no home has an empty one, and keeps its windows', () => {
+  const { doc, dropped } = parseDocument({ skin: {}, workspaces: [{ id: 'w', windows: [win(1)] }] })
+  assert.deepEqual([doc, dropped], [{ skin: {}, workspaces: [{ id: 'w', windows: [win(1)], home: [] }] }, []])
+})
+
 test('a skin entry that is not a string is dropped, the others kept', () => {
   assert.deepEqual(
     parseDocument(

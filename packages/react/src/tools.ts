@@ -1,8 +1,8 @@
 // The desktop's tools for an agent, registered through WebMCP (document.modelContext). Each does
 // what the same click does and answers the desktop as the user now sees it. A refusal is thrown.
 import { view } from './view.ts'
-import { findThing, type Card, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index.ts'
-import { listedItem, nameOf, ofIcon } from './listed.ts'
+import { findThing, thingsIn, type Card, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index.ts'
+import { isIcon, listedItem, nameOf, ofIcon } from './listed.ts'
 import { checkShell, geometryOf, shellNamed, type Shell } from './shell.ts'
 import shellSchema from './shells/shell.schema.json' with { type: 'json' }
 import { sidebarName, sides } from './sidebars.ts'
@@ -346,7 +346,14 @@ export function registerTools(
             : a.to === 'home'
               ? { workspace: a.workspace === undefined ? shown().key : keyAt(store.getState(), index(a, true)) }
               : { folder: thing(a.to, 'folder').id }
+        if ('folder' in to && p.folders?.() === false) throw new Error('This desktop has no folders.')
         const where = a.to === 'dock' ? 'the dock' : a.to === 'home' ? 'Home' : labelled(thing(a.to))
+        const { visible, listed } = store.getState(),
+          there = (thingsIn(visible, to) ?? []) as HomeThing[]
+        if (a.before !== undefined && !there.some((t) => t.id === a.before)) throw new Error(`${where} has no "${a.before}" to go before; list_home shows what it has.`)
+        // One of each app, file or link in a place, as a drag leaves it.
+        const its = what.kind === 'icon' && ofIcon(listed, what)
+        if (its && !there.some((t) => t.id === what.id) && there.some((t) => t.kind === 'icon' && isIcon(listed, t, its))) throw new Error(`${labelled(what)} is in ${where} already.`)
         return change({ type: 'move', id: what.id, to, ...(a.before !== undefined && { at: { before: thing(a.before).id } }) }, `Moved ${labelled(what)} to ${where}.`)
       },
       ['id', 'to'],
