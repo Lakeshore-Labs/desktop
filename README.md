@@ -127,6 +127,8 @@ and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage
 - **Entries and renderers.** You list apps as entries: a name, an icon, the address each opens at and its scope,
   usually read from a Web App Manifest with `fromManifest`. When an address is opened, its renderer is chosen by
   its entry, else by its scheme: `frame` for `https:`, the `mcp` renderer for `ui:`, or a component of your own.
+  A renderer of your own can put its own controls (a Save button, say) in its window's title bar by rendering
+  them inside `<WindowActions>`.
 - **What may load.** `frame` loads only http(s) addresses inside a listed entry's scope and never one at the
   desktop's own origin, in a fixed sandbox.
 - **The document.** One JSON document holds the skin, the dock and the workspaces with their windows, cards,

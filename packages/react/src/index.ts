@@ -1,6 +1,7 @@
 export * from './core/index.ts'
 export { entryOf, fromManifest, type Entry } from './listed.ts'
 export { Desktop, type Rect, type Renderers, type RendererProps } from './desktop.tsx'
+export { WindowActions } from './window-actions.tsx'
 export { createDesktopStore, keyAt, useDesktop, useNarrow, type DesktopStore } from './store.ts'
 export type { CallTool } from './tools.ts'
 export { ControlPanel, ShellSketch } from './chrome.tsx'
