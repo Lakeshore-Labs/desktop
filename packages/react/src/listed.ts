@@ -39,6 +39,9 @@ export type Entry = {
   /** What draws its items, where it is not the renderer of their address's scheme. It draws every window the entry
    * opened, wherever that window's address has gone since, so it does not trust the address it is given. */
   renderer?: ComponentType<RendererProps>
+  /** The folder of the launcher it is in, by the folder's name: the host's to say, and not on Home or in the dock. Found
+   * by its own name as any other. */
+  folder?: string
   /** What it offers beside itself, in the order given. */
   shortcuts?: Shortcut[]
 }

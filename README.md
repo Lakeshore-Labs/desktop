@@ -132,6 +132,8 @@ and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage
 - **Shortcuts.** An entry may offer actions of its own, listed first in its icon's menu and dragged out of it to Home:
   `shortcuts: [{ id: 'new', name: 'New note', address: '/notes/new' }, { id: 'sync', name: 'Sync now', run: () => sync() }]`.
   Its `icon`, where it has one, is an image's address or a glyph, as `<SquarePen />`.
+- **Launcher folders.** An entry with `folder: 'System'` is in a folder of that name in the launcher, beside the others that
+  name it, and is still found by searching. It says nothing of Home or the dock, whose folders are the person's own.
 - **Badges.** What waits in an app is shown on its icon wherever it stands, and a folder adds up its apps':
   `store.getState().setBadge('chat', 3)`, `true` for a dot, 0 to take it away, as the web's `navigator.setAppBadge`.
 - **What may load.** `frame` loads only http(s) addresses inside a listed entry's scope and never one at the

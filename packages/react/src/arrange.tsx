@@ -2,7 +2,7 @@
 import { view } from './view.ts'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { ArrowLeft, ArrowRight, Check, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, Plus, Search, Trash2, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle, useReturnFocus } from './ui/dialog.tsx'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from './ui/alert-dialog.tsx'
 import { Button } from './ui/button.tsx'
@@ -22,6 +22,7 @@ import { ofIcon, iconTile } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
+import { useShelves } from './shelves.ts'
 import { useDesktop, useNarrow, keyAt } from './store.ts'
 
 // A finger's size, and the round ones of a dialog's corner.
@@ -81,6 +82,7 @@ export function AppPicker({
   const [query, setQuery] = useState(''),
     [offset, setOffset] = useState(0),
     [lifted, setLifted] = useState(false)
+  const { entries, folders, inside, enter } = useShelves(query)
   const el = useRef<HTMLDivElement>(null),
     opener = useRef<HTMLElement | null>(null),
     launching = useRef(false)
@@ -90,12 +92,14 @@ export function AppPicker({
     if (visible) {
       setQuery('')
       setOffset(0)
+      enter(undefined)
     }
-  }, [visible])
+  }, [visible, enter])
   useEffect(() => {
     if (visible) setLifted(!!home?.dragging)
   }, [visible, home?.dragging])
-  const apps = listed.filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()))
+  // A card is added from the whole list, in no folders.
+  const apps = (mode === 'cards' ? listed : entries).filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()))
   // A card of the app picked, as that app's.
   const card = (item: Item, entry: string) => {
     store.getState().home({ type: 'add', to: { workspace: keyAt(store.getState(), shown) }, thing: { kind: 'card', item, entry } })
@@ -134,6 +138,11 @@ export function AppPicker({
         }}
         className="desktop-app-picker top-auto left-3 translate-x-0 translate-y-0"
         tabIndex={-1}
+        onEscapeKeyDown={(e) => {
+          if (mode === 'cards' || inside === undefined) return
+          e.preventDefault()
+          enter(undefined)
+        }}
         style={offset ? { transform: `translateY(${offset}px)`, transition: 'none' } : undefined}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
@@ -196,6 +205,12 @@ export function AppPicker({
         <div
           className={`desktop-picker-scroll min-h-0 overflow-y-auto overscroll-contain px-5 -mt-2 pt-2 ${narrow ? 'pb-4' : 'pb-6'}`}
         >
+          {mode !== 'cards' && inside !== undefined && (
+            <Button variant="ghost" aria-label={`Back from ${inside}`} data-launcher-back className="-ml-2 mb-3 h-11 rounded-xl pl-2 pr-4 text-base font-semibold" onClick={() => enter(undefined)}>
+              <ChevronLeft aria-hidden />
+              {inside}
+            </Button>
+          )}
           {mode !== 'cards' ? (
             <div className="grid grid-cols-4 content-start gap-x-3 gap-y-6 sm:grid-cols-6">
               {apps.map((l) => (
@@ -215,6 +230,19 @@ export function AppPicker({
                     <Tile {...l} size="size-full" />
                   </Badged>
                   <span className="desktop-app-name">{l.name}</span>
+                </button>
+              ))}
+              {folders.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  data-launcher-folder={f.name}
+                  aria-label={`${f.name}, folder${says(badge(f))}`}
+                  className="desktop-app"
+                  onClick={() => enter(f.name)}
+                >
+                  <FolderFace folder={f} size="size-[60px]" badge={badge(f)} />
+                  <span className="desktop-app-name">{f.name}</span>
                 </button>
               ))}
             </div>
@@ -242,7 +270,7 @@ export function AppPicker({
               })}
             </div>
           )}
-          {!apps.length && <p className="py-8 text-center text-sm text-muted-foreground">No apps found.</p>}
+          {!apps.length && (mode === 'cards' || !folders.length) && <p className="py-8 text-center text-sm text-muted-foreground">No apps found.</p>}
         </div>
         {narrow && search}
       </DialogContent>
