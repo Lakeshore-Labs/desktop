@@ -40,7 +40,7 @@ export function WindowCommands({
     entry = entryOf(listed, of),
     name = nameOf(listed, of)
   const windows = doc.workspaces.flatMap((w, at) =>
-    w.open.filter((o) => o.mode === 'window' && entryKey(o) === entryKey(of)).map((o) => ({ o, at, key: w.id })),
+    w.windows.filter((o) => entryKey(o) === entryKey(of)).map((o) => ({ o, at, key: w.id })),
   )
   const recent = (ws.closed ?? []).filter((o) => entryKey(o) === entryKey(of)).toReversed()
   const previous = previousWindows(ws, of)
@@ -63,7 +63,6 @@ export function WindowCommands({
             type: 'open',
             item: entry ? { address: entry.address } : item,
             entry: of.entry,
-            mode: 'window',
             newWindow: true,
             viewport: { w: view.w, h: view.h },
           })
@@ -75,7 +74,7 @@ export function WindowCommands({
   }
   // The window itself where `of` is one open here: its own commands, to move it to another workspace, as a window menu's
   // Move to Workspace does (GNOME, Windows), and its keyboard Move and Resize.
-  const self = 'id' in of && typeof of.id === 'string' ? ws.open.find((o) => o.id === of.id && o.mode === 'window') : undefined
+  const self = 'id' in of && typeof of.id === 'string' ? ws.windows.find((o) => o.id === of.id) : undefined
   const moveTo = (key: string) => {
     if (self) store.getState().moveToWorkspace(workspace, key, { id: self.id })
     finish()

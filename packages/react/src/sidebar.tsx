@@ -33,7 +33,6 @@ export function Sidebar({ side, dragged, drag }: { side: Side; dragged?: number;
         id: `sidebar:${side}`,
         item: entry.item,
         ...(app !== undefined && { entry: app }),
-        mode: 'window',
         minimised: false,
         // What this app saved, under its own key: another app in the side starts without it.
         ...(saved?.state && { state: saved.state }),

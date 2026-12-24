@@ -44,7 +44,7 @@ export type Arranged = { id: string; weight?: Weight }
 
 /** The windows an arrangement places, in the workspace's tiling order: shown, not floating and not in picture-in-picture. */
 export const arranged = (ws: Workspace): Open[] =>
-  (ws.order ?? []).flatMap((id) => ws.open.filter((o) => o.id === id && o.mode === 'window' && !o.minimised && !o.floating && !o.pip))
+  (ws.order ?? []).flatMap((id) => ws.windows.filter((o) => o.id === id && !o.minimised && !o.floating && !o.pip))
 
 /** How many windows each column holds, first to last: as many columns as the square root of n, no
  * more than fit WINDOW_MIN.w each, never fewer than one; the first column has the fewest windows, so

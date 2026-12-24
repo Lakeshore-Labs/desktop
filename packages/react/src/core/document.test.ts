@@ -1,34 +1,32 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseDocument, empty, visibleOf, visibleWorkspace, type Document, type Open } from './document.ts'
+import { parseDocument, empty, visibleOf, visibleWorkspace, type Card, type Document, type Open } from './document.ts'
 
 const win = (n: number, extra: object = {}): Open => ({
   id: `window:${n}`,
   item: { address: `https://${n}.example` },
-  mode: 'window',
   minimised: false,
   box: { x: 10, y: 20, w: 720, h: 480 },
   ...extra,
 })
-const card: Open = {
+const card: Card = {
+  kind: 'card',
   id: 'card:1',
   item: { address: 'appearance' },
-  mode: 'card',
-  minimised: false,
   cells: { desktop: { x: 0, y: 0, w: 6, h: 6 }, phone: { w: 4, h: 3 } },
 }
 const doc = (): Document => ({
   skin: { wallpaper: 'ink' },
-  pinned: ['readinglist'],
+  dock: [{ kind: 'icon', id: 'dock:readinglist', entry: 'readinglist' }],
   workspaces: [
     {
       id: 'work',
       name: 'Work',
-      icons: [{ id: 'icon:1', item: { address: 'https://1.example' } }],
-      open: [card, win(1, { weight: { w: 1.5 } }), win(2, { floating: true })],
+      home: [{ kind: 'icon', id: 'icon:1', item: { address: 'https://1.example' } }, card],
+      windows: [win(1, { weight: { w: 1.5 } }), win(2, { floating: true })],
       order: ['window:1', 'window:2'],
     },
-    { id: 'w1', icons: [], open: [win(3, { zoomed: true, snapped: 'left' })] },
+    { id: 'w1', home: [], windows: [win(3, { zoomed: true, snapped: 'left' })] },
   ],
 })
 // The stored value with `f` done to a copy of it.
@@ -45,66 +43,66 @@ test('a sound document is kept as it is', () => {
   assert.deepEqual(parseDocument(empty), { doc: empty, dropped: [] })
 })
 
-test('a broken window, card, icon or pin is dropped and the rest kept, each fault named where it is', () => {
+test('a broken window, card or icon is dropped and the rest kept, each fault named where it is', () => {
   const { doc: d, dropped } = parseDocument(
     broken((d) => {
-      d.workspaces[0].open[1].box.w = 0
-      d.pinned.push(7)
+      d.workspaces[0].windows[0].box.w = 0
+      d.dock.push({ kind: 'icon', id: 'dock:none' })
     }),
   )
   assert.deepEqual(
-    d!.workspaces[0].open.map((o) => o.id),
-    ['card:1', 'window:2'],
+    d!.workspaces[0].windows.map((o) => o.id),
+    ['window:2'],
   )
-  assert.deepEqual(d!.pinned, ['readinglist'])
+  assert.deepEqual(d!.dock, [{ kind: 'icon', id: 'dock:readinglist', entry: 'readinglist' }])
   assert.deepEqual(d!.workspaces[1], doc().workspaces[1])
   assert.deepEqual(
     dropped.map((f) => f.says),
     [
-      'document.pinned[1]: Instance type "number" is invalid. Expected "string".',
-      'document.workspaces[0].open[1].box.w: 0 is less than 0.',
+      'document.dock[1].item is missing.',
+      'document.workspaces[0].windows[0].box.w: 0 is less than 0.',
     ],
   )
   assert.deepEqual(
     parseDocument(
       broken((d) => {
-        delete d.workspaces[0].open[0].item
+        delete d.workspaces[0].windows[0].item
       }),
     ).dropped.map((f) => f.says),
-    ['document.workspaces[0].open[0].item is missing.'],
+    ['document.workspaces[0].windows[0].item is missing.'],
   )
   assert.deepEqual(
     parseDocument(
       broken((d) => {
-        d.workspaces[0].open[0].cells.desktop.w = 2.5
+        d.workspaces[0].home[1].cells.desktop.w = 2.5
       }),
-    ).doc!.workspaces[0].open.map((o) => o.id),
-    ['window:1', 'window:2'],
+    ).doc!.workspaces[0].home.map((o) => o.id),
+    ['icon:1'],
   )
   assert.deepEqual(
     parseDocument(
       broken((d) => {
-        d.workspaces[0].icons[0].item.address = ''
+        d.workspaces[0].home[0].item.address = ''
       }),
-    ).doc!.workspaces[0].icons,
-    [],
+    ).doc!.workspaces[0].home,
+    [card],
   )
 })
 
 test('a workspace whose own fields break it is dropped, and one past the tenth', () => {
   const { doc: d, dropped } = parseDocument(
     broken((d) => {
-      d.workspaces[0].open = 'none'
+      d.workspaces[0].windows = 'none'
     }),
   )
   assert.deepEqual(d!.workspaces, [doc().workspaces[1]])
   assert.deepEqual(
     dropped.map((f) => f.says),
-    ['document.workspaces[0].open: Instance type "string" is invalid. Expected "array".'],
+    ['document.workspaces[0].windows: Instance type "string" is invalid. Expected "array".'],
   )
   const eleven = parseDocument(
     broken((d) => {
-      d.workspaces = Array.from({ length: 11 }, (_, i) => ({ id: `w${i}`, open: [], icons: [] }))
+      d.workspaces = Array.from({ length: 11 }, (_, i) => ({ id: `w${i}`, windows: [], home: [] }))
     }),
   )
   assert.equal(eleven.doc!.workspaces.length, 10)
@@ -112,6 +110,11 @@ test('a workspace whose own fields break it is dropped, and one past the tenth',
     eleven.dropped.map((f) => f.says),
     ['document.workspaces[10] is past the 10 it may hold.'],
   )
+})
+
+test('a workspace with no home has an empty one, and keeps its windows', () => {
+  const { doc, dropped } = parseDocument({ skin: {}, workspaces: [{ id: 'w', windows: [win(1)] }] })
+  assert.deepEqual([doc, dropped], [{ skin: {}, workspaces: [{ id: 'w', windows: [win(1)], home: [] }] }, []])
 })
 
 test('a skin entry that is not a string is dropped, the others kept', () => {
@@ -127,7 +130,7 @@ test('a skin entry that is not a string is dropped, the others kept', () => {
 
 test('a field the schema does not name is kept, as another version of the desktop may write one', () => {
   const d = broken((d) => {
-    d.workspaces[0].open[1].glow = true
+    d.workspaces[0].windows[0].glow = true
     d.version = 2
   })
   assert.deepEqual(parseDocument(d), { doc: d, dropped: [] })
@@ -159,7 +162,7 @@ test('a document broken at the top, or left with no workspace, loads as nothing'
     { workspaces: [] },
     { skin: {} },
     broken((d) => {
-      d.workspaces = [{ open: [] }]
+      d.workspaces = [{ windows: [] }]
     }),
   ]) {
     const { doc: d, dropped } = parseDocument(v)
@@ -170,7 +173,7 @@ test('a document broken at the top, or left with no workspace, loads as nothing'
 
 test('what is checked is not changed', () => {
   const v = broken((d) => {
-      d.workspaces[0].open[1].box.w = -1
+      d.workspaces[0].windows[0].box.w = -1
     }),
     before = structuredClone(v)
   parseDocument(v)
@@ -179,7 +182,7 @@ test('what is checked is not changed', () => {
 
 test('a field named as one every object inherits is a field like any other', () => {
   const d = broken((d) => {
-    d.workspaces[0].open[1].constructor = 'x'
+    d.workspaces[0].windows[0].constructor = 'x'
     d.workspaces[1].toString = 5
   })
   assert.deepEqual(parseDocument(d), { doc: d, dropped: [] })
@@ -197,17 +200,17 @@ test('a field named as one every object inherits is a field like any other', () 
 
 test('a field holding undefined is left out, as JSON leaves it out: missing where it is needed', () => {
   const d = broken((d) => {
-    d.workspaces[0].open[1].snapped = undefined
+    d.workspaces[0].windows[0].snapped = undefined
     d.workspaces[0].name = undefined
   })
   assert.deepEqual(parseDocument(d), { doc: d, dropped: [] })
   assert.deepEqual(
     parseDocument(
       broken((d) => {
-        d.workspaces[0].open[1].item = undefined
+        d.workspaces[0].windows[0].item = undefined
       }),
     ).dropped.map((f) => f.says),
-    ['document.workspaces[0].open[1].item is missing.'],
+    ['document.workspaces[0].windows[0].item is missing.'],
   )
 })
 
@@ -217,7 +220,7 @@ test('a stored arrangement empties a place whose window is gone, a card, or one 
     d.workspaces[0].arrangement = [
       { rows: [place('p1', 'window:1', 2), place('p2', 'window:2'), place('p3', 'window:2'), place('p4', 'card:1'), place('p5', 'gone')] },
     ]
-    d.workspaces[0].open[1].box.w = 0
+    d.workspaces[0].windows[0].box.w = 0
   })
   const before = structuredClone(d),
     result = parseDocument(d)
@@ -242,11 +245,11 @@ test("a place's id is one place's in the whole document, and no window's: an arr
     const result = parseDocument(
       broken((d) => {
         d.workspaces[0].arrangement = [{ rows: ids.map((id) => ({ id })) }]
-        d.workspaces.push({ id: 'w9', icons: [], open: [], closed: [{ id: 'closed:1', item: { address: 'https://x.example/' }, mode: 'window', minimised: false }] })
+        d.workspaces.push({ id: 'w9', home: [], windows: [], closed: [{ id: 'closed:1', item: { address: 'https://x.example/' }, minimised: false }] })
       }),
     )
     assert.equal(result.doc!.workspaces[0].arrangement, undefined, ids.join())
-    assert.equal(result.doc!.workspaces[0].open.length, doc().workspaces[0].open.length)
+    assert.equal(result.doc!.workspaces[0].windows.length, doc().workspaces[0].windows.length)
   }
 })
 
@@ -262,19 +265,19 @@ test('a broken arrangement is discarded without losing the workspace or its cont
   }
 })
 
-test("what is shown is what the host lists: an entry's pins, icons and windows only while it is listed, a link always", () => {
+test("what is shown is what the host lists: an entry's icons and windows only while it is listed, a link always", () => {
   const saved: Document = {
     skin: {},
-    pinned: ['notes', 'terminal'],
+    dock: [{ kind: 'icon', id: 'dock:notes', entry: 'notes' }, { kind: 'icon', id: 'dock:terminal', entry: 'terminal' }, { kind: 'icon', id: 'dock:link', item: { address: 'https://link.example' } }],
     workspaces: [
       {
         id: 'w3',
-        icons: [
-          { id: 'i1', item: { address: 'https://notes.example' }, entry: 'notes' },
-          { id: 'i2', item: { address: 'terminal' }, entry: 'terminal' },
-          { id: 'i3', item: { address: 'https://link.example' } },
+        home: [
+          { kind: 'icon', id: 'i1', item: { address: 'https://notes.example' }, entry: 'notes' },
+          { kind: 'icon', id: 'i2', item: { address: 'terminal' }, entry: 'terminal' },
+          { kind: 'icon', id: 'i3', item: { address: 'https://link.example' } },
         ],
-        open: [win(1, { entry: 'notes' }), win(2, { entry: 'terminal' }), win(3)],
+        windows: [win(1, { entry: 'notes' }), win(2, { entry: 'terminal' }), win(3)],
         closed: [win(4, { entry: 'terminal' }), win(5, { entry: 'notes' })],
         previous: [win(6, { entry: 'terminal' })],
         arrangement: [{ rows: [{ id: 'p1', window: 'window:1' }, { id: 'p2', window: 'window:2' }] }],
@@ -282,10 +285,10 @@ test("what is shown is what the host lists: an entry's pins, icons and windows o
     ],
   }
   const ws = visibleWorkspace(saved.workspaces[0], (entry) => entry === 'notes')
-  // One dock for the desktop: its pins of an entry listed.
-  assert.deepEqual(visibleOf((entry) => entry === 'notes').document(saved).pinned, ['notes'])
-  assert.deepEqual(ws.icons.map((i) => i.item.address), ['https://notes.example', 'https://link.example'])
-  assert.deepEqual(ws.open.map((o) => o.id), ['window:1', 'window:3'])
+  // One dock for the desktop: its icons of an entry listed, and its links.
+  assert.deepEqual(visibleOf((entry) => entry === 'notes').document(saved).dock?.map((i) => i.id), ['dock:notes', 'dock:link'])
+  assert.deepEqual(ws.home.map((i) => i.id), ['i1', 'i3'])
+  assert.deepEqual(ws.windows.map((o) => o.id), ['window:1', 'window:3'])
   assert.deepEqual(ws.closed?.map((o) => o.id), ['window:5'])
   assert.deepEqual(ws.previous, [])
   // The hidden window is out of the arrangement shown, its place empty, as a closed window's is.
@@ -294,12 +297,12 @@ test("what is shown is what the host lists: an entry's pins, icons and windows o
 })
 
 test('what is shown of a saved workspace is worked out once for one set of entries: the same object until the saved one changes', () => {
-  const hidden: Document['workspaces'][number] = { id: 'w4', icons: [{ id: 't', item: { address: 'terminal' }, entry: 'terminal' }], open: [] }
-  const other: Document['workspaces'][number] = { id: 'w5', icons: [], open: [] }
+  const hidden: Document['workspaces'][number] = { id: 'w4', home: [{ kind: 'icon', id: 't', item: { address: 'terminal' }, entry: 'terminal' }], windows: [] }
+  const other: Document['workspaces'][number] = { id: 'w5', home: [], windows: [] }
   const visible = visibleOf(() => false)
   const doc: Document = { skin: {}, workspaces: [hidden, other] }
   const shown = visible.document(doc).workspaces[0]
-  assert.deepEqual(shown.icons, [])
+  assert.deepEqual(shown.home, [])
   assert.equal(visible.document(doc), visible.document(doc))
   // Another document holding the same saved workspaces: each worked out once.
   assert.deepEqual(visible.document({ ...doc, workspaces: [other, hidden] }).workspaces, [other, shown])
@@ -314,24 +317,24 @@ test("an id is one thing's in the whole document: a window, card or icon whose i
     workspaces: [
       {
         id: 'w6',
-        icons: [{ id: 'i', item: { address: 'a' } }],
-        open: [win(1), win(1, { item: { address: 'https://other.example' } })],
+        home: [{ kind: 'icon', id: 'i', item: { address: 'a' } }],
+        windows: [win(1), win(1, { item: { address: 'https://other.example' } })],
         // The same window may be both closed and previous; a closed one an open one has the id of is dropped.
         closed: [win(2), win(1)],
         previous: [win(2)],
       },
-      { id: 'w7', icons: [{ id: 'i', item: { address: 'b' } }], open: [win(1), win(3)] },
+      { id: 'w7', home: [{ kind: 'icon', id: 'i', item: { address: 'b' } }], windows: [win(1), win(3)] },
     ],
   })
   const [first, second] = doc!.workspaces
-  assert.deepEqual([first.open.length, first.icons.length, first.closed?.length, first.previous?.length], [1, 1, 1, 1])
-  assert.deepEqual([second.open.map((o) => o.id), second.icons.length], [['window:3'], 0])
+  assert.deepEqual([first.windows.length, first.home.length, first.closed?.length, first.previous?.length], [1, 1, 1, 1])
+  assert.deepEqual([second.windows.map((o) => o.id), second.home.length], [['window:3'], 0])
   // A closed window of another workspace whose id an open window has is dropped too.
   const across = parseDocument({
     skin: {},
     workspaces: [
-      { id: 'a', icons: [], open: [win(7)] },
-      { id: 'b', icons: [], open: [], closed: [win(7, { item: { address: 'https://other.example' } })] },
+      { id: 'a', home: [], windows: [win(7)] },
+      { id: 'b', home: [], windows: [], closed: [win(7, { item: { address: 'https://other.example' } })] },
     ],
   })
   assert.deepEqual(across.doc!.workspaces[1].closed, [])
@@ -339,12 +342,12 @@ test("an id is one thing's in the whole document: a window, card or icon whose i
   const twice = parseDocument({
     skin: {},
     workspaces: [
-      { id: 'a', icons: [], open: [], closed: [win(8)] },
-      { id: 'b', icons: [], open: [], closed: [win(8, { item: { address: 'https://other.example' } })] },
+      { id: 'a', home: [], windows: [], closed: [win(8)] },
+      { id: 'b', home: [], windows: [], closed: [win(8, { item: { address: 'https://other.example' } })] },
     ],
   })
   assert.deepEqual(twice.doc!.workspaces.map((w) => w.closed?.length), [1, 0])
-  const repeated = parseDocument({ skin: {}, workspaces: [{ id: 'a', icons: [], open: [] }, { id: 'a', name: 'again', icons: [], open: [] }] })
+  const repeated = parseDocument({ skin: {}, workspaces: [{ id: 'a', home: [], windows: [] }, { id: 'a', name: 'again', home: [], windows: [] }] })
   assert.deepEqual(repeated.doc!.workspaces.map((w) => w.name), [undefined]) // a workspace's id is one workspace's
 })
 
@@ -364,10 +367,29 @@ test('a new id is made where crypto.randomUUID is not, as on a page served over 
 })
 
 test("one skin value a reload would drop, under a key of any letters, is dropped alone: the workspaces stay", () => {
-  const value = { skin: { mode: 'dark', '--café': 3 }, workspaces: [{ id: 'w', icons: [], open: [] }] }
+  const value = { skin: { mode: 'dark', '--café': 3 }, workspaces: [{ id: 'w', home: [], windows: [] }] }
   const result = parseDocument(value)
   assert.ok(result.doc, JSON.stringify(result.dropped))
   assert.deepEqual(result.doc.workspaces.map((w) => w.id), ['w'])
   assert.equal(result.doc.skin.mode, 'dark')
   assert.equal(Object.hasOwn(result.doc.skin, '--café'), false)
+})
+
+test('a document from before Home and the dock held one kind of thing loads: its windows, and its cards on Home, without the icons and pins', () => {
+  const old = {
+    skin: { wallpaper: 'ink' },
+    pinned: ['notes'],
+    workspaces: [
+      {
+        id: 'w',
+        open: [{ ...win(1), mode: 'window' }, { id: 'c', item: { address: 'a' }, mode: 'card', minimised: false }],
+        closed: [{ ...win(2), mode: 'window' }],
+        icons: [{ id: 'i', item: { address: 'a' } }],
+      },
+    ],
+  }
+  assert.deepEqual(parseDocument(old), {
+    doc: { skin: { wallpaper: 'ink' }, workspaces: [{ id: 'w', windows: [win(1)], closed: [win(2)], home: [{ kind: 'card', id: 'c', item: { address: 'a' } }] }] },
+    dropped: [],
+  })
 })

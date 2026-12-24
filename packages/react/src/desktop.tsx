@@ -7,8 +7,10 @@ import { registerTools, type CallTool } from './tools.ts'
 import { Sidebar } from './sidebar.tsx'
 import { variantOf, sides, widthOf, type Side } from './sidebars.ts'
 import { watch } from './view.ts'
-import type { Action, Item, Open } from './core/index.ts'
+import type { Action, Card, Item, Open } from './core/index.ts'
 import { Overview, useOverviewWays } from './overview.tsx'
+import type { FolderProps, FolderTileProps } from './folder.tsx'
+import type { IconMenuProps } from './icon-menu.tsx'
 import { Home } from './home.tsx'
 import { Phone } from './phone.tsx'
 import { Row } from './row.tsx'
@@ -26,7 +28,8 @@ const roomOf = (entry?: Parameters<typeof widthOf>[0], dragged?: number) =>
 export type Rect = Pick<DOMRectReadOnly, 'x' | 'y' | 'width' | 'height'>
 
 export type RendererProps = {
-  open: Open
+  /** The window it draws; or the card, which has a `kind` and no window's state. */
+  open: Open | Card
   front: boolean
   dispatch(a: Action): void
   onNewWindow?(item?: Item): void
@@ -51,6 +54,13 @@ export function Desktop(given: {
   status?: ReactNode
   /** What the Control Center holds: the library's `ControlPanel` when not given; null, no Control Center. */
   controlCenter?: ReactNode
+  /** What an open folder holds: the library's `FolderPanel` when not given; null, no folders: none is made, and one saved
+   * is drawn as its icons. */
+  folder?: ComponentType<FolderProps> | null
+  /** What a closed folder is drawn as: the library's `FolderTile` when not given. */
+  folderTile?: ComponentType<FolderTileProps>
+  /** What the menu of an icon or a folder holds: the library's `IconMenu` when not given. */
+  iconMenu?: ComponentType<IconMenuProps>
   /** The desktop's name, shown where nothing is in front. */
   name?: string
   /** What the bar calls the front where nothing is in front and the name already stands beside the mark; "Desktop" when not given. */
@@ -119,6 +129,7 @@ export function Desktop(given: {
         ownShells: p.ownShells !== false,
         themes: () => now.current.themes ?? [],
         wallpapers: () => now.current.wallpapers,
+        folders: () => now.current.folder !== null,
         call: (entry, args) => now.current.call?.(entry, args),
       },
       registration.signal,

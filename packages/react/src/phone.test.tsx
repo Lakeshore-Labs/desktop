@@ -36,16 +36,15 @@ test('an app open on a phone reloads, and opens in a new tab, the page it last s
   const open: Open = {
     id: 'window:1',
     item: { address: books },
-    mode: 'window',
     minimised: false,
     box: { x: 0, y: 0, w: 400, h: 600 },
   }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [open] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [open] }] } })
   store.getState().setListed(listed)
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -61,13 +60,13 @@ test('an app open on a phone reloads, and opens in a new tab, the page it last s
 })
 
 test("an app's window stays full screen on a phone when it goes to an address outside the app's scope", () => {
-  const open: Open = { id: 'window:1', entry: 'books', item: { address: books }, mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', icons: [], open: [open] }] } })
+  const open: Open = { id: 'window:1', entry: 'books', item: { address: books }, minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w2', home: [], windows: [open] }] } })
   store.getState().setListed(listed)
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -80,13 +79,13 @@ test("an app's window stays full screen on a phone when it goes to an address ou
 })
 
 test("the phone draws no window of an entry the host does not list, though it is the one full screen; a link it does", () => {
-  const hidden: Open = { id: 'window:1', item: { address: `${books}x` }, entry: 'hidden', mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const link: Open = { id: 'window:2', item: { address: 'https://link.example/' }, mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', icons: [], open: [hidden, link] }] } })
+  const hidden: Open = { id: 'window:1', item: { address: `${books}x` }, entry: 'hidden', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
+  const link: Open = { id: 'window:2', item: { address: 'https://link.example/' }, minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w3', home: [], windows: [hidden, link] }] } })
   const draw = (list: typeof listed) => (
     act(() => store.getState().setListed(list)),
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -108,15 +107,15 @@ test("the phone draws no window of an entry the host does not list, though it is
 
 test("a window's late call, once its app is no longer listed, is refused and brings no other app full screen", () => {
   const box = { x: 0, y: 0, w: 400, h: 600 }
-  const notes: Open = { id: 'n', item: { address: `${books}notes` }, entry: 'notes', mode: 'window', minimised: false, box }
-  const other: Open = { id: 'o', item: { address: `${books}other` }, entry: 'books', mode: 'window', minimised: false, box }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w4', icons: [], open: [other, notes] }] } })
+  const notes: Open = { id: 'n', item: { address: `${books}notes` }, entry: 'notes', minimised: false, box }
+  const other: Open = { id: 'o', item: { address: `${books}other` }, entry: 'books', minimised: false, box }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w4', home: [], windows: [other, notes] }] } })
   const entries = [...listed, { id: 'notes', name: 'Notes', address: `${books}notes`, multiple: true }]
   store.getState().setListed(entries)
   store.getState().setFull({ windowId: 'n', workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -125,18 +124,18 @@ test("a window's late call, once its app is no longer listed, is refused and bri
   )
   const late = told.dispatch
   act(() => store.getState().setListed(listed))
-  act(() => late({ type: 'open', item: { address: `${books}notes/2` }, entry: 'notes', newWindow: true, mode: 'window', viewport: { w: 400, h: 600 } }))
+  act(() => late({ type: 'open', item: { address: `${books}notes/2` }, entry: 'notes', newWindow: true, viewport: { w: 400, h: 600 } }))
   expect(store.getState().full?.windowId).not.toBe('o')
-  expect(store.getState().doc.workspaces[0].open.map((o) => o.id)).toEqual(['o', 'n'])
+  expect(store.getState().doc.workspaces[0].windows.map((o) => o.id)).toEqual(['o', 'n'])
 })
 
 test("a window full screen whose app the host stops listing leaves the screen, its content no longer drawn", () => {
-  const open: Open = { id: 'window:1', item: { address: books }, entry: 'books', mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w5', icons: [], open: [open] }] }, entries: listed })
+  const open: Open = { id: 'window:1', item: { address: books }, entry: 'books', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w5', home: [], windows: [open] }] }, entries: listed })
   store.getState().setFull({ windowId: open.id, workspace: store.getState().doc.workspaces[0].id })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone />
         </div>
@@ -153,10 +152,10 @@ test("the host's status slot is drawn on a phone, beside the pages' controls", (
     observe() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] } })
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
-      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {} }}>
         <div data-desktop>
           <Phone status={<button type="button">Account</button>} />
         </div>

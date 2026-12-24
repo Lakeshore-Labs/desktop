@@ -131,12 +131,12 @@ const store = createDesktopStore({
   document: storage.load(),
   fallback: {
     skin: { wallpaper: 'dawn' },
-    pinned: listed.map((l) => l.id),
+    dock: listed.map((l) => ({ kind: 'icon', id: `dock-${l.id}`, entry: l.id })),
     workspaces: [
       {
         id: '1',
-        open: [],
-        icons: listed.map((l) => ({ id: newId(), item: { address: l.address }, entry: l.id })), // newId: crypto.randomUUID is HTTPS-only
+        windows: [],
+        home: listed.map((l) => ({ kind: 'icon', id: newId(), entry: l.id })), // newId: crypto.randomUUID is HTTPS-only
       },
     ],
   },

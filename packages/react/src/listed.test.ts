@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, listedItem, nameOf, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -103,7 +103,7 @@ test("an icon of an app's own address brings its window forward; an icon of one 
   ]
   const viewport = { w: 1000, h: 800 }
   const file = (name: string) => ({ address: `files:/Home/Desktop/${name}` })
-  const open = { type: 'open', mode: 'window', viewport } as const
+  const open = { type: 'open', viewport } as const
   const home = { address: 'files:/Home' }
   assert.deepEqual(iconOpen(listed, [], { item: home }, viewport), { ...open, item: home, entry: 'files:Home', activate: true })
   assert.deepEqual(
@@ -111,7 +111,7 @@ test("an icon of an app's own address brings its window forward; an icon of one 
     { ...open, item: file('a.md'), entry: 'files:Home', newWindow: true },
     'an item of an app with several windows opens in a window of its own',
   )
-  const showingA: Open = { id: 'window:1', item: file('a.md'), entry: 'files:Home', mode: 'window', minimised: false }
+  const showingA: Open = { id: 'window:1', item: file('a.md'), entry: 'files:Home', minimised: false }
   assert.deepEqual(
     iconOpen(listed, [showingA], { item: file('a.md') }, viewport),
     { type: 'focus', id: 'window:1' },
@@ -136,16 +136,16 @@ test("an icon's click, through the workspace: each file its own window, and an o
   const listed: Entry[] = [{ id: 'files:Home', name: 'Home', address: 'files:/Home', scope: 'files:/Home/', multiple: true }]
   const viewport = { w: 1000, h: 800 }
   const file = (name: string) => ({ address: `files:/Home/Desktop/${name}` })
-  const click = (ws: ReturnType<typeof emptyWorkspace>, name: string) => reduce(ws, iconOpen(listed, ws.open, { item: file(name) }, viewport))
+  const click = (ws: ReturnType<typeof emptyWorkspace>, name: string) => reduce(ws, iconOpen(listed, ws.windows, { item: file(name) }, viewport))
   let ws = click(click(emptyWorkspace('w0'), 'a.md'), 'b.md')
-  assert.deepEqual(ws.open.map((o) => o.item.address), [file('a.md').address, file('b.md').address])
-  const a = ws.open[0].id
+  assert.deepEqual(ws.windows.map((o) => o.item.address), [file('a.md').address, file('b.md').address])
+  const a = ws.windows[0].id
   ws = reduce(ws, { type: 'minimise', id: a })
   ws = click(ws, 'a.md')
-  assert.equal(ws.open.length, 2, 'not opened again')
-  const shown = ws.open.find((o) => o.id === a)
+  assert.equal(ws.windows.length, 2, 'not opened again')
+  const shown = ws.windows.find((o) => o.id === a)
   assert.equal(shown?.minimised, false, 'its window is back')
-  assert.equal(ws.open.at(-1)?.id, a, 'and in front')
+  assert.equal(ws.windows.at(-1)?.id, a, 'and in front')
 })
 
 test("an icon that keeps its entry opens as that entry, though another listed one's narrower scope holds its address", () => {
@@ -164,9 +164,28 @@ test("an icon of one entry brings forward a window of that entry at its address,
   const docs = { id: 'docs', name: 'Docs', address: 'https://x.example/docs/' }
   const item = { address: 'https://x.example/docs/a' }
   const box = { x: 0, y: 0, w: 400, h: 300 }
-  const docsWindow = { id: 'window:1', item, entry: 'docs', mode: 'window' as const, minimised: false, box }
+  const docsWindow = { id: 'window:1', item, entry: 'docs', minimised: false, box }
   const opened = iconOpen([site, docs], [docsWindow], { item, entry: 'site' }, { w: 800, h: 600 })
   assert.equal(opened.type, 'open')
   const siteWindow = { ...docsWindow, id: 'window:2', entry: 'site' }
   assert.deepEqual(iconOpen([site, docs], [docsWindow, siteWindow], { item, entry: 'site' }, { w: 800, h: 600 }), { type: 'focus', id: 'window:2' })
+})
+
+test("an icon of an entry alone opens at the entry's address as it is now; one with an item at the item's", () => {
+  const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/new' }
+  assert.deepEqual(ofIcon([notes], { entry: 'notes' }), { entry: 'notes', item: { address: 'https://notes.example/new' } })
+  assert.deepEqual(ofIcon([notes], { item: { address: 'files:/a' } }), { item: { address: 'files:/a' } })
+  assert.equal(ofIcon([], { entry: 'notes' }), undefined)
+  assert.deepEqual([{ entry: 'notes' }, { entry: 'notes', item: { address: 'x' } }, { item: { address: 'x' } }].map((i) => isApp([notes], i)), [true, false, false])
+})
+
+test("an app's icon is one icon however it is written: by its entry alone, or with its entry's own address", () => {
+  const listed: Entry[] = [{ id: 'notes', name: 'Notes', address: 'desktop:notes' }]
+  const app = { kind: 'icon' as const, entry: 'notes' },
+    written = { ...app, id: 'i', item: { address: 'desktop:notes' } },
+    file = { ...app, id: 'f', item: { address: 'desktop:notes/plan' } }
+  assert.equal(isIcon(listed, written, app), true)
+  assert.equal(isIcon(listed, { ...app, id: 'j' }, written), true)
+  assert.equal(isIcon(listed, file, app), false)
+  assert.equal(isIcon(listed, file, { ...app, item: file.item }), true)
 })

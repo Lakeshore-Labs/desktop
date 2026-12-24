@@ -6,6 +6,9 @@ import { onView, view } from './view.ts'
 import type { Theme } from './theme.ts'
 import { wallpaperNamed, type Wallpaper } from './wallpaper.ts'
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from 'react'
+import type { ComponentType } from 'react'
+import type { FolderProps, FolderTileProps } from './folder.tsx'
+import type { IconMenuProps } from './icon-menu.tsx'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import {
   parseDocument,
@@ -22,9 +25,11 @@ import {
   type Workspace,
   visibleWorkspace,
   newId,
+  normalize,
 } from './core/index.ts'
-import { moveToWorkspace, pin, unpin, visibleOf } from './core/index.ts'
+import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
+import { findThing, standsIn, reduceHome, type HomeAction } from './core/home.ts'
 import { listedItem } from './listed.ts'
 import { shallow as shallowEqual } from 'zustand/shallow'
 import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
@@ -78,16 +83,16 @@ export type DesktopStore = StoreApi<{
    * none where it would not be done or would change nothing. What a gesture draws while it lasts; let go, it dispatches
    * the same action, which is worked out again on the workspace as it is then. */
   preview(key: string, a: Action): Workspace | undefined
-  /** A window, a card or an icon moved, by its id where it is shown, from the workspace of one key to that of another
+  /** The one way Home and the dock change: icons and cards added, moved between any two of them, placed and removed, as
+   * `reduceHome` says. A workspace is named by its key (`next`, a new one past the last). Answers the id of what it acted
+   * on and the workspace it is in, none for the dock; or nothing where it was not applied. */
+  home(action: HomeAction): { id: string; workspace?: string } | undefined
+  /** A window or a card moved, by its id where it is shown, from the workspace of one key to that of another
    * (`next`: a new one past the last), wherever they are when it comes. */
-  moveToWorkspace(from: string, to: string, what: { id: string } | { icon: string }): Done | undefined
+  moveToWorkspace(from: string, to: string, what: { id: string }): Done | undefined
   /** The escape hatch for a change to the whole document that no action names (a workspace added, closed or moved, a
    * shell of the user's own): `f` gives the next document, kept only whole, as every change is. */
   setDocument(f: (d: Document) => Document): void
-  /** The dock's pins: the entry `id` pinned before the pin `before`, else last (`pin` in core/workspaces.ts); or unpinned.
-   * Whether it changed the dock. */
-  pin(id: string, before?: string): boolean
-  unpin(id: string): boolean
   /** A sidebar opened again, or closed for now, as its button in the bar does; its app is kept. */
   setSidebarOpen(side: Side, open: boolean): void
   setNarrow(narrow: boolean): void
@@ -106,7 +111,7 @@ export type DesktopStore = StoreApi<{
 }>
 
 export const windowAt = (s: { doc: Document }, workspace: string, id: string) =>
-  s.doc.workspaces.find((w) => w.id === workspace)?.open.find((o) => o.id === id)
+  s.doc.workspaces.find((w) => w.id === workspace)?.windows.find((o) => o.id === id)
 
 type Pages = Pick<ReturnType<DesktopStore['getState']>, 'doc' | 'next'>
 /** The key of the workspace on page `n`: its id; `next` past the last. */
@@ -154,10 +159,10 @@ const sameEntry = (a: Entry, b: Entry) => {
 
 // Whether a window, card or icon of the document, open, closed or kept, has the id.
 const taken = (doc: Document, id: string) =>
+  !!findThing(doc, id) ||
   doc.workspaces.some(
     (w) =>
-      w.icons.some((i) => i.id === id) ||
-      [...w.open, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
+      [...w.windows, ...(w.closed ?? []), ...(w.previous ?? [])].some((o) => o.id === id),
   )
 
 /** A store over `document`, as it was kept somewhere; over `fallback` when there is none or it cannot be loaded. The
@@ -185,8 +190,8 @@ export function createDesktopStore({
     next: doc.workspaces.some((w) => w.id === next.id) ? emptyWorkspace(newId()) : next,
   })
   // The action as the store takes it: a copy of what was given, as JSON keeps it, so a caller changing its objects
-  // afterwards changes nothing saved and what is saved means after a reload what it meant before; what is opened or given
-  // an icon is its entry's unless the caller says as which, and each new window, card and icon has an id of its own,
+  // afterwards changes nothing saved and what is saved means after a reload what it meant before; what is opened
+  // is its entry's unless the caller says as which, and each new window has an id of its own,
   // unique in the document (one the caller gives that the document has already, anywhere, makes nothing).
   const filled = (given: Action): Action | undefined => {
     let a: Action
@@ -195,7 +200,7 @@ export function createDesktopStore({
     } catch {
       return // what JSON cannot keep (a cycle, a bigint) is no action
     }
-    if (a.type !== 'open' && a.type !== 'addIcon') return a
+    if (a.type !== 'open') return a
     if (a.id !== undefined && taken(store.getState().doc, a.id)) return
     return { ...a, entry: a.entry ?? store.getState().capture(a.item), id: a.id ?? newId() }
   }
@@ -203,7 +208,7 @@ export function createDesktopStore({
   // no sidebar is drawn (a phone), it opens as a window.
   const sidebarOf = (a: Action): (typeof sides)[number] | undefined => {
     const { sidebars, capture, listed, narrow }: ReturnType<DesktopStore['getState']> = store.getState()
-    if (a.type !== 'open' || a.mode !== 'window' || a.newWindow || !a.entry || narrow || listed.find((l) => l.id === a.entry)?.multiple) return
+    if (a.type !== 'open' || a.newWindow || !a.entry || narrow || listed.find((l) => l.id === a.entry)?.multiple) return
     return sides.find((s) => sidebars[s] && capture(sidebars[s].item) === a.entry)
   }
   // What the action does to the workspace at `n` (past the last, the one kept ready), worked out once by `evaluate` and
@@ -279,12 +284,47 @@ export function createDesktopStore({
       }
       const e = evaluated(n, a)
       if (!e) return
-      // Nothing changed: an answer only where it chose one there, a window or card opened or focused that was in front
+      // Nothing changed: an answer only where it chose one there, a window opened or focused that was in front
       // already; any other action that changed nothing did nothing.
       if (!e.d)
-        return (a.type === 'open' || a.type === 'focus') && e.ws.open.some((o) => o.id === e.id) ? { workspace: key, id: e.id } : undefined
+        return (a.type === 'open' || a.type === 'focus') && e.ws.windows.some((o) => o.id === e.id) ? { workspace: key, id: e.id } : undefined
       set(documented(e.d, get().next))
       return { workspace: e.next.id, id: e.id }
+    },
+    home(given) {
+      let a: HomeAction
+      try {
+        a = JSON.parse(JSON.stringify(given)) as HomeAction
+      } catch {
+        return
+      }
+      const { doc, next, capture, listed } = get()
+      if (a.type === 'group') {
+        if (a.folder !== undefined && taken(doc, a.folder)) return
+        a.folder ??= newId()
+      }
+      const thing = a.type === 'add' ? a.thing : a.type === 'group' && typeof a.icon !== 'string' ? a.icon : undefined
+      if (thing) {
+        if (thing.id !== undefined && taken(doc, thing.id)) return
+        thing.id ??= newId()
+        const owner = thing.item && thing.entry === undefined ? capture(thing.item) : undefined
+        if (owner !== undefined) thing.entry = owner
+        // The app's own address is the app itself: kept by its entry alone, so it follows the address the host gives it.
+        const entry = thing.kind === 'icon' && thing.item && !thing.item.name && !thing.item.icon && listed.find((l) => l.id === thing.entry)
+        if (entry && normalize(thing.item!.address) === normalize(entry.address)) delete thing.item
+      }
+      // On the page past the last, the workspace kept ready is made in the same change.
+      const to = 'to' in a && 'workspace' in a.to && a.to.workspace === next.id
+      if (to && doc.workspaces.length >= MAX_WORKSPACES) return
+      const base = to ? { ...doc, workspaces: [...doc.workspaces, next] } : doc,
+        done = reduceHome(base, a, (entry) => ids.has(entry))
+      if (!done) return
+      if (done.doc !== base) {
+        if (!roundTrips(done.doc)) return
+        set({ ...documented(done.doc, next), shown: kept(get().shown, doc, done.doc) })
+      }
+      const at = standsIn(done.doc, done.id)
+      return { id: done.id, ...(at && 'workspace' in at && { workspace: at.workspace }) }
     },
     preview(key, given) {
       const n = indexOf(key),
@@ -297,23 +337,12 @@ export function createDesktopStore({
       const from = indexOf(fromKey),
         to = indexOf(toKey),
         ws = get().visible.workspaces[from]
-      const shownThere = 'id' in what ? ws?.open.some((o) => o.id === what.id) : ws?.icons.some((i) => i.id === what.icon)
-      if (!shownThere || to < 0) return
+      if (!ws?.windows.some((o) => o.id === what.id) || to < 0) return
       const was = get().doc
       get().setDocument((d) => moveToWorkspace(d, from, to, what, get().next.id, ws?.arrangement))
       if (get().doc === was) return
       // Where it went: the workspace of the key given, made there past the last; it keeps its id there.
-      return { workspace: toKey, id: 'id' in what ? what.id : what.icon }
-    },
-    pin(id, before) {
-      const was = get().doc
-      get().setDocument((d) => pin(d, id, before, (entry) => ids.has(entry)))
-      return get().doc !== was
-    },
-    unpin(id) {
-      const was = get().doc
-      get().setDocument((d) => unpin(d, id, (entry) => ids.has(entry)))
-      return get().doc !== was
+      return { workspace: toKey, id: what.id }
     },
     setSidebarOpen(side, open) {
       if (get().sidebars[side]) get().setDocument((d) => withSidebarState(d, side, { ...d.sidebars?.[side], closed: !open }))
@@ -361,6 +390,9 @@ export const DesktopContext = createContext<
       brand?: ReactNode
       themes?: Theme[]
       wallpapers: Wallpaper[]
+      folder?: ComponentType<FolderProps> | null
+      folderTile?: ComponentType<FolderTileProps>
+      iconMenu?: ComponentType<IconMenuProps>
     }
   | undefined
 >(undefined)

@@ -178,11 +178,10 @@ export function Row() {
 function Page() {
   const { ws } = useWorkspace(),
     { shells, store } = useContext(DesktopContext)!,
-    narrow = useNarrow(),
-    setFull = useStore(store, (s) => s.setFull)
+    narrow = useNarrow()
   const shell = shellNamed(shells, useStore(store, (s) => s.doc.skin))
   const home = useContext(HomeContext)
-  const windows = ws.open.filter((o) => o.mode === 'window')
+  const windows = ws.windows
   // Arranged windows fill the area: the grid under them is kept and not drawn.
   useViewport()
   const insets = insetsFor(shell),
@@ -194,8 +193,8 @@ function Page() {
     columns.every((c) => c.rows.every((r) => windows.some((o) => o.id === r.window && !o.minimised)))
   return (
     <>
-      <Grid onOpen={narrow ? (o, workspace) => setFull({ workspace, windowId: o.id }) : undefined} covered={covered} />
-      {narrow && !ws.icons.length && !ws.open.some((o) => o.mode === 'card') && (
+      <Grid phone={narrow} covered={covered} />
+      {narrow && !ws.home.length && (
         <div className="phone-empty">
           <span aria-hidden className="phone-empty-mark">
             <svg viewBox="0 0 48 48" className="size-10 fill-none stroke-current stroke-[1.5]">

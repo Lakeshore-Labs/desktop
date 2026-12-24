@@ -1,7 +1,8 @@
 import { view } from './view.ts'
 import { Component, useCallback, useState, type ReactNode } from 'react'
 import { entryOf, nameOf } from './listed.ts'
-import { useDesktop } from './store.ts'
+import type { Action } from './core/index.ts'
+import { useDesktop, type DesktopStore } from './store.ts'
 import type { RendererProps } from './desktop.tsx'
 import { Button } from './ui/button.tsx'
 
@@ -24,6 +25,16 @@ class Contained extends Component<{ name: string; children: ReactNode }, { faile
   }
 }
 
+/** What a card's renderer asks, as Home's own action: its state, its page's address and its end. What is a window's alone
+ * (zoomed, minimised, in front) a card does not do; a new window of its app opens as any does. */
+export function cardDispatch(store: DesktopStore, key: string, a: Action): void {
+  const s = store.getState()
+  if (a.type === 'state') s.home({ type: 'card', id: a.id, state: a.state, title: a.title, detail: a.detail })
+  else if (a.type === 'navigated') s.home({ type: 'card', id: a.id, address: a.address })
+  else if (a.type === 'close') s.home({ type: 'remove', id: a.id })
+  else if (a.type === 'open') s.dispatch(key, a)
+}
+
 /** One content lifecycle for every renderer, in a desktop window or on a phone. */
 export function Content({ open, dispatch: given, ...rest }: Omit<RendererProps, 'onNewWindow' | 'onCloseWindow'>) {
   const { listed, renderers } = useDesktop()
@@ -31,8 +42,9 @@ export function Content({ open, dispatch: given, ...rest }: Omit<RendererProps, 
   // written `useEffect(() => dispatch(...))` would hand React that answer as its cleanup.
   const dispatch = useCallback((a: Parameters<typeof given>[0]) => void given(a), [given])
   // Loaded once it is first shown, and kept loaded while minimised, as a window's page is.
-  const [loaded, setLoaded] = useState(!open.minimised)
-  if (!loaded && !open.minimised) setLoaded(true)
+  const minimised = 'minimised' in open && open.minimised
+  const [loaded, setLoaded] = useState(!minimised)
+  if (!loaded && !minimised) setLoaded(true)
   const entry = entryOf(listed, open)
   // The entry's own renderer; else the address's scheme chooses one, as a browser chooses a protocol's handler.
   const scheme = URL.parse(open.item.address)?.protocol ?? ''
@@ -55,7 +67,6 @@ export function Content({ open, dispatch: given, ...rest }: Omit<RendererProps, 
                       item: item ?? { address: entry.address },
                       // The new window is this window's entry's, whatever its address.
                       entry: entry.id,
-                      mode: 'window',
                       newWindow: true,
                       viewport: { w: view.w, h: view.h },
                     })

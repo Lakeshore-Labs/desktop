@@ -17,7 +17,7 @@ test("a skin cannot set the desktop's own property: the sidebars' room", () => {
   } as unknown as typeof ResizeObserver
   const store = createDesktopStore({ fallback: {
     skin: { '--sidebar-left': '900px' },
-    workspaces: [{ id: 'w1', icons: [], open: [] }],
+    workspaces: [{ id: 'w1', home: [], windows: [] }],
   } })
   store.getState().setListed([])
   const { container } = render(<Desktop store={store} renderers={{}} shells={shells} />)
@@ -32,7 +32,7 @@ test("the wallpaper drawn is the host's one the skin names, else the host's firs
   } as unknown as typeof ResizeObserver
   const seal = { name: 'seal', title: 'Seal', background: 'navy' }
   const drawn = (wallpaper: string) => {
-    const store = createDesktopStore({ fallback: { skin: { wallpaper }, workspaces: [{ id: 'w2', icons: [], open: [] }] } })
+    const store = createDesktopStore({ fallback: { skin: { wallpaper }, workspaces: [{ id: 'w2', home: [], windows: [] }] } })
     const { container, unmount } = render(
       <Desktop store={store} renderers={{}} shells={shells} wallpapers={[seal, presets.find((w) => w.name === 'ink')!]} />,
     )
@@ -56,11 +56,11 @@ test('the desktop draws the icons of the entries it is given and every link, not
     workspaces: [
       {
         id: 'w3',
-        open: [],
-        icons: [
-          { id: 'i1', item: { address: 'https://notes.example/' }, entry: 'notes' },
-          { id: 'i2', item: { address: 'terminal' }, entry: 'terminal' },
-          { id: 'i3', item: { address: 'https://link.example/' } },
+        windows: [],
+        home: [
+          { kind: 'icon', id: 'i1', item: { address: 'https://notes.example/' }, entry: 'notes' },
+          { kind: 'icon', id: 'i2', item: { address: 'terminal' }, entry: 'terminal' },
+          { kind: 'icon', id: 'i3', item: { address: 'https://link.example/' } },
         ],
       },
     ],
@@ -77,8 +77,8 @@ test("a saved window of a listed entry is drawn where it was on the first render
     observe() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver
-  const open = { id: 'window:1', item: { address: 'notes' }, entry: 'notes', mode: 'window' as const, minimised: false, box: { x: 10, y: 10, w: 500, h: 400 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w4', icons: [], open: [open] }] } })
+  const open = { id: 'window:1', item: { address: 'notes' }, entry: 'notes', minimised: false, box: { x: 10, y: 10, w: 500, h: 400 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w4', home: [], windows: [open] }] } })
   const notes = { id: 'notes', name: 'Notes', address: 'notes', renderer: () => <p>notes</p> }
   entered.mockClear()
   // A desktop's size: happy-dom measures every element as nothing, which is a phone's.
@@ -96,8 +96,8 @@ test("an entry the host stops listing takes its windows with it in the same rend
     disconnect() {}
   } as unknown as typeof ResizeObserver
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1280, 800))
-  const open = { id: 'window:1', item: { address: 'x-notes:1' }, entry: 'notes', mode: 'window' as const, minimised: false, box: { x: 10, y: 10, w: 500, h: 400 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w5', icons: [], open: [open] }] } })
+  const open = { id: 'window:1', item: { address: 'x-notes:1' }, entry: 'notes', minimised: false, box: { x: 10, y: 10, w: 500, h: 400 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w5', home: [], windows: [open] }] } })
   const notes = { id: 'notes', name: 'Notes', address: 'x-notes:1', renderer: () => null }
   const byScheme = vi.fn(() => null)
   store.getState().setListed([notes])
@@ -107,7 +107,7 @@ test("an entry the host stops listing takes its windows with it in the same rend
   // Drawn going, its page left out, then gone.
   await vi.waitFor(() => expect(container.querySelector('[data-window-id="window:1"]')).toBeNull())
   expect(byScheme).not.toHaveBeenCalled()
-  expect(store.getState().doc.workspaces[0].open).toEqual([open])
+  expect(store.getState().doc.workspaces[0].windows).toEqual([open])
   vi.restoreAllMocks()
 })
 
@@ -115,10 +115,10 @@ test("removing a workspace asks first when the saved one holds anything: a hidde
   const { fireEvent, screen } = await import('@testing-library/react')
   const { Workspaces } = await import('./arrange.tsx')
   const { DesktopContext } = await import('./store.ts')
-  const hidden = { id: 'window:1', item: { address: 'terminal' }, entry: 'terminal', mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 500, h: 400 } }
+  const hidden = { id: 'window:1', item: { address: 'terminal' }, entry: 'terminal', minimised: false, box: { x: 0, y: 0, w: 500, h: 400 } }
   const store = createDesktopStore({ fallback: {
     skin: {},
-    workspaces: [{ id: 'w6', icons: [], open: [] }, { id: 'w7', icons: [], open: [hidden] }, { id: 'w8', icons: [], open: [], closed: [{ ...hidden, id: 'window:2', entry: undefined }] }],
+    workspaces: [{ id: 'w6', home: [], windows: [] }, { id: 'w7', home: [], windows: [hidden] }, { id: 'w8', home: [], windows: [], closed: [{ ...hidden, id: 'window:2', entry: undefined }] }],
   } })
   for (const n of [1, 2]) {
     act(() => store.getState().show(n))
@@ -142,7 +142,7 @@ test("an app's menu goes when the host stops listing the app, so nothing in it a
   } as unknown as typeof ResizeObserver
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1280, 800))
   const notes = { id: 'notes', name: 'Notes', address: 'https://notes.example/' }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w9', icons: [{ id: 'i1', item: { address: notes.address }, entry: 'notes' }], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w9', home: [{ kind: 'icon', id: 'i1', item: { address: notes.address }, entry: 'notes' }], windows: [] }] } })
   store.getState().setListed([notes])
   const { container } = render(<Desktop store={store} renderers={{}} shells={shells} />)
   const icon = container.querySelector<HTMLElement>('[data-app-icon="notes"]')!
@@ -167,7 +167,7 @@ test("another app in a sidebar is drawn afresh: the one before it stopping is no
   const Breaks = () => {
     throw new Error('broken')
   }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w10', icons: [], open: [] }] }, entries: [
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w10', home: [], windows: [] }] }, entries: [
     { id: 'chat', name: 'Assistant', address: 'desktop:chat', renderer: Breaks },
     { id: 'notes', name: 'Notes', address: 'desktop:notes', renderer: () => <p>notes</p> },
   ] })
@@ -190,9 +190,9 @@ test("a phone's icon opens as a desktop's does: the window showing its item, not
   } as unknown as typeof ResizeObserver
   const site = { id: 'site', name: 'Site', address: 'https://x.example/', multiple: true }
   const box = { x: 0, y: 0, w: 400, h: 600 }
-  const showing = { id: 'a', item: { address: 'https://x.example/a' }, entry: 'site', mode: 'window' as const, minimised: false, box }
-  const last = { id: 'b', item: { address: 'https://x.example/b' }, entry: 'site', mode: 'window' as const, minimised: false, box }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w11', icons: [{ id: 'i', item: { address: 'https://x.example/a', name: 'Page A' }, entry: 'site' }], open: [showing, last] }] }, entries: [site] })
+  const showing = { id: 'a', item: { address: 'https://x.example/a' }, entry: 'site', minimised: false, box }
+  const last = { id: 'b', item: { address: 'https://x.example/b' }, entry: 'site', minimised: false, box }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w11', home: [{ kind: 'icon', id: 'i', item: { address: 'https://x.example/a', name: 'Page A' }, entry: 'site' }], windows: [showing, last] }] }, entries: [site] })
   render(<Desktop store={store} renderers={{}} shells={shells} />)
   fireEvent.click(screen.getByRole('button', { name: 'Open Page A' }))
   expect(store.getState().full?.windowId).toBe('a')
@@ -210,7 +210,7 @@ test("what a sidebar's app saved is kept under that app's key: another at the sa
   const B = (p: { open: { state?: unknown }; dispatch(a: unknown): void }) => ((b = p.dispatch), seen.push(p.open.state), null)
   const address = 'desktop:pane'
   const a = { id: 'a', name: 'A', address, renderer: A }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] }, entries: [a] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] }, entries: [a] })
   const apps = () => store.getState().doc.sidebars?.right?.apps
   const { rerender } = render(<Desktop store={store} renderers={{}} shells={shells} sidebars={{ right: { address } }} />)
   act(() => late!({ type: 'state', id: 'sidebar:right', state: { draft: 'of A' }, title: 'A title' }))
@@ -242,8 +242,8 @@ test("a phone's full-screen window whose app the host stops listing is drawn by 
   } as unknown as typeof ResizeObserver
   const drawn: unknown[] = []
   const Notes = (p: { open: { entry?: string } }) => (drawn.push(p.open.entry), null)
-  const open = { id: 'n', item: { address: 'desktop:notes' }, entry: 'notes', mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [open] }] }, entries: [
+  const open = { id: 'n', item: { address: 'desktop:notes' }, entry: 'notes', minimised: false, box: { x: 0, y: 0, w: 400, h: 600 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [open] }] }, entries: [
     { id: 'notes', name: 'Notes', address: 'desktop:notes', renderer: Notes },
   ] })
   store.getState().setFull({ windowId: 'n', workspace: 'w' })
@@ -258,9 +258,9 @@ test("removing a workspace removes the one asked about, though another tab moved
   const { fireEvent, screen } = await import('@testing-library/react')
   const { Workspaces } = await import('./arrange.tsx')
   const { DesktopContext } = await import('./store.ts')
-  const draft = (id: string) => ({ id, item: { address: `https://${id}.example/` }, mode: 'window' as const, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
-  const a = { id: 'a', name: 'A', icons: [], open: [draft('x')] },
-    b = { id: 'b', name: 'B', icons: [], open: [draft('y')] }
+  const draft = (id: string) => ({ id, item: { address: `https://${id}.example/` }, minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } })
+  const a = { id: 'a', name: 'A', home: [], windows: [draft('x')] },
+    b = { id: 'b', name: 'B', home: [], windows: [draft('y')] }
   const store = createDesktopStore({ fallback: { skin: {}, workspaces: [a, b] } })
   render(
     <DesktopContext value={{ store, renderers: {}, shells, wallpapers: [] }}>
@@ -283,7 +283,7 @@ test("a sidebar is called by the app it shows now, though the one that saved a t
   const A = (p: { dispatch(a: unknown): void }) => ((save = p.dispatch), null)
   const a = { id: 'a', name: 'A', address: 'https://x.example/', renderer: A },
     b = { id: 'b', name: 'B', address: 'https://x.example/pane', renderer: () => null }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] }, entries: [a] })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] }, entries: [a] })
   render(<Desktop store={store} renderers={{}} shells={shells} sidebars={{ right: { address: b.address } }} />)
   act(() => save!({ type: 'state', id: 'sidebar:right', title: 'A title' }))
   expect(document.querySelector('[data-sidebar=right]')?.getAttribute('aria-label')).toBe('A title, in the right sidebar')
@@ -296,8 +296,8 @@ test('one shell draws the whole desktop, as one menu bar and one dock do across 
   const store = createDesktopStore({ fallback: {
     skin: { shell: 'island' },
     workspaces: [
-      { id: 'a', icons: [], open: [] },
-      { id: 'b', icons: [], open: [] },
+      { id: 'a', home: [], windows: [] },
+      { id: 'b', home: [], windows: [] },
     ],
   } })
   const { container } = render(<Desktop store={store} renderers={{}} shells={shells} />)
@@ -317,12 +317,12 @@ test("a window that comes from another tab is drawn as any window is, its page l
     disconnect() {}
   } as unknown as typeof ResizeObserver
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1280, 800))
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w9', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w9', home: [], windows: [] }] } })
   const page = vi.fn(() => <p>page</p>)
   store.getState().setListed([])
   const { container } = render(<Desktop store={store} renderers={{ 'https:': page }} shells={shells} />)
-  const open = { id: 'window:1', item: { address: 'https://example.com/' }, mode: 'window' as const, minimised: false, box: { x: 10, y: 10, w: 500, h: 400 } }
-  act(() => store.getState().replace({ skin: {}, workspaces: [{ id: 'w9', icons: [], open: [open] }] }))
+  const open = { id: 'window:1', item: { address: 'https://example.com/' }, minimised: false, box: { x: 10, y: 10, w: 500, h: 400 } }
+  act(() => store.getState().replace({ skin: {}, workspaces: [{ id: 'w9', home: [], windows: [open] }] }))
   expect(container.querySelector('[data-window-id="window:1"]')?.textContent).toContain('page')
   expect(container.querySelector('[data-window-id="window:1"] button')?.textContent ?? '').not.toMatch(/^Load/)
   vi.restoreAllMocks()
@@ -337,7 +337,7 @@ test("two sidebar apps of no listed entry are two apps: the second does not take
   let save: ((a: unknown) => void) | undefined
   const seen: unknown[] = []
   const R = (p: { open: { state?: unknown }; dispatch(a: unknown): void }) => ((save = p.dispatch), seen.push(p.open.state), null)
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] } })
   const { rerender } = render(<Desktop store={store} renderers={{ 'pane:': R }} shells={shells} sidebars={{ right: { address: 'pane:a' } }} />)
   act(() => save!({ type: 'state', id: 'sidebar:right', state: { draft: 'of A' } }))
   expect(seen.at(-1)).toEqual({ draft: 'of A' })
@@ -357,7 +357,7 @@ test("a listed app whose id reads as an unlisted app's address does not take tha
   const seen: unknown[] = []
   const R = (p: { dispatch(a: unknown): void }) => ((save = p.dispatch), null)
   const B = (p: { open: { state?: unknown } }) => (seen.push(p.open.state), null)
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] } })
   const { rerender } = render(<Desktop store={store} renderers={{ 'pane:': R }} shells={shells} sidebars={{ right: { address: 'pane:a' } }} />)
   act(() => save!({ type: 'state', id: 'sidebar:right', state: { draft: 'of A' }, title: 'A title' }))
   act(() => store.getState().setListed([{ id: 'address:pane:a', name: 'B', address: 'desktop:b', renderer: B }]))
@@ -376,7 +376,7 @@ test("another unlisted app in a sidebar, drawn by the same renderer, starts afre
   } as unknown as typeof ResizeObserver
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1280, 800))
   const R = () => <input aria-label="draft" />
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', icons: [], open: [] }] } })
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w', home: [], windows: [] }] } })
   const { rerender } = render(<Desktop store={store} renderers={{ 'pane:': R }} shells={shells} sidebars={{ right: { address: 'pane:a' } }} />)
   fireEvent.change(screen.getByLabelText('draft'), { target: { value: 'of A' } })
   rerender(<Desktop store={store} renderers={{ 'pane:': R }} shells={shells} sidebars={{ right: { address: 'pane:b' } }} />)
@@ -403,7 +403,7 @@ test("a renderer's effect may return what dispatch returns: dispatch returns not
   const store = createDesktopStore({
     fallback: {
       skin: {},
-      workspaces: [{ id: 'w1', icons: [], open: [{ id: 'f', item: { address: 'files:/' }, entry: 'files', mode: 'window', minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } }] }],
+      workspaces: [{ id: 'w1', home: [], windows: [{ id: 'f', item: { address: 'files:/' }, entry: 'files', minimised: false, box: { x: 0, y: 0, w: 400, h: 300 } }] }],
     },
     entries: [{ id: 'files', name: 'Files', address: 'files:/' }],
   })

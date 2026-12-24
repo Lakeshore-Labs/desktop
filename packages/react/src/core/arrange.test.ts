@@ -14,7 +14,6 @@ const win = (id: string, entry: string, more: Partial<Open> = {}): Open => ({
   id,
   entry,
   item: { address: `https://${entry}.example/` },
-  mode: 'window',
   minimised: false,
   box: { x: 60, y: 80, w: 600, h: 400 },
   ...more,
@@ -29,9 +28,9 @@ const counter = () => {
 const run = (ws: Workspace, a: Action, shown = listed) => evaluate(ws, shown, a, counter())?.ws ?? ws
 const order = (ws: Workspace) => ws.order
 // A workspace of these windows, tiled in the order given.
-const tiles = (open: Open[]): Workspace => ({ ...emptyWorkspace('w'), open, order: open.map((o) => o.id) })
+const tiles = (open: Open[]): Workspace => ({ ...emptyWorkspace('w'), windows: open, order: open.map((o) => o.id) })
 const windowsOf = (cs?: WindowColumn[]) => cs?.map((c) => c.rows.map((r) => r.window))
-const of = (ws: Workspace, id: string) => ws.open.find((o) => o.id === id)!
+const of = (ws: Workspace, id: string) => ws.windows.find((o) => o.id === id)!
 
 test('join puts a window into the automatic order before another, out of floating and zoom, as one change', () => {
   const ws = tiles([win('a', 'notes', { floating: true }), win('h', 'terminal'), win('m', 'notes', { minimised: true }), win('b', 'notes')])
@@ -68,7 +67,7 @@ test("place puts a window in a place by its id, or a new place beside it; a hidd
   const into = run(ws, { type: 'place', id: 'f', at: 'pe', geometry: chosen })
   // Written without the hidden window, as one closed.
   assert.deepEqual(windowsOf(into.arrangement), [['l'], [undefined], ['f']])
-  assert.equal(into.open.at(-1)!.id, 'f')
+  assert.equal(into.windows.at(-1)!.id, 'f')
   assert.equal(of(into, 'h').zoomed, true)
   // Exchanged with a shown window.
   assert.deepEqual(windowsOf(run(into, { type: 'place', id: 'l', at: 'pe', geometry: chosen }).arrangement), [['f'], [undefined], ['l']])
@@ -101,7 +100,7 @@ test('a preset fills its places with the windows shown; a hidden window, not nam
   const two = run(ws, { type: 'preset', layout: 'halves', id: 'f', col: 1, row: 0, geometry: chosen })
   assert.deepEqual(windowsOf(two.arrangement), [['l'], ['f']])
   assert.equal(of(two, 'h').zoomed, true)
-  assert.equal(two.open.at(-1)!.id, 'f')
+  assert.equal(two.windows.at(-1)!.id, 'f')
   assert.equal(evaluate(ws, listed, { type: 'preset', layout: 'halves', id: 'h', col: 0, row: 0, geometry: chosen }, counter()), undefined)
   assert.equal(evaluate(two, listed, { type: 'preset', layout: 'halves', id: 'f', col: 1, row: 0, geometry: chosen }, counter()), undefined, 'the same layout again changes nothing drawn')
   assert.equal(run(two, { type: 'release' }).arrangement, undefined)
@@ -127,7 +126,7 @@ test("resize moves the line on a window's edge in the saved arrangement, its wei
 })
 test('a line held by the least sizes, as on a short screen, moved any way changes nothing: no weight is made again from pixels', () => {
   const rows = tiles(['a', 'b', 'c', 'd'].map((id) => win(id, 'notes')))
-  const squeezed = { ...rows, open: rows.open.map((o, i) => (i === 3 ? { ...o, weight: { h: 1.35 } } : i === 2 ? { ...o, weight: { h: 0.65 } } : o)) }
+  const squeezed = { ...rows, windows: rows.windows.map((o, i) => (i === 3 ? { ...o, weight: { h: 1.35 } } : i === 2 ? { ...o, weight: { h: 0.65 } } : o)) }
   const short = { ...automatic, area: { ...area, height: 245 } }
   for (const by of [0, 16, -16])
     assert.equal(evaluate(squeezed, all, { type: 'resize', id: 'c', edge: 's', by, geometry: short }, counter()), undefined, `${by}`)

@@ -20,7 +20,7 @@ import {
 } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { Client } from '@modelcontextprotocol/client'
 import { Validator } from '@cfworker/json-schema'
-import { normalize, type Action, type Open } from '../core/index.ts'
+import { normalize, type Action } from '../core/index.ts'
 import type { Entry } from '../listed.ts'
 import type { CallTool } from '../tools.ts'
 import { view as desktop } from '../view.ts'
@@ -404,14 +404,18 @@ function Mcp({ view, sandbox, open, dispatch, onCloseWindow }: RendererProps & {
   const el = useRef<HTMLIFrameElement>(null),
     connection = useRef<ReturnType<typeof host>>(undefined)
   // The window as it is now, read when the view asks.
-  const win = useRef<{ open: Open; dispatch(a: Action): void; close?(): void }>({ open, dispatch })
+  const win = useRef<{ open: RendererProps['open']; dispatch(a: Action): void; close?(): void }>({ open, dispatch })
   Object.assign(win.current, { open, dispatch, close: onCloseWindow })
   const display = useRef<Display>({
     arguments: () => win.current.open.state?.arguments as Record<string, unknown> | undefined,
     result: () => win.current.open.state?.result,
     keep: (result) =>
       win.current.dispatch({ type: 'state', id: win.current.open.id, state: { ...win.current.open.state, result } }),
-    mode: () => (win.current.open.zoomed ? 'fullscreen' : win.current.open.pip ? 'pip' : 'inline'),
+    // A card is drawn in its place on Home, whatever the view asks.
+    mode() {
+      const { open } = win.current
+      return 'kind' in open ? 'inline' : open.zoomed ? 'fullscreen' : open.pip ? 'pip' : 'inline'
+    },
     request(mode) {
       const { open, dispatch } = win.current
       dispatch({ type: 'zoom', id: open.id, zoomed: mode === 'fullscreen' })
@@ -447,7 +451,8 @@ function Mcp({ view, sandbox, open, dispatch, onCloseWindow }: RendererProps & {
     }
   }, [view, page?.href])
   // The view is told its display mode again when the window is zoomed, put in the corner or put back.
-  useEffect(() => void connection.current?.present(), [open.zoomed, open.pip])
+  const { zoomed, pip } = 'kind' in open ? {} : open
+  useEffect(() => void connection.current?.present(), [zoomed, pip])
   // And its arguments and result again when the window's change.
   const told = JSON.stringify([open.state?.arguments ?? null, open.state?.result ?? null])
   useEffect(() => connection.current?.tell(), [told])

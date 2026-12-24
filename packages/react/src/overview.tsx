@@ -66,7 +66,7 @@ export function tilesOf(ws: Workspace, shell: Shell, count: number): Map<string,
     width: view.w - insets.left - 64,
     height: bottom - top,
   }
-  const windows = ws.open.filter((o) => o.mode === 'window').map((o) => ({ o, box: boxOf(ws, shell, o) }))
+  const windows = ws.windows.map((o) => ({ o, box: boxOf(ws, shell, o) }))
   const third = (b: Box) => Math.round((b.y + b.h / 2) / (view.h / 3))
   const order = [
     ...windows
@@ -202,7 +202,7 @@ export function Overview({ n }: { n: number }) {
   const on = useStore(store, (s) => s.overview)
   const workspaces = useStore(store, (s) => (s.overview ? s.visible.workspaces : none))
   useViewport()
-  const ws = workspaces[n] ?? { id: '', open: [], icons: [] }
+  const ws = workspaces[n] ?? { id: '', windows: [], home: [] }
   const shell = shellNamed(shells, useStore(store, (s) => s.doc.skin))
   const box = useRef<HTMLDivElement>(null)
   // The workspace a drag is over, by its key: what is lit is what a release delivers to.
@@ -216,7 +216,7 @@ export function Overview({ n }: { n: number }) {
     store.getState().dispatch(keyAt(store.getState(), n), { type: 'focus', id: o.id })
     turnOverview(store, false)
   }
-  const front = ws.open.findLast((o) => o.mode === 'window' && !o.minimised)
+  const front = ws.windows.findLast((o) => !o.minimised)
 
   // Pressed and dragged: the window follows the pointer at its place's scale, held over the others, the
   // workspace under it marked; let go on another, it shrinks into its picture and moves there; anywhere
@@ -256,7 +256,7 @@ export function Overview({ n }: { n: number }) {
       exitOverview(el, at.box, r).then(() => {
         store.getState().moveToWorkspace(fromKey, toKey, { id: o.id })
         const s = store.getState()
-        if (s.visible.workspaces[pageOf(s, fromKey)]?.open.some((x) => x.id === o.id)) enterOverview(el, at.box, at.tile)
+        if (s.visible.workspaces[pageOf(s, fromKey)]?.windows.some((x) => x.id === o.id)) enterOverview(el, at.box, at.tile)
       })
     }
     follow(e.currentTarget, id, signal, {
@@ -351,8 +351,8 @@ export function Overview({ n }: { n: number }) {
                 className={`absolute left-0 top-0 ${picture.className}`}
                 style={{ ...picture.style, width: view.w, height: view.h, transform: `scale(${scale})`, transformOrigin: '0 0' }}
               >
-                {w.open
-                  .filter((o) => o.mode === 'window' && !o.minimised)
+                {w.windows
+                  .filter((o) => !o.minimised)
                   .map((o) => {
                     const at = boxOf(w, shell, o),
                       entry = entryOf(listed, o),
@@ -378,7 +378,7 @@ export function Overview({ n }: { n: number }) {
           )
         })}
         {[...tiles].map(([id, at]) => {
-          const o = ws.open.find((o) => o.id === id)!,
+          const o = ws.windows.find((o) => o.id === id)!,
             name = o.title || nameOf(listed, o),
             t = at.tile
           return (

@@ -171,7 +171,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
     listed = useStore(store, (s) => s.listed)
   const { n, key: pageKey } = useContext(WorkspaceContext)!
   const ws = useStore(store, (s) => s.visible.workspaces[n])
-  const open = ws?.open.find((o) => o.id === given.id) ?? given
+  const open = ws?.windows.find((o) => o.id === given.id) ?? given
   const isFront = !!ws && front(ws)?.id === given.id
   const shown = useStore(store, (s) => s.shown === n),
     editing = useStore(store, (s) => s.editing)
@@ -180,7 +180,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
   const automatic = shell.layout.arrange === 'columns'
   // Its place from the back among the page's windows alone, an arrangement's floating ones over the
   // rest, counted densely so no two tie under the front window's.
-  const all = ws?.open.filter((o) => o.mode === 'window') ?? [],
+  const all = ws?.windows ?? [],
     lifted = (o: Open) => (ws?.arrangement ? !placeOf(ws.arrangement, { window: o.id }) : automatic && (!!o.floating || !!o.pip))
   const depth = [...all.filter((o) => !lifted(o)), ...all.filter(lifted)].findIndex((o) => o.id === given.id) + 1
   useViewport()
@@ -203,9 +203,9 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
   // pointer; else as its workspace is.
   const previewing = useStore(store, (s) => (s.previewing?.key === pageKey ? s.previewing : undefined))
   const drawnWs = previewing && previewing.held !== given.id ? previewing.workspace : ws,
-    box = windowBox(drawnWs, drawnWs?.open.find((o) => o.id === open.id) ?? open, area, gap, automatic)
+    box = windowBox(drawnWs, drawnWs?.windows.find((o) => o.id === open.id) ?? open, area, gap, automatic)
   // Where the one held would land: its box in the preview, outlined under it.
-  const landing = previewing?.held === given.id && previewing.workspace.open.find((o) => o.id === open.id)
+  const landing = previewing?.held === given.id && previewing.workspace.windows.find((o) => o.id === open.id)
   const outlined = landing ? windowBox(previewing.workspace, landing, area, gap, automatic) : undefined
   const drawn = useRef(box)
   useLayoutEffect(() => {
@@ -217,7 +217,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
   const where = mine && cs ? { col: mine.col, row: mine.row, cols: cs.length, rows: cs[mine.col].rows.length } : undefined,
     slot = open.zoomed ? undefined : where
   // Whether the place before it, across or above, is empty as drawn: its line there is this window's to draw.
-  const visible = (id?: string) => !!ws?.open.some((o) => o.id === id && !o.minimised)
+  const visible = (id?: string) => !!ws?.windows.some((o) => o.id === id && !o.minimised)
   const vacantBefore =
     cs && slot && chosen
       ? (slot.col > 0 && !cs[slot.col - 1].rows.some((r) => visible(r.window)) ? 1 : 0) |
@@ -326,7 +326,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
     const t = e.target as HTMLElement | null
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
     if (e.altKey && !e.ctrlKey && e.code === 'Backquote') {
-      const back = ownWorkspace()?.open.find((o) => o.mode === 'window' && !o.minimised && o.id !== open.id)
+      const back = ownWorkspace()?.windows.find((o) => !o.minimised && o.id !== open.id)
       if (!back) return
       e.preventDefault()
       return dispatch({ type: 'focus', id: back.id })
@@ -425,7 +425,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
       // At the top, away from its corners, the zoom, whatever lies under the pointer, as the top edge maximises on
       // Windows and GNOME; it is checked first.
       const zoom = (): Action | null =>
-        w.open.find((o) => o.id === open.id)?.zoomed ? null : { type: 'zoom', id: open.id, zoomed: true }
+        w.windows.find((o) => o.id === open.id)?.zoomed ? null : { type: 'zoom', id: open.id, zoomed: true }
       if (near === 'top' && !corner) return zoom()
       if ((w.arrangement && (placed || side || shift)) || (!w.arrangement && (!g.automatic || corner))) {
         const t = dropTarget(w, open.id, g.area, g.gap, x, y)
@@ -540,7 +540,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
     const line = () => {
       const g = geometryNow(),
         w = ownWorkspace(),
-        o = w?.open.find((x) => x.id === open.id)
+        o = w?.windows.find((x) => x.id === open.id)
       if (!w || !o) return NaN
       const b = windowBox(w, o, g.area, g.gap, g.automatic)
       return edge === 'e' ? b.x + b.w + g.gap / 2 : edge === 'w' ? b.x - g.gap / 2 : edge === 's' ? b.y + b.h + g.gap / 2 : b.y - g.gap / 2
@@ -579,7 +579,7 @@ export const Window = memo(function Window({ open: given }: { open: Open }) {
     // takes the focus from the inert page only at its next rendering, too late for a key pressed before it.
     if (!shown) return setKeys(undefined)
     // The window's own box as each press leaves it (not the one fitted on screen): the next press steps from it.
-    let at = ownWorkspace()?.open.find((o) => o.id === open.id)?.box ?? box,
+    let at = ownWorkspace()?.windows.find((o) => o.id === open.id)?.box ?? box,
       command: Action | undefined
     const end = (keep: boolean) => {
       setKeys(undefined)

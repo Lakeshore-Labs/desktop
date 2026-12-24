@@ -77,7 +77,8 @@
       "additionalProperties": false,
       "properties": {
         "launcher": { "type": "string", "minLength": 1, "description": "The launcher's button's name; Launcher in the dock, Apps in the bar when left out." },
-        "search": { "type": "string", "minLength": 1, "description": "The launcher's search field's placeholder; Search when left out." }
+        "search": { "type": "string", "minLength": 1, "description": "The launcher's search field's placeholder; Search when left out." },
+        "folder": { "type": "string", "minLength": 1, "description": "A new folder's name; Folder when left out." }
       }
     },
     "suggests": {

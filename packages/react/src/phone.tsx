@@ -6,12 +6,13 @@ import { Activity, useContext, useEffect, useLayoutEffect, useRef, useState, typ
 import { useStore } from 'zustand'
 import { Button } from './ui/button.tsx'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog.tsx'
-import type { Action, Item, Open } from './core/index.ts'
+import type { Action, Of, Open } from './core/index.ts'
 import { Tile } from './tile.tsx'
-import { nameOf } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
+import { drawnThings, FolderFace } from './folder.tsx'
 import { Content } from './content.tsx'
 import { WindowMenu } from './windows.tsx'
 import { PageButtons, usePage } from './window.tsx'
@@ -23,12 +24,12 @@ type View = { key: string; windowId: string; workspace: string }
 
 /** The phone's home; status is the host's slot, an account's avatar and its menu say, beside the pages' controls. */
 export function Phone({ status }: { status?: ReactNode }) {
-  const { store, shown, editing, listed } = useDesktop()
+  const { store, shown, editing, listed, folder: folders } = useDesktop()
   // One dock for every workspace, as iOS's.
-  const pinned = useStore(store, (s) => s.visible.pinned) ?? []
+  const dock = useStore(store, (s) => s.visible.dock) ?? []
   const full = useStore(store, (s) => s.full),
     setFull = store.getState().setFull
-  const { drawer, apps: setDrawer } = useContext(HomeContext)!
+  const { drawer, apps: setDrawer, openFolder } = useContext(HomeContext)!
   const [workspaces, setWorkspaces] = useState(false),
     [views, setViews] = useState<View[]>([])
   const allApps = useRef<HTMLButtonElement>(null),
@@ -73,12 +74,13 @@ export function Phone({ status }: { status?: ReactNode }) {
     document.addEventListener('click', remember, true)
     return () => document.removeEventListener('click', remember, true)
   }, [store])
-  // An app tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
-  const openFull = (item: Item, entry: string) => {
+  // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
+  const openFull = (of: Of) => {
     const s = store.getState(),
-      done = s.dispatch(keyAt(s, s.shown), { type: 'open', item, entry, mode: 'window', activate: true, viewport: { w: desktopView.w, h: desktopView.h } })
+      windows = s.visible.workspaces[s.shown]?.windows ?? [],
+      done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, windows, of, { w: desktopView.w, h: desktopView.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
-    if (o?.mode === 'window') setFull({ workspace: done!.workspace, windowId: o.id })
+    if (o) setFull({ workspace: done!.workspace, windowId: o.id })
   }
   const home = () => {
     setFull()
@@ -123,21 +125,44 @@ export function Phone({ status }: { status?: ReactNode }) {
         </div>
         <nav aria-label="Dock" className="phone-dock">
           <div data-app-dock="horizontal" className="glass phone-dock-surface">
-            {pinned.length > 0 && (
+            {dock.length > 0 && (
               <div className="phone-pins">
-                {pinned.flatMap((id) => listed.filter((l) => l.id === id)).map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    data-app-icon={l.id}
-                    data-app-source="dock"
-                    aria-label={l.name}
-                    onClick={() => openFull({ address: l.address }, l.id)}
-                    className="desktop-app shrink-0"
-                  >
-                    <Tile {...l} size="size-[52px]" />
-                  </button>
-                ))}
+                {drawnThings(dock, folders !== null).map((icon) => {
+                  if (icon.kind === 'folder')
+                    return (
+                      <button
+                        key={icon.id}
+                        type="button"
+                        data-folder
+                        data-icon-id={icon.id}
+                        data-app-source="dock"
+                        aria-haspopup="dialog"
+                        aria-label={`${icon.name}, folder`}
+                        onClick={() => openFolder(icon.id)}
+                        className="desktop-app shrink-0"
+                      >
+                        <FolderFace folder={icon} size="size-[52px]" />
+                      </button>
+                    )
+                  const of = ofIcon(listed, icon)
+                  if (!of) return null
+                  const entry = entryOf(listed, of),
+                    name = nameOf(listed, of)
+                  return (
+                    <button
+                      key={icon.id}
+                      type="button"
+                      data-app-icon={entry?.id ?? ''}
+                      data-icon-id={icon.id}
+                      data-app-source="dock"
+                      aria-label={name}
+                      onClick={() => openFull(of)}
+                      className="desktop-app shrink-0"
+                    >
+                      <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-[52px]" />
+                    </button>
+                  )
+                })}
               </div>
             )}
             <button
@@ -166,7 +191,7 @@ export function Phone({ status }: { status?: ReactNode }) {
         close={() => setDrawer(false)}
         open={(item, entry) => {
           setDrawer(false)
-          openFull(item, entry)
+          openFull({ item, entry })
         }}
       />
       {workspaces && <Workspaces close={() => setWorkspaces(false)} />}
@@ -207,7 +232,7 @@ function Full({
     const done = s.dispatch(view.workspace, given)
     if (!done?.id || !(given.type === 'open' || given.type === 'resume' || given.type === 'restore')) return
     const o = windowAt(store.getState(), done.workspace, done.id)
-    if (o?.mode === 'window') store.getState().setFull({ workspace: done.workspace, windowId: o.id })
+    if (o) store.getState().setFull({ workspace: done.workspace, windowId: o.id })
   }
   const name = open.title || nameOf(listed, open)
   const { page, loads } = usePage(open.item)

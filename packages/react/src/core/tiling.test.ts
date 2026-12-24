@@ -9,10 +9,9 @@ const area = { top: 32, bottom: 80, left: 0, width: 1512, height: 833 },
   gap = 8
 const ws: Workspace = {
   ...emptyWorkspace('w0'),
-  open: ['a', 'b', 'c'].map((id, i) => ({
+  windows: ['a', 'b', 'c'].map((id, i) => ({
     id,
     item: { address: id },
-    mode: 'window',
     minimised: false,
     box: { x: 60 + i * 30, y: 80, w: 600, h: 400 },
   })),
@@ -33,7 +32,7 @@ test('a preset keeps its shape whatever is open, each place with an id of its ow
   const boxes = columnBoxes(thirds, area, gap)
   assert.equal(boxes.length, 3)
   assert.ok(boxes.every((b) => Math.abs(b.w - boxes[0].w) <= 1))
-  assert.deepEqual(windowBox({ ...ws, arrangement: thirds }, ws.open[0], area, gap, false), boxes[2])
+  assert.deepEqual(windowBox({ ...ws, arrangement: thirds }, ws.windows[0], area, gap, false), boxes[2])
   const quarters = presetColumns('quarters', counter()).flatMap((c) => c.rows.map((r) => r.id))
   assert.deepEqual(quarters, ['new:1', 'new:2', 'new:3', 'new:4'])
 })
@@ -83,7 +82,7 @@ test('a chosen arrangement too big for the screen is still drawn, each place nar
   assert.equal(resolveColumns(saved, narrow, gap, true), saved.arrangement)
   const boxes = columnBoxes(saved.arrangement, narrow, gap, WINDOW_MIN.h)
   // Three places across the area, side by side, each the same width and under the least a window is given otherwise.
-  assert.deepEqual(windowBox(saved, saved.open[0], narrow, gap, true), boxes[0])
+  assert.deepEqual(windowBox(saved, saved.windows[0], narrow, gap, true), boxes[0])
   assert.ok(boxes.every((b) => Math.abs(b.w - boxes[0].w) <= 1 && b.w < WINDOW_MIN.w))
   assert.ok(boxes[0].x + boxes[0].w <= boxes[1].x && boxes[1].x + boxes[1].w <= boxes[2].x)
   // A place may be dropped on there as anywhere.
@@ -113,7 +112,7 @@ test('what a pointer is over: an edge where none is chosen, a place or beside on
 
 test('a drop at the lower edge of a left place goes under it, not into the right column', () => {
   const arrangement = cols(['a', 'b'], ['c', 'd'])
-  const extra = { ...ws, open: [...ws.open, { ...ws.open[0], id: 'd' }, { ...ws.open[0], id: 'e' }] }
+  const extra = { ...ws, windows: [...ws.windows, { ...ws.windows[0], id: 'd' }, { ...ws.windows[0], id: 'e' }] }
   assert.deepEqual(dropTarget({ ...extra, arrangement }, 'e', { ...area, height: 1000 }, gap, 380, 527), { at: 'p00', side: 'bottom' })
 })
 
@@ -149,18 +148,18 @@ test("a pointer in a place by its edge is over that place, not in the gap of the
 
 
 test('a zoomed window has one box, the area within the gap, whether it floats or is arranged', () => {
-  const zoomed = { ...ws.open[0], zoomed: true }
-  const floating = windowBox({ ...ws, open: [zoomed] }, zoomed, area, gap, false)
-  const arranged = windowBox({ ...ws, open: [zoomed], arrangement: cols(['a']) }, zoomed, area, gap, false)
+  const zoomed = { ...ws.windows[0], zoomed: true }
+  const floating = windowBox({ ...ws, windows: [zoomed] }, zoomed, area, gap, false)
+  const arranged = windowBox({ ...ws, windows: [zoomed], arrangement: cols(['a']) }, zoomed, area, gap, false)
   assert.deepEqual(floating, arranged)
   assert.deepEqual(floating, { x: area.left + gap, y: area.top + gap, w: area.width - 2 * gap, h: area.height - 2 * gap })
 })
 
 test('a window in picture-in-picture is drawn small in the corner, its own box kept, and a size takes it out', () => {
-  const small = { ...ws.open[0], box: { x: 10, y: 10, w: 600, h: 400 }, pip: true }
-  const b = windowBox({ ...ws, open: [small] }, small, area, gap, false)
+  const small = { ...ws.windows[0], box: { x: 10, y: 10, w: 600, h: 400 }, pip: true }
+  const b = windowBox({ ...ws, windows: [small] }, small, area, gap, false)
   assert.deepEqual([b.x + b.w, b.y + b.h], [area.left + area.width - gap, area.top + area.height - gap])
-  const moved = reduce({ ...ws, open: [small] }, { type: 'size', id: small.id, box: { ...small.box, x: 20, y: 30 } }).open[0]
+  const moved = reduce({ ...ws, windows: [small] }, { type: 'size', id: small.id, box: { ...small.box, x: 20, y: 30 } }).windows[0]
   assert.deepEqual([moved.pip, moved.box], [false, { x: 20, y: 30, w: 600, h: 400 }])
 })
 

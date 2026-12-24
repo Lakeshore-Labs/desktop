@@ -36,8 +36,8 @@ const listed: Entry[] = [{ id: 'books', name: 'Books', address: books }]
 
 /** A desktop showing one window of item, and its store. */
 function desktop(item: Item) {
-  const open: Open = { id: 'window:1', item, mode: 'window', minimised: false, box: { x: 40, y: 40, w: 600, h: 400 } }
-  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', icons: [], open: [open] }] } })
+  const open: Open = { id: 'window:1', item, minimised: false, box: { x: 40, y: 40, w: 600, h: 400 } }
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [open] }] } })
   store.getState().setListed(listed)
   render(
     <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
@@ -82,10 +82,10 @@ test("while the grid is edited a window, faded away, takes no keyboard either: T
 test('minimise and close change the document at once; the window is drawn going after', () => {
   const store = desktop({ address: books })
   fireEvent.click(screen.getByRole('button', { name: 'Minimise Books' }))
-  expect(store.getState().doc.workspaces[0].open[0].minimised).toBe(true)
+  expect(store.getState().doc.workspaces[0].windows[0].minimised).toBe(true)
   act(() => store.getState().dispatch(keyAt(store.getState(), 0), { type: 'focus', id: 'window:1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Close Books' }))
-  expect(store.getState().doc.workspaces[0].open).toHaveLength(0)
+  expect(store.getState().doc.workspaces[0].windows).toHaveLength(0)
 })
 
 test('an animation settles when another cuts in, with no timer to wait for', async () => {
@@ -125,7 +125,7 @@ test('keyboard Resize along one axis of a window fitted into a smaller area keep
   const store = await keyboard('Resize', { w: 1280, h: 300 })
   press('ArrowRight')
   press('Enter')
-  expect(store.getState().doc.workspaces[0].open[0].box).toEqual({ x: 40, y: 40, w: 616, h: 400 })
+  expect(store.getState().doc.workspaces[0].windows[0].box).toEqual({ x: 40, y: 40, w: 616, h: 400 })
   vi.restoreAllMocks()
 })
 
@@ -163,6 +163,6 @@ test('keyboard Move steps from where the last press left it, back over its start
   press('ArrowLeft')
   press('ArrowLeft')
   press('Enter')
-  expect(store.getState().doc.workspaces[0].open[0].box).toMatchObject({ x: 24, y: 40 })
+  expect(store.getState().doc.workspaces[0].windows[0].box).toMatchObject({ x: 24, y: 40 })
   vi.restoreAllMocks()
 })

@@ -25,8 +25,8 @@ export function FlyOut({ store }: { store: DesktopStore }) {
       const workspace = s.doc.workspaces[s.shown], key = workspace?.id
       const before = was.doc.workspaces.find((w) => w.id === key)
       if (!workspace || workspace === before) return
-      for (const { id, mode } of workspace.open) {
-        if (mode !== 'window' || before?.open.some((o) => o.id === id && o.mode === 'window')) continue
+      for (const { id } of workspace.windows) {
+        if (before?.windows.some((o) => o.id === id)) continue
         requestAnimationFrame(() => requestAnimationFrame(() => {
           const current = store.getState()
           if (!active || current.doc.workspaces[current.shown]?.id !== key) return

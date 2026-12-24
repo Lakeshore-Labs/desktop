@@ -35,20 +35,19 @@ const columns = (n: number, area: Area, gap: number, weights: (Weight | undefine
 const moveLine = (order: Arranged[], area: Area, id: string, edge: Line, by?: number): Arranged[] => {
   const ws: Workspace = {
     id: 'a',
-    icons: [],
+    home: [],
     order: order.map((o) => o.id),
-    open: order.map((o) => ({ id: o.id, item: { address: 'x' }, mode: 'window', minimised: false, weight: o.weight })),
+    windows: order.map((o) => ({ id: o.id, item: { address: 'x' }, minimised: false, weight: o.weight })),
   }
   const geometry = { area, gap: 10, automatic: true }
   const next = arrange(ws, ws, by === undefined ? { type: 'even', id, edge, geometry } : { type: 'resize', id, edge, by, geometry }, () => 'p')
-  return next === ws ? order : next.open.map((o) => ({ id: o.id, weight: o.weight }))
+  return next === ws ? order : next.windows.map((o) => ({ id: o.id, weight: o.weight }))
 }
 
 const area: Area = { top: 32, bottom: 80, left: 0, width: 1512, height: 833 }
 const win = (box: Open['box'], extra: Partial<Open> = {}): Open => ({
   id: 'w',
   item: { address: 'http://a.example' },
-  mode: 'window',
   minimised: false,
   box,
   ...extra,
@@ -240,18 +239,17 @@ test('columns: a narrow area is one column; nothing for none', () => {
 
 const ws = (...open: Partial<Open>[]): Workspace => ({
   id: 'w1',
-  icons: [],
-  open: open.map((o, i) => ({
+  home: [],
+  windows: open.map((o, i) => ({
     id: `window:${i + 1}`,
     item: { address: `http://${i}.example` },
-    mode: 'window',
     minimised: false,
     ...o,
   })),
 })
 
-test('arranged: shown windows not floating, in the tiling order; cards and windows not in it never', () => {
-  const w = { ...ws({}, {}, { floating: true }, { minimised: true }, {}, { mode: 'card' }, { id: 'window:10' }), order: ['window:2', 'window:1', 'window:3', 'window:4', 'window:5', 'window:10'] }
+test('arranged: shown windows not floating, in the tiling order; windows not in it never', () => {
+  const w = { ...ws({}, {}, { floating: true }, { minimised: true }, {}, {}, { id: 'window:10' }), order: ['window:2', 'window:1', 'window:3', 'window:4', 'window:5', 'window:10'] }
   assert.deepEqual(
     arranged(w).map((o) => o.id),
     ['window:2', 'window:1', 'window:5', 'window:10'],

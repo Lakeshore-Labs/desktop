@@ -53,6 +53,10 @@ export interface Shell {
      * The launcher's search field's placeholder; Search when left out.
      */
     search?: string
+    /**
+     * A new folder's name; Folder when left out.
+     */
+    folder?: string
   }
   /**
    * Skin entries offered when this shell is chosen, applied only on request: a `wallpaper` by name, a `mode`, or any custom property a skin takes. With them a shell is a whole look in one file.

@@ -48,7 +48,7 @@ export function WindowLayouts({ id, name, geometry, zoom }: { id: string; name: 
     { n, key, ws, dispatch } = useWorkspace()
   const { area, gap } = geometry
   const active =
-    useStore(store, (s) => s.shown === n && !s.editing && !s.overview) && !ws.open.find((o) => o.id === id)?.minimised
+    useStore(store, (s) => s.shown === n && !s.editing && !s.overview) && !ws.windows.find((o) => o.id === id)?.minimised
   const [open, setOpen] = useState(false),
     anchor = useRef<HTMLSpanElement>(null)
   const keyboard = useRef(false)
@@ -83,7 +83,7 @@ export function WindowLayouts({ id, name, geometry, zoom }: { id: string; name: 
     outlined.current = [layout, col, row]
     const page = anchor.current?.closest('[data-window]')?.parentElement,
       next = store.getState().preview(key, { type: 'preset', layout, id, col, row, geometry }),
-      self = next?.open.find((o) => o.id === id)
+      self = next?.windows.find((o) => o.id === id)
     if (!page || !next || !self) return hide()
     setMark({ box: windowBox(next, self, area, gap, geometry.automatic), page })
   }

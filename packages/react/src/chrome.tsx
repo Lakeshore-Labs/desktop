@@ -28,9 +28,12 @@ import { insetsFor, STRIP, type Layout } from './shell.ts'
 import { PortalContext, useDesktop, useWorkspace } from './store.ts'
 import { EditBar, Workspaces } from './arrange.tsx'
 import { HomeContext } from './home.tsx'
+import { drawnThings, FolderFace } from './folder.tsx'
+import type { Folder } from './core/index.ts'
 import { AppIcon, Tile, hue } from './tile.tsx'
 import { Ellipsis, PanelLeft, PanelRight } from 'lucide-react'
-import { entryOf, listedItem, type Entry } from './listed.ts'
+import { entryOf, iconOpen, isApp, listedItem, nameOf, ofIcon, type Entry } from './listed.ts'
+import type { Of } from './core/workspace.ts'
 import { variantOf, sidebarVariants, sidebarName, sides, type SidebarVariant } from './sidebars.ts'
 
 type Launch = { launching: boolean; launch(): void }
@@ -474,7 +477,7 @@ function useOpen() {
   const { store } = useDesktop()
   const { dispatch } = useWorkspace()
   return (l: Entry) => {
-    dispatch({ type: 'open', item: { address: l.address }, entry: l.id, mode: 'window', activate: true, viewport: { w: view.w, h: view.h } })
+    dispatch({ type: 'open', item: { address: l.address }, entry: l.id, activate: true, viewport: { w: view.w, h: view.h } })
     turnOverview(store, false)
   }
 }
@@ -544,7 +547,7 @@ function Dock(launch: Launch) {
   const insets = insetsFor(shell)
   const [near, setNear] = useState(false),
     fall = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const up = !edge || home.dragging || near || !ws.open.some((o) => o.mode === 'window' && !o.minimised)
+  const up = !edge || home.dragging || near || !ws.windows.some((o) => !o.minimised)
   const surface = useRef<HTMLDivElement>(null)
   useMagnify(surface, left)
   useEffect(() => () => clearTimeout(fall.current), [])
@@ -665,42 +668,91 @@ function LauncherButton({ launching, launch, place, vertical }: Launch & { place
   )
 }
 
-// The pinned then open entries, or the open ones alone (layout.list), each a tile or a strip in its
-// hue; an open one marked, the front one's strip thicker.
+// The dock's icons and folders, then the open entries with no icon of their own there (one in a folder is not seen running); or the open ones alone (layout.list). Each a tile
+// or a strip in its hue; an open one marked, the front one's strip thicker.
 function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
-  const { listed, shell, store } = useDesktop(),
+  const { listed, shell, store, folder: folders } = useDesktop(),
+    { openFolder } = useContext(HomeContext)!,
     list = shell.layout.list
-  const { ws, front } = useWorkspace()
+  const { ws, front, dispatch } = useWorkspace()
   const open = useOpen()
   // Open: a window of it, not a card on Home, which a click on the entry does not bring forward.
-  const isOpen = (l: Entry) => ws.open.some((o) => o.mode === 'window' && o.entry === l.id)
-  // One dock for the whole desktop (doc.pinned), as macOS, Windows and GNOME have one across their desktops.
-  const pins = useStore(store, (s) => s.visible.pinned)
-  const pinned = list === 'pinned' ? (pins ?? []).flatMap((id) => listed.find((l) => l.id === id) ?? []) : []
-  const shown = [...pinned, ...listed.filter((l) => !pinned.includes(l) && isOpen(l))]
+  const isOpen = (l: Entry) => ws.windows.some((o) => o.entry === l.id)
+  // One dock for the whole desktop (doc.dock), as macOS, Windows and GNOME have one across their desktops.
+  const dock = useStore(store, (s) => s.visible.dock) ?? [],
+    icons = list === 'pinned' ? drawnThings(dock, folders !== null) : []
+  // `app` where the button is the app itself: what is running, and in front, is an app and not one of its files.
+  const shown: ({ key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry } | Folder)[] = [
+    ...icons.flatMap((icon): (Folder | { key: string; id?: string; of: Of; name: string; entry?: Entry; app?: Entry })[] => {
+      if (icon.kind === 'folder') return [icon]
+      const of = ofIcon(listed, icon)
+      if (!of) return []
+      const entry = entryOf(listed, of)
+      return [{ key: icon.id, id: icon.id, of, name: nameOf(listed, of), entry, app: isApp(listed, icon) ? entry : undefined }]
+    }),
+    ...listed
+      .filter((l) => isOpen(l) && !icons.some((i) => i.kind === 'icon' && isApp(listed, i) && i.entry === l.id))
+      .map((l) => ({ key: JSON.stringify(['open', l.id]), of: { entry: l.id, item: { address: l.address } }, name: l.name, entry: l, app: l })),
+  ]
   return (
     <div
       data-app-dock={list === 'pinned' ? (vertical ? 'vertical' : 'horizontal') : undefined}
       className={`flex shrink-0 ${vertical ? 'flex-col' : 'items-center'}`}
       style={{ gap: 'inherit', minWidth: 32, minHeight: 32 }}
     >
-      {shown.map((l) => {
-        const on = isOpen(l),
-          isFront = front?.entry === l.id,
+      {shown.map((it) => {
+        if ('kind' in it)
+          return (
+            <button
+              key={it.id}
+              type="button"
+              data-folder
+              data-name={it.name}
+              data-icon-id={it.id}
+              data-app-source="dock"
+              data-magnify
+              aria-haspopup="dialog"
+              aria-label={`${it.name}, folder`}
+              onClick={() => openFolder(it.id)}
+              style={shell.layout.items === 'strips' ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
+              className={
+                shell.layout.items === 'strips'
+                  ? `group relative flex shrink-0 ${vertical ? 'h-(--tile)' : 'w-(--tile) items-end'}`
+                  : `relative flex shrink-0 items-center justify-center ${place === 'bar' ? 'h-(--item-h) w-[calc(var(--tile)+12px)] rounded-(--item-r) hover:bg-foreground/10' : ''}`
+              }
+            >
+              {shell.layout.items === 'strips' ? (
+                <span
+                  aria-hidden
+                  className={`app-strip relative bg-foreground opacity-40 transition-all group-hover:opacity-100 ${vertical ? 'h-full w-1 group-hover:w-2' : 'h-1 w-full group-hover:h-2'}`}
+                />
+              ) : (
+                <FolderFace folder={it} size="size-(--tile)" />
+              )}
+            </button>
+          )
+        const { key, id, of, name, entry, app } = it
+        const on = !!app && isOpen(app),
+          isFront = !!app && front?.entry === app.id,
           strip = shell.layout.items === 'strips'
         const mark = place === 'bar' ? (vertical ? 'left-0' : 'bottom-0') : vertical ? '-left-1.5' : '-bottom-1.5'
         return (
           <button
-            key={l.id}
+            key={key}
             type="button"
-            data-app-icon={l.id}
+            data-app-icon={entry?.id ?? ''}
+            data-icon-id={id}
             data-app-source={list === 'pinned' ? 'dock' : 'open'}
-            data-entry={l.id}
+            data-entry={app?.id}
             data-magnify
             // Running in its name, as VoiceOver says of a Dock item; the front one is the current one.
-            aria-label={on ? `${l.name}, running` : l.name}
+            aria-label={on ? `${name}, running` : name}
             aria-current={isFront || undefined}
-            onClick={() => open(l)}
+            onClick={() => {
+              if (app) return open(app)
+              dispatch(iconOpen(listed, ws.windows, of, { w: view.w, h: view.h }))
+              turnOverview(store, false)
+            }}
             style={strip ? { [vertical ? 'width' : 'height']: `calc(var(--tile) * ${STRIP})` } : undefined}
             className={
               strip
@@ -713,13 +765,13 @@ function Entries({ place, vertical }: { place: Place; vertical: boolean }) {
                 aria-hidden
                 className={`app-strip relative transition-all ${vertical ? 'h-full' : 'w-full'} ${isFront ? (vertical ? 'w-1.5' : 'h-1.5') : `${vertical ? 'w-1 group-hover:w-2' : 'h-1 group-hover:h-2'} ${on ? 'opacity-60' : 'opacity-40'} group-hover:opacity-100`}`}
                 style={{
-                  backgroundColor: `hsl(${hue(l.name)} 80% 62%)`,
-                  backgroundImage: l.color ? `linear-gradient(${l.color}, ${l.color})` : undefined,
+                  backgroundColor: `hsl(${hue(name)} 80% 62%)`,
+                  backgroundImage: entry?.color ? `linear-gradient(${entry.color}, ${entry.color})` : undefined,
                 }}
               />
             ) : (
               <>
-                <Tile {...l} size="size-(--tile)" />
+                <Tile {...entry} name={name} tile={of.item.icon ?? entry?.tile} size="size-(--tile)" />
                 {on && <span aria-hidden className={`absolute size-1 rounded-full bg-foreground/70 ${mark}`} />}
               </>
             )}
