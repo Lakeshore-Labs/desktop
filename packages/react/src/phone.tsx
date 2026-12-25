@@ -8,7 +8,7 @@ import { Button } from './ui/button.tsx'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog.tsx'
 import type { Action, Of, Open } from './core/index.ts'
 import { Tile } from './tile.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon, iconTile } from './listed.ts'
+import { entryOf, iconOpen, nameOf, ofIcon, iconTile, pageAddress } from './listed.ts'
 import { reduced } from './animate.ts'
 import { keyAt, useDesktop, windowAt, WorkspaceContext, pageOf } from './store.ts'
 import { HomeContext } from './home.tsx'
@@ -80,7 +80,8 @@ export function Phone({ status }: { status?: ReactNode }) {
   // An app or a file tapped is shown full screen, as iOS shows one: its last window brought forward, else one opened.
   const openFull = (of: Of) => {
     // A page of its own is gone to, as from an icon (folder.tsx).
-    if (entryOf(listed, of)?.page) return location.assign(of.item.address)
+    const page = pageAddress(listed, of)
+    if (page) return location.assign(page)
     const s = store.getState(),
       windows = s.visible.workspaces[s.shown]?.windows ?? [],
       done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, windows, of, { w: desktopView.w, h: desktopView.h }))

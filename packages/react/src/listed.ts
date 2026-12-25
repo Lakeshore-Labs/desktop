@@ -29,8 +29,9 @@ export type Entry = {
   /** Whether it may have several windows. */
   multiple?: boolean
   /** Whether it is a page of its own on a narrow screen: tapped there, the browser goes to its address, as a link
-   * does, so the address, the browser's Back and a reload are that page's. A window like any other on a wide screen. */
-  page?: boolean
+   * does, so the address, the browser's Back and a reload are that page's. A window like any other on a wide screen.
+   * An address in place of true is where that page is, where it is not at `address`: an app's own origin, say. */
+  page?: boolean | string
   /** A finished picture, drawn as given: the same as one icon of purpose `any`. */
   tile?: string
   /** Its icons, as a Web App Manifest's: the app's own artwork, which the shell cuts and finishes. */
@@ -170,4 +171,13 @@ export function iconOpen(listed: Entry[], windows: Open[], of: Of, viewport: { w
   )
   if (showing) return { type: 'focus', id: showing.id }
   return entry.multiple ? { ...open, entry: entry.id, newWindow: true } : { ...open, entry: entry.id }
+}
+
+/** Where a narrow screen goes for an item of a `page` entry, as a link would; undefined for any other, which is
+ * drawn. An item below the entry's address is as far below its page's. */
+export function pageAddress(listed: Entry[], of: Of): string | undefined {
+  const entry = entryOf(listed, of)
+  if (!entry?.page) return
+  if (entry.page === true) return of.item.address
+  return of.item.address.startsWith(entry.address) ? entry.page + of.item.address.slice(entry.address.length) : entry.page
 }

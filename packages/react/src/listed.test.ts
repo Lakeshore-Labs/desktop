@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, iconTile, within, type Entry } from './listed.ts'
+import { fromManifest, iconOpen, isApp, isIcon, listedItem, nameOf, ofIcon, iconTile, pageAddress, within, type Entry } from './listed.ts'
 import { emptyWorkspace, type Open } from './core/document.ts'
 import { reduce } from './core/test-ids.ts'
 
@@ -230,4 +230,12 @@ test('a file saved with no entry is the one saved with the entry that owns it', 
   const link = { kind: 'icon' as const, id: 'l', item: { address: 'files:/Home' } }
   assert.equal(isIcon(listed, link, { kind: 'icon', entry: 'files:Home' }), true)
   assert.equal(isIcon(listed, { kind: 'icon', id: 'a', entry: 'files:Home' }, link), true)
+})
+
+test('a page entry is gone to at its address, or at the address given for its page, an item as far below it', () => {
+  const at = 'https://shelf.example.com/apps/books/'
+  const listed = (page: boolean | string): Entry[] => [{ id: 'books', name: 'Books', address: at, page }]
+  assert.equal(pageAddress(listed(true), { item: { address: at + 'b/42' } }), at + 'b/42')
+  assert.equal(pageAddress(listed('https://books.shelf.example.com/'), { item: { address: at + 'b/42' } }), 'https://books.shelf.example.com/b/42')
+  assert.equal(pageAddress([{ id: 'books', name: 'Books', address: at }], { item: { address: at } }), undefined)
 })
