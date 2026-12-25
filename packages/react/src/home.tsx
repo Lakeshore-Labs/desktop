@@ -655,7 +655,10 @@ export function Home({ children }: { children: ReactNode }) {
     const cancel = () => {
       endBand()
       if (press?.armed) blockClick = true
-      if (moving) apps(false)
+      if (moving) {
+        apps(false)
+        used()
+      }
       clear()
     }
     const touch = (e: TouchEvent) => {
@@ -678,11 +681,7 @@ export function Home({ children }: { children: ReactNode }) {
         e.stopImmediatePropagation()
         pressed = { on: e.target as Element, front: inFront() }
         s.select(s.selected.includes(id) ? s.selected.filter((i) => i !== id) : [...s.selected, id])
-      } else {
-        s.select([])
-        // What it opens has the user now, also where that was in front already.
-        if (p.thing.kind === 'icon' && !s.editing) pressed = { ...pressed, front: undefined }
-      }
+      } else s.select([])
     }
     // After a drag Home was last used on the page shown, whatever window that has in front.
     const used = () => {
@@ -702,9 +701,8 @@ export function Home({ children }: { children: ReactNode }) {
       )
     }
     const bare = (target: EventTarget | null) => asks && atSpot(target)
-    const inFront = () => {
-      const s = store.getState(),
-        ws = s.visible.workspaces[s.shown]
+    const inFront = (s = store.getState()) => {
+      const ws = s.visible.workspaces[s.shown]
       return ws && front(ws)?.id
     }
     // Whether a folder or a dialog is open over Home.
@@ -755,10 +753,7 @@ export function Home({ children }: { children: ReactNode }) {
         const p = press,
           dragged = moving
         cancel()
-        if (dragged) {
-          settle(p, last.x, last.y)
-          used()
-        }
+        if (dragged) settle(p, last.x, last.y)
         focusHome()
       } else if (e.key === 'Escape' && band?.on) {
         e.preventDefault()
@@ -782,7 +777,6 @@ export function Home({ children }: { children: ReactNode }) {
         const again = e.shiftKey || e.key.toLowerCase() === 'y'
         if (!(again ? store.getState().redo() : store.getState().undo())) return
         e.preventDefault()
-        pressed = { ...pressed, front: inFront() } // it may have turned the page
         announce(again ? 'Done again' : 'Undone')
       } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
         const p = pick(e.target)
@@ -808,6 +802,13 @@ export function Home({ children }: { children: ReactNode }) {
       keydown: key,
       keyup,
     }
+    // What is opened has the user, from wherever and also where it was in front already. An undo from Home stays Home's, as it
+    // may turn to a page with a window.
+    const unsubscribe = store.subscribe((s, was) => {
+      if (s.last === was.last) return
+      if (s.last?.did === 'opened') pressed = { ...pressed, front: undefined }
+      else if (pressed.front === inFront(was)) pressed = { ...pressed, front: inFront(s) }
+    })
     const stop = new AbortController(),
       signal = stop.signal
     for (const [name, fn] of Object.entries(events)) document.addEventListener(name, fn as EventListener, { capture: true, signal })
@@ -817,6 +818,7 @@ export function Home({ children }: { children: ReactNode }) {
       landing?.()
       endBand()
       clear()
+      unsubscribe()
       stop.abort()
     }
   }, [narrow, store, listed, shells, folders, asks])
