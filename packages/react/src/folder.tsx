@@ -71,7 +71,8 @@ export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in
   const { listed, editing, store } = useDesktop(),
     phone = useNarrow(),
     opened = useOpenIcon(),
-    badge = useBadge()(icon)
+    badge = useBadge()(icon),
+    selected = useStore(store, (s) => source === 'home' && s.selected.includes(icon.id))
   const of = ofIcon(listed, icon)
   if (!of) return null
   const entry = entryOf(listed, of),
@@ -85,7 +86,8 @@ export function HomeIcon({ icon, in: source = 'folder', open }: { icon: Icon; in
         data-icon-id={icon.id}
         data-icon-address={of.item.address}
         data-app-source={source}
-        aria-label={editing ? `${name} icon` : `Open ${name}${says(badge)}`}
+        data-selected={selected ? '' : undefined}
+        aria-label={`${editing ? `${name} icon` : `Open ${name}${says(badge)}`}${selected ? ', selected' : ''}`}
         onClick={() => {
           if (editing) return
           if (open) open()
@@ -135,7 +137,8 @@ export function HomeFolder({ folder }: { folder: Folder }) {
   const { editing, store } = useDesktop(),
     phone = useNarrow(),
     { openFolder } = useContext(HomeContext)!,
-    badge = useBadge()(folder)
+    badge = useBadge()(folder),
+    selected = useStore(store, (s) => s.selected.includes(folder.id))
   return (
     <>
       <button
@@ -144,7 +147,8 @@ export function HomeFolder({ folder }: { folder: Folder }) {
         data-icon-id={folder.id}
         data-app-source="home"
         aria-haspopup="dialog"
-        aria-label={`${folder.name}, folder${says(badge)}`}
+        data-selected={selected ? '' : undefined}
+        aria-label={`${folder.name}, folder${says(badge)}${selected ? ', selected' : ''}`}
         onClick={() => openFolder(folder.id)}
         className={`${buttonClass(phone, editing)} text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)]`}
       >

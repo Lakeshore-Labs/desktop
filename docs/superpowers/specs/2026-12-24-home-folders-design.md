@@ -190,6 +190,8 @@ Each does what the same gesture does: `list_home` (read only), `group_icons`, `u
 
 ## Not in this work
 
+(Undo and multi-select have been built since: see Home in `docs/design.md`.)
+
 Undo, multi-select, badges, search beyond apps, card stacks, icons that run a tool, notifications and sharing. The
 model leaves room for each; none is started.
 

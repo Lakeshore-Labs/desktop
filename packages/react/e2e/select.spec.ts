@@ -1,0 +1,237 @@
+// Several icons at once on Home, by a band or by clicks, and undoing what was done to them.
+import { expect, test, type Page } from '@playwright/test'
+
+const names = ['Notes', 'Chat', 'Books', 'Goals']
+const listed = names.map((name) => ({ id: name.toLowerCase(), name, address: `desktop:${name.toLowerCase()}` }))
+const cell = (x: number, y: number) => ({ desktop: { x, y, w: 1, h: 1 }, phone: { x, y, w: 1, h: 1 } })
+const icon = (entry: string, x: number, y = 1) => ({ kind: 'icon', id: entry, entry, cells: cell(x, y) })
+const four = () => [icon('notes', 1), icon('chat', 2), icon('books', 1, 2), icon('goals', 5)]
+
+async function desktop(page: Page, home: object[] = four(), dock: object[] = []) {
+  const doc = { skin: {}, dock, workspaces: [{ id: '1', windows: [], home }, { id: '2', windows: [], home: [] }] }
+  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed, doc })
+  await page.goto('/')
+  await page.locator('[data-desktop]').waitFor()
+  await at(page, 'notes').waitFor()
+}
+const at = (page: Page, id: string) => page.locator(`[data-icon-id="${id}"][data-app-source=home]`)
+const boxOf = async (page: Page, id: string) => (await at(page, id).boundingBox())!
+const middle = async (page: Page, id: string) => {
+  const b = (await at(page, id).locator('.app-tile, [data-tile]').first().boundingBox())!
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+const selected = (page: Page) => page.locator('[data-app-source=home][data-selected]').evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.iconId).sort())
+// Round notes, chat and books, from the wallpaper above and left of them.
+const band = async (page: Page, up = true) => {
+  const a = await boxOf(page, 'notes'),
+    b = await boxOf(page, 'chat'),
+    c = await boxOf(page, 'books')
+  await page.mouse.move(a.x - 20, a.y - 20)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2, c.y + c.height / 2, { steps: 6 })
+  if (up) await page.mouse.up()
+}
+const drag = async (page: Page, id: string, to: { x: number; y: number }) => {
+  const from = await middle(page, id)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 8 })
+  await page.mouse.up()
+}
+const moved = async (page: Page, id: string, was: { x: number; y: number }) => {
+  const b = await boxOf(page, id)
+  return [Math.round(b.x - was.x), Math.round(b.y - was.y)]
+}
+
+test('a band over the wallpaper selects the icons it touches, and a press elsewhere none', async ({ page }) => {
+  await desktop(page)
+  await band(page, false)
+  await expect(page.locator('[data-app-band]')).toBeVisible()
+  expect(await selected(page)).toEqual(['books', 'chat', 'notes'])
+  await page.mouse.up()
+  await expect(page.locator('[data-app-band]')).toHaveCount(0)
+  expect(await selected(page)).toEqual(['books', 'chat', 'notes'])
+  await expect(at(page, 'notes')).toHaveAccessibleName(/, selected$/)
+  const g = await boxOf(page, 'goals')
+  await page.mouse.click(g.x + g.width + 40, g.y + 10)
+  expect(await selected(page)).toEqual([])
+  await expect(page.locator('[data-window]')).toHaveCount(0)
+})
+
+test('Escape in a band gives back what was selected, and then selects none', async ({ page }) => {
+  await desktop(page)
+  await at(page, 'goals').click({ modifiers: ['Shift'] })
+  await page.keyboard.down('Shift')
+  await band(page, false)
+  expect(await selected(page)).toEqual(['books', 'chat', 'goals', 'notes'])
+  await page.keyboard.press('Escape')
+  await page.keyboard.up('Shift')
+  await page.mouse.up()
+  expect(await selected(page)).toEqual(['goals'])
+  await page.keyboard.press('Escape')
+  expect(await selected(page)).toEqual([])
+})
+
+test('Ctrl or Cmd and a click selects one more or one fewer and opens none; a click alone opens', async ({ page }) => {
+  await desktop(page)
+  await at(page, 'notes').click({ modifiers: ['ControlOrMeta'] })
+  await at(page, 'chat').click({ modifiers: ['ControlOrMeta'] })
+  expect(await selected(page)).toEqual(['chat', 'notes'])
+  await at(page, 'notes').click({ modifiers: ['ControlOrMeta'] })
+  expect(await selected(page)).toEqual(['chat'])
+  await expect(page.locator('[data-window]')).toHaveCount(0)
+  await at(page, 'chat').click()
+  expect(await selected(page)).toEqual([])
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+})
+
+test('those selected move together as they stood, are pictured while held, and one undo puts them all back', async ({ page }) => {
+  await desktop(page)
+  const was = { notes: await boxOf(page, 'notes'), chat: await boxOf(page, 'chat'), books: await boxOf(page, 'books'), goals: await boxOf(page, 'goals') }
+  const step = was.chat.x - was.notes.x
+  await band(page)
+  const from = await middle(page, 'chat')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + step * 2, from.y, { steps: 8 })
+  await expect(page.locator('.app-drag-icon .app-tile')).toHaveCount(3)
+  await expect(page.locator('.app-drop')).toHaveCount(3)
+  await page.mouse.up()
+  await expect(page.getByRole('status').filter({ hasText: '3 icons placed' })).toHaveCount(1)
+  for (const id of ['notes', 'chat', 'books'] as const) await expect.poll(async () => Math.abs((await moved(page, id, was[id]))[0] - step * 2)).toBeLessThan(3)
+  expect(await moved(page, 'goals', was.goals)).toEqual([0, 0])
+  expect(await selected(page)).toEqual(['books', 'chat', 'notes'])
+  await page.keyboard.press('ControlOrMeta+z')
+  for (const id of ['notes', 'chat', 'books', 'goals'] as const) await expect.poll(() => moved(page, id, was[id])).toEqual([0, 0])
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect.poll(async () => Math.abs((await moved(page, 'notes', was.notes))[0] - step * 2)).toBeLessThan(3)
+})
+
+test('those held at the edge stay on the grid together', async ({ page }) => {
+  await desktop(page)
+  await band(page)
+  const a = await boxOf(page, 'notes'),
+    b = await boxOf(page, 'chat'),
+    step = b.x - a.x
+  // Chat, the right one of the two, let go in the first column.
+  const first = await middle(page, 'chat')
+  await drag(page, 'chat', { x: first.x - step * 2, y: first.y })
+  await expect.poll(async () => Math.abs((await moved(page, 'notes', a))[0] + step)).toBeLessThan(3)
+  await expect.poll(async () => Math.abs((await moved(page, 'chat', b))[0] + step)).toBeLessThan(3)
+})
+
+test('those selected dropped on another are one folder with it, undone at once', async ({ page }) => {
+  await desktop(page)
+  await band(page)
+  await drag(page, 'chat', await middle(page, 'goals'))
+  const folder = page.locator('[data-folder][data-app-source=home]')
+  await expect(folder).toHaveCount(1)
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(0)
+  await folder.click()
+  await expect(page.locator('[data-folder-panel] [data-icon-id]')).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-folder-panel]')).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(folder).toHaveCount(0)
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(4)
+})
+
+test('those selected dropped in the dock are each kept there, and stay on Home', async ({ page }) => {
+  await desktop(page, four(), [icon('goals', 0)].map((i) => ({ kind: 'icon', id: 'docked', entry: i.entry })))
+  await band(page)
+  const d = (await page.locator('[data-app-dock]').boundingBox())!
+  const docked = (await page.locator('[data-app-dock] [data-icon-id=docked]').boundingBox())!
+  await drag(page, 'chat', { x: docked.x + docked.width + 8, y: d.y + d.height / 2 })
+  await expect(page.locator('[data-app-dock] [data-icon-id]')).toHaveCount(4)
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(4)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-app-dock] [data-icon-id]')).toHaveCount(1)
+})
+
+test('the menu of one of those selected is of them all; Home’s menu undoes', async ({ page }) => {
+  await desktop(page)
+  await band(page)
+  await at(page, 'chat').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Group 3 icons' }).click()
+  const folder = page.locator('[data-folder][data-app-source=home]')
+  await expect(folder).toHaveCount(1)
+  const g = await boxOf(page, 'goals')
+  await page.mouse.click(g.x + g.width + 40, g.y + 10, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'Undo' }).click()
+  await expect(folder).toHaveCount(0)
+  await at(page, 'goals').click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: /icons/ })).toHaveCount(0)
+})
+
+test('Delete takes those selected off Home, and undo brings them back', async ({ page }) => {
+  await desktop(page)
+  await page.keyboard.press('Delete')
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(4)
+  await band(page)
+  await page.keyboard.press('Delete')
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(4)
+})
+
+test('the keys of a window and of a folder’s name are their own', async ({ page }) => {
+  await desktop(page)
+  await band(page)
+  await page.keyboard.press('Delete')
+  await at(page, 'goals').click()
+  const win = page.locator('[data-window]')
+  await expect(win).toHaveCount(1)
+  const b = (await win.boundingBox())!
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(1)
+})
+
+test('a phone selects nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await desktop(page)
+  await at(page, 'notes').click({ modifiers: ['Shift'] })
+  expect(await selected(page)).toEqual([])
+})
+
+test('with motion on, those held settle together and leave none hidden', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await desktop(page)
+  await band(page)
+  const from = await middle(page, 'chat')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 250, from.y + 20, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.locator('.app-drag-icon')).toHaveCount(0)
+  await expect(page.locator('[data-landing], [data-held]')).toHaveCount(0)
+  for (const id of ['notes', 'chat', 'books']) await expect(at(page, id).locator('.app-tile').first()).toBeVisible()
+  // Escape while held: all back, none hidden.
+  const now = await middle(page, 'chat')
+  await page.mouse.move(now.x, now.y)
+  await page.mouse.down()
+  await page.mouse.move(now.x - 200, now.y + 30, { steps: 5 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.app-drag-icon, [data-landing], [data-held]')).toHaveCount(0)
+  await page.mouse.up()
+  expect(await middle(page, 'chat')).toEqual(now)
+})
+
+test('those held go to the next page together, and one undo brings them back', async ({ page }) => {
+  await desktop(page)
+  await band(page)
+  const from = await middle(page, 'chat'),
+    width = page.viewportSize()!.width
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(width - 4, from.y, { steps: 8 })
+  const homes = () => page.evaluate(`window.store.getState().doc.workspaces.map((w) => w.home.length)`)
+  await expect.poll(() => page.evaluate('window.store.getState().shown')).toBe(1)
+  await page.mouse.move(width / 2, from.y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(homes).toEqual([1, 3])
+  expect(await selected(page)).toEqual(['books', 'chat', 'notes'])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(homes).toEqual([4, 0])
+  expect(await page.evaluate('window.store.getState().shown')).toBe(0)
+})

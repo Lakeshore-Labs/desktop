@@ -2,7 +2,7 @@
 // (`homeMenu` of `Desktop`), and its own may hold this one.
 import { useContext, type ReactNode } from 'react'
 import { useStore } from 'zustand'
-import { Check, LayoutGrid, Palette, Plus, SquarePlus } from 'lucide-react'
+import { Check, LayoutGrid, Palette, Plus, Redo2, SquarePlus, Undo2 } from 'lucide-react'
 import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -27,7 +27,9 @@ export type HomeMenuProps = {
 
 export function HomeMenu({ children }: HomeMenuProps) {
   const { store, wallpapers, wallpaper, editing } = useDesktop(),
-    { addCard } = useContext(HomeContext)!
+    { addCard, announce } = useContext(HomeContext)!,
+    canUndo = useStore(store, (s) => s.canUndo),
+    canRedo = useStore(store, (s) => s.canRedo)
   const count = useStore(store, (s) => s.doc.workspaces.length)
   return (
     <>
@@ -39,6 +41,20 @@ export function HomeMenu({ children }: HomeMenuProps) {
         {editing ? <Check /> : <LayoutGrid />}
         {editing ? 'Done editing' : 'Edit desktop'}
       </DropdownMenuItem>
+      {(canUndo || canRedo) && <DropdownMenuSeparator />}
+      {canUndo && (
+        <DropdownMenuItem onSelect={() => store.getState().undo() && announce('Undone')}>
+          <Undo2 />
+          Undo
+        </DropdownMenuItem>
+      )}
+      {canRedo && (
+        <DropdownMenuItem onSelect={() => store.getState().redo() && announce('Done again')}>
+          <Redo2 />
+          Redo
+        </DropdownMenuItem>
+      )}
+      {(canUndo || canRedo) && <DropdownMenuSeparator />}
       {wallpapers.length > 1 && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>

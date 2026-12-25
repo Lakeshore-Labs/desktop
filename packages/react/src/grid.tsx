@@ -107,19 +107,21 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
   )
 
   // `out`: the icon dropped, which is not the one left of the folder it was taken out of.
-  const place = (l: LayoutItem, out?: string) => {
+  const place = (l: LayoutItem, out?: string, options?: { undo: boolean }) => {
     const e = entries.find((e) => e.i === l.i)
-    if (e?.card) return store.getState().home({ type: 'place', id: e.card.id, bp, cell: cellOf(l) })
+    if (e?.card) return store.getState().home({ type: 'place', id: e.card.id, bp, cell: cellOf(l) }, options)
     // A folder an icon was just taken out of may be the one icon left, in its place.
     const { icon } = e ?? {}
     if (!icon) return
     const { doc, home } = store.getState()
     const left = icon.kind === 'folder' && !findThing(doc, icon.id) ? icon.icons.find((i) => i.id !== out && 'workspace' in (findThing(doc, i.id)?.in ?? {})) : undefined
-    return home({ type: 'place', id: (left ?? icon).id, bp, cell: cellOf(l) })
+    return home({ type: 'place', id: (left ?? icon).id, bp, cell: cellOf(l) }, options)
   }
 
   const save = (next: readonly LayoutItem[], before: readonly LayoutItem[], moved?: string, out?: string) => {
-    for (const l of placementChanges(entries, next, before, moved)) place(l, out)
+    store.getState().together(() => {
+      for (const l of placementChanges(entries, next, before, moved)) place(l, out)
+    })
   }
 
   // Only the drawn cells change on resize; a resize saves what it sized, in the user's size. While a card is sized, a size
@@ -151,7 +153,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
   useEffect(() => {
     if (!mounted || bp !== 'desktop') return
     const unplaced = canonical.filter((l) => !hasCell(entries.find((e) => e.i === l.i)?.cell))
-    for (const l of placementChanges(entries, unplaced, [])) place(l)
+    for (const l of placementChanges(entries, unplaced, [])) place(l, undefined, { undo: false })
   })
 
   useLayoutEffect(() => {
@@ -169,19 +171,29 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
         w: 1,
         h: 1,
       }
+      // Those held with it, each as many cells from it as they stood; all of them kept on the grid together.
+      const held = 'card' in of ? [] : (of.rest ?? []).map((o) => ({ ...o, x: Math.round(o.dx / (cellWidth + GAP)), y: Math.round(o.dy / (rowHeight + GAP)) }))
+      const kept = (at: number, by: number[], size: number) => Math.max(-Math.min(0, ...by), Math.min(size - 1 - Math.max(0, ...by), at))
+      if (held.length) {
+        cell.x = kept(cell.x, held.map((o) => o.x), cols)
+        cell.y = kept(cell.y, held.map((o) => o.y), Math.max(rows, 1))
+      }
+      const iconKey = (id: string) => JSON.stringify(['icon', id])
       // Where it lands, at its size, the others pushed aside; none where that would push anything off the screen's rows, as
       // on a full home screen page.
       const land = (id: string, w: number, h: number) => {
-        const next = settle([...layout.filter((l) => l.i !== id), { i: id, ...cell, w: Math.min(cols, w), h }], id, cols, rows)
+        const moved = [{ i: id, ...cell, w: Math.min(cols, w), h }, ...held.map((o) => ({ i: iconKey(o.id), x: cell.x + o.x, y: cell.y + o.y, w: 1, h: 1 }))],
+          ids = moved.map((l) => l.i)
+        const next = settle([...layout.filter((l) => !ids.includes(l.i)), ...moved], ids, cols, rows)
         if (!fitsRows(next, layout, rows)) return
-        const target = next.find((l) => l.i === id)!
-        const box = {
+        const boxOf = (target: LayoutItem) => ({
           x: r.left + PAD + target.x * (cellWidth + GAP),
           y: r.top + PAD + target.y * (rowHeight + GAP) - node.scrollTop,
           width: target.w * cellWidth + (target.w - 1) * GAP,
           height: target.h * rowHeight + (target.h - 1) * GAP,
-        }
-        return { next, target, box }
+        })
+        const target = next.find((l) => l.i === id)!
+        return { next, target, box: boxOf(target), rest: held.map((o) => boxOf(next.find((l) => l.i === iconKey(o.id))!)) }
       }
       if ('card' in of) {
         // A card, by its id: here already, or moved here from another page.
@@ -204,7 +216,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
             }
             // Where it was let go, as the store has it afterwards, and that is not where it was drawn.
             const landed = store.getState().doc.workspaces.find((w) => w.id === key)?.home.find((t) => t.id === card.id)?.cells?.[bp]
-            return landed?.x === target.x && landed.y === target.y && !sameCell(layout.find((l) => l.i === id), target) ? card.id : undefined
+            return landed?.x === target.x && landed.y === target.y && !sameCell(layout.find((l) => l.i === id), target) ? [card.id] : undefined
           },
         }
       }
@@ -215,10 +227,19 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
       const id = JSON.stringify(['icon', iconId])
       const to = land(id, 1, 1)
       if (!to) return
-      const { next, target, box } = to
+      const { next, target, box, rest } = to
+      const all = [iconId, ...held.map((o) => o.id)],
+        ours = new Set(all.map(iconKey))
       return {
         box,
+        rest,
         commit() {
+          // Those held with it that stand on another page come to this one, each with its place, before the rest is saved.
+          for (const o of held) {
+            const at = findThing(store.getState().doc, o.id)?.in
+            if (at && !('workspace' in at && at.workspace === key))
+              store.getState().home({ type: 'move', id: o.id, to: { workspace: key }, at: { bp, cell: cellOf(next.find((l) => l.i === iconKey(o.id))!) } })
+          }
           // Moved where, as the store has it afterwards, the icon is in the workspace it was let go in at the cell it was let
           // go at, and that is not where it was drawn: its first cell saved, others placed with it, a place refused or
           // changed meanwhile, are not the drop.
@@ -231,7 +252,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           const stands = existing && findThing(store.getState().doc, existing.id)?.in
           if (existing && stands && 'workspace' in stands) {
             save(next, layout, id)
-            return !sameCell(layout.find((l) => l.i === id), target) && landed(key, iconId) ? iconId : undefined
+            return !sameCell(layout.find((l) => l.i === id), target) && landed(key, iconId) ? all : undefined
           }
           // Moved here from the dock or another page, or added from the launcher, with its place, in one change. One dragged
           // that has gone since is not moved, and nothing comes back.
@@ -241,8 +262,8 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           const from = existing?.id ?? of.id
           const done = store.getState().home(from ? { type: 'move', id: from, to, at: place } : { type: 'add', to, at: place, thing })
           if (!done?.workspace) return
-          save(next.filter((l) => l.i !== id), layout, id, from)
-          return landed(done.workspace, done.id) ? done.id : undefined
+          save(next.filter((l) => !ours.has(l.i)), layout, id, from)
+          return landed(done.workspace, done.id) ? [done.id, ...all.slice(1)] : undefined
         },
       }
     }

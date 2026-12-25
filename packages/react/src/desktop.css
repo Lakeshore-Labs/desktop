@@ -282,6 +282,10 @@
 /* Where what was let go is settling to: in its place at once, its tile shown when that gets to it. */
 [data-landing], .react-grid-item:has([data-landing]) { transition: none !important; }
 [data-landing]:not([data-card-id]) :is([data-tile], .app-tile, .app-strip) { visibility: hidden; }
+/* Selected on Home, and the band that selects. */
+[data-selected] > :first-child { border-radius: calc(var(--tile-r) + 5px); background: rgb(0 0 0 / .3); box-shadow: 0 0 0 5px rgb(0 0 0 / .3), 0 0 0 6px rgb(255 255 255 / .4); }
+[data-selected] > :last-child:not(:first-child) { width: fit-content; max-width: 100%; padding-inline: 6px; border-radius: 5px; background: var(--primary); color: var(--primary-foreground); text-shadow: none; }
+.app-band { position: absolute; border: 1px solid rgb(255 255 255 / .75); background: rgb(255 255 255 / .16); border-radius: 4px; }
 .app-drop { position: absolute; border-radius: 18px; background: rgb(255 255 255 / .18); outline: 2px solid rgb(255 255 255 / .65); outline-offset: -2px; }
 /* A drop on an icon, which makes a folder of the two or adds to one: a ring round its tile. */
 .app-drop[data-group] { border-radius: calc(var(--tile-r) + 6px); background: rgb(255 255 255 / .28); outline-width: 3px; animation: pop-in .16s ease-out; }
