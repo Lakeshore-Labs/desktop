@@ -15,7 +15,7 @@ import type { DockThing, Folder, Icon } from './core/index.ts'
 import { findThing, flat, standsIn, thingsIn } from './core/home.ts'
 import { FolderFace, useOpenIcon } from './folder.tsx'
 import { HomeContext } from './home.tsx'
-import { entryOf, iconTile, isApp, isIcon, nameOf, ofIcon, type Shortcut } from './listed.ts'
+import { entryOf, iconTile, isApp, isThing, nameOf, ofIcon, type Shortcut } from './listed.ts'
 import { useDesktop, useNarrow } from './store.ts'
 import { Tile } from './tile.tsx'
 import { WindowCommands } from './windows.tsx'
@@ -66,8 +66,8 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
     within = own && 'folder' in own.in ? own.in.folder : undefined
   const docked = !!place && 'dock' in place
   const there = flat(doc.workspaces.find((w) => w.id === (place && 'workspace' in place ? place.workspace : workspace))?.home ?? [])
-  const placed = own && !docked ? own.thing : there.find((t) => isIcon(listed, t, of)),
-    pinned = own && docked ? own.thing : flat(doc.dock ?? []).find((t) => isIcon(listed, t, of))
+  const placed = own && !docked ? own.thing : there.find((t) => isThing(listed, t, of)),
+    pinned = own && docked ? own.thing : flat(doc.dock ?? []).find((t) => isThing(listed, t, of))
   const beside = own && place ? (thingsIn(doc, place) ?? []).filter((t): t is DockThing => t.kind !== 'card' && t.id !== of.id && t.id !== within) : []
   const nameIn = (t: DockThing) => {
     if (t.kind === 'folder') return t.name
@@ -80,7 +80,7 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
   // The app's own icon offers its shortcuts, first; a shortcut's icon does what it does, and is no window's.
   const shortcuts = isApp(listed, of) ? (entry?.shortcuts ?? []) : []
   const iconOfShortcut = (shortcut: string) => ({ kind: 'icon' as const, entry: of.entry, shortcut })
-  const onHome = (shortcut: string) => there.some((t) => isIcon(listed, t, iconOfShortcut(shortcut)))
+  const onHome = (shortcut: string) => there.some((t) => isThing(listed, t, iconOfShortcut(shortcut)))
   const addable = shortcuts.filter((s) => !onHome(s.id))
   // The menu is gone before it is done, and the folder it is in, as for a click there: an open one takes the focus back
   // from what a host's shortcut gives it to.
@@ -115,7 +115,7 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
             <FolderPlus />
             Group with
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-80 max-w-64 overflow-y-auto">
+          <DropdownMenuSubContent className="max-h-80 max-w-[min(16rem,var(--radix-dropdown-menu-content-available-width))] overflow-y-auto">
             {beside.map((t) => {
               const its = t.kind === 'icon' ? ofIcon(listed, t) : undefined
               return (
@@ -140,7 +140,7 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
             <SquarePlus />
             Add shortcut to Home
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-80 max-w-64 overflow-y-auto">
+          <DropdownMenuSubContent className="max-h-80 max-w-[min(16rem,var(--radix-dropdown-menu-content-available-width))] overflow-y-auto">
             {addable.map((s) => (
               <DropdownMenuItem
                 key={s.id}

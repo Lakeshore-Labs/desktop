@@ -887,6 +887,9 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
     nameClass = `line-clamp-1 ${island ? 'w-full' : ''} ${screen ? '[text-shadow:0_1px_3px_rgba(0,0,0,.5)]' : ''}`
   // The keyboard stays in the field when a folder is opened or left with the mouse.
   const keep = (e: { preventDefault(): void }) => e.preventDefault()
+  // So does a double-click's second press, wherever in the launcher it falls: what the first was on may be gone. In the
+  // field it chooses a word.
+  const keepSecond = (e: { detail: number; target: EventTarget; preventDefault(): void }) => e.detail > 1 && e.target !== input.current && e.preventDefault()
   const back = within !== undefined && (
     <button
       type="button"
@@ -912,8 +915,6 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
       ref={grid}
       // A folder is opened in the launcher, which a press on an entry closes.
       onClickCapture={once}
-      // A double-click's second press leaves the keyboard in the field too.
-      onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
       onClick={(e) => (e.target as Element).closest('[data-launcher-folder]') && e.stopPropagation()}
       className={`min-h-0 ${screen ? 'w-full max-w-5xl px-8 *:grid *:grid-cols-4 *:gap-x-6 *:gap-y-8 sm:*:grid-cols-6 lg:*:grid-cols-7' : panel ? 'flex-1 px-2 pb-3 *:flex *:flex-col' : island ? 'max-h-[min(56vh,440px)] px-3 pb-3 *:grid *:grid-cols-5 *:gap-1' : 'px-3 pb-3 *:grid *:grid-cols-4 *:gap-1'}`}
     >
@@ -966,6 +967,7 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
         aria-label="Launcher"
         aria-modal
         data-launcher="island"
+        onMouseDown={keepSecond}
         className="flex w-[min(600px,calc(100cqw-24px))] flex-col"
       >
         <Command
@@ -1000,6 +1002,7 @@ function Launcher({ close, inside, tools }: { close(): void; inside?: boolean; t
           }}
           data-launcher={how}
           style={place}
+          onMouseDown={keepSecond}
           onClick={screen ? (e) => e.detail < 2 && close() : undefined}
           className={`pop-in fixed z-50 flex flex-col outline-none ${screen ? 'inset-0 items-center bg-black/30 backdrop-blur-3xl' : 'surface-blur overflow-hidden border border-(--surface-border) bg-(--menu-bg) text-foreground shadow-2xl'} ${panel ? 'w-[380px] max-w-[calc(100%-16px)] border-y-0 border-l-0' : screen ? '' : 'w-[460px] rounded-(--menu-r)'}`}
         >

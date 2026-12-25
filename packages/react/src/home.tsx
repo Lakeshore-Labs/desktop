@@ -13,7 +13,7 @@ import {
 } from './ui/dropdown-menu.tsx'
 import { GRID, type Card, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
 import { findThing, standsIn } from './core/home.ts'
-import { entryOf, isApp, isIcon, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
+import { entryOf, isApp, isThing, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
 import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
 import { shellNamed } from './shell.ts'
@@ -164,10 +164,10 @@ export function Home({ children }: { children: ReactNode }) {
       // The one like it that stands there already is the one put with it, where what is dropped is not of that place.
       const like =
         !thing || (inDock && from && !('dock' in from))
-          ? (inDock ? s.visible.dock : s.visible.workspaces[s.shown]?.home)?.find((t) => isIcon(listed, t, of))
+          ? (inDock ? s.visible.dock : s.visible.workspaces[s.shown]?.home)?.find((t) => isThing(listed, t, of))
           : undefined
       if (onto.kind === 'folder' && onto.icons.some((i) => i.id === thing?.id)) return
-      if (onto.kind === 'icon' && isIcon(listed, onto, of)) return
+      if (onto.kind === 'icon' && isThing(listed, onto, of)) return
       const its = onto.kind === 'icon' ? ofIcon(listed, onto) : undefined
       return {
         box,
@@ -227,7 +227,7 @@ export function Home({ children }: { children: ReactNode }) {
         // On a phone an icon moves into the dock, as on iOS, and a file, a link or a folder always does; on a desktop the dock
         // keeps a reference to an app and its icon on Home stays, as the macOS Dock does.
         copy = !!thing && !docked && !narrow && thing.kind === 'icon' && isApp(listed, thing)
-      const like = (things?: HomeThing[]) => of && things?.find((t) => isIcon(listed, t, of))
+      const like = (things?: HomeThing[]) => of && things?.find((t) => isThing(listed, t, of))
       const canPin = narrow || shellNamed(shells, s.doc.skin).layout.list === 'pinned'
       const dock = canPin ? document.querySelector<HTMLElement>('[data-app-dock]') : null,
         r = rectOf(dock)
@@ -620,7 +620,8 @@ export function Home({ children }: { children: ReactNode }) {
               // What was chosen, a host's own shortcut among it, may have taken it.
               if (document.activeElement !== document.body && !document.activeElement?.closest('[data-folder-panel]')) return
               // The folder it opened, or the one its icon was in and is gone from, has the focus; else the icon does again.
-              if (opened && focusFolder(opened.naming, menu.opener)) return
+              // A folder opened to be named is so for the menu that opened it, not for its icons' own.
+              if (opened && focusFolder(opened.naming && menu.source !== 'folder', menu.opener)) return
               menu.opener.focus({ preventScroll: true })
               if (document.activeElement !== menu.opener) document.querySelector<HTMLElement>('[data-app-launcher]')?.focus({ preventScroll: true })
             }}

@@ -80,6 +80,21 @@ for (const shell of ['classic', 'hal', 'bar', 'island'])
     }
   })
 
+for (const shell of ['classic', 'liquid', 'hal', 'spine', 'bar', 'ninetyfive', 'island'])
+  test(`${shell}: a double-click on Back leaves the folder and keeps the keyboard in the field`, async ({ page }) => {
+    await start(page, shell)
+    const back = page.getByRole('button', { name: 'Back from System' })
+    // At its middle and at both ends: what comes under the second press is not the same.
+    for (const at of [0.5, 0.05, 0.95]) {
+      await page.getByRole('option', { name: 'System, folder' }).click()
+      const b = (await back.boundingBox())!
+      await page.mouse.dblclick(b.x + b.width * at, b.y + b.height / 2)
+      await expect.poll(() => names(page)).toEqual(all)
+      await expect(page.locator('[data-launcher] input')).toBeFocused()
+      expect(await opened(page)).toEqual([])
+    }
+  })
+
 test('a long folder opens at its top', async ({ page }) => {
   const many = (n: number, folder?: string) => Array.from({ length: n }, (_, i) => app(`${folder ? 'in' : 'out'}${i}`, folder))
   await start(page, 'classic', { listed: [...many(60), ...many(60, 'System')] })

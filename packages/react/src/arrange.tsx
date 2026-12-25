@@ -12,13 +12,12 @@ import {
   closeWorkspace,
   MAX_WORKSPACES,
   reorder,
-  sameThing,
   type Item,
 } from './core/index.ts'
 import { drawn } from './wallpaper.ts'
 import { Tile } from './tile.tsx'
 import { FolderFace } from './folder.tsx'
-import { ofIcon, iconTile } from './listed.ts'
+import { ofIcon, iconTile, isThing } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
@@ -260,7 +259,7 @@ export function AppPicker({
             <div className="-mx-2 flex flex-col gap-1">
               {apps.map((l) => {
                 const item = { address: l.address },
-                  added = ws.home.some((t) => sameThing(t, { kind: 'card', item, entry: l.id }))
+                  added = ws.home.some((t) => isThing(listed, t, { kind: 'card', item, entry: l.id }))
                 return (
                   <section key={l.id} className="desktop-app-row">
                     <Tile {...l} size="size-11" />

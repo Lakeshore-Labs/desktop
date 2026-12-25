@@ -215,3 +215,23 @@ test.describe('on a phone', () => {
     }
   })
 })
+
+test.describe('on the narrowest phone', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true })
+  test('a submenu of an icon at either side stays in the view, however long its names', async ({ page }) => {
+    const long = [{ id: 'long', name: 'A new note in the notebook that was opened last', address: 'desktop:notes?long' }, ...notes.shortcuts]
+    await desktop(page, [icon('chat', 1)], [{ kind: 'icon', id: 'd', entry: 'notes' }, { kind: 'icon', id: 'e', entry: 'chat' }, { kind: 'icon', id: 'g', entry: 'chat', item: { address: 'desktop:chat?a' } }, { kind: 'icon', id: 'h', entry: 'notes', item: { address: 'desktop:notes?b', name: 'The minutes of a meeting that went on and on' } }], long)
+    for (const [id, sub] of [['d', 'Add shortcut to Home'], ['d', 'Group with'], ['h', 'Group with']]) {
+      await page.locator(`[data-icon-id="${id}"]`).first().click({ button: 'right' })
+      await item(page, sub).click()
+      const menu = page.locator('[data-slot=dropdown-menu-sub-content]')
+      await expect(menu).toBeVisible()
+      const b = (await menu.boundingBox())!
+      expect(b.x, `${id} ${sub}`).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.width, `${id} ${sub}`).toBeLessThanOrEqual(320)
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[data-icon-menu]')).toHaveCount(0)
+    }
+  })
+})

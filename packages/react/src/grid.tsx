@@ -35,7 +35,7 @@ import {
   type Size,
 } from './core/index.ts'
 import { findThing } from './core/home.ts'
-import { isIcon, nameOf } from './listed.ts'
+import { isThing, nameOf } from './listed.ts'
 import { insetsFor } from './shell.ts'
 import { DesktopContext, useDesktop, WorkspaceContext } from './store.ts'
 import { cardDispatch, Content } from './content.tsx'
@@ -210,7 +210,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
       }
       // The icon dropped, by its own id where it has one (one from the dock or another page keeps it); else
       // the one here that it is; else a new one with an id of its own.
-      const existing = icons.find((i) => (of.id ? i.id === of.id : isIcon(store.getState().listed, i, { kind: 'icon', entry: of.entry, item: of.item, shortcut: of.shortcut }))),
+      const existing = icons.find((i) => (of.id ? i.id === of.id : isThing(store.getState().listed, i, { kind: 'icon', entry: of.entry, item: of.item, shortcut: of.shortcut }))),
         iconId = existing?.id ?? of.id ?? newId()
       const id = JSON.stringify(['icon', iconId])
       const to = land(id, 1, 1)
