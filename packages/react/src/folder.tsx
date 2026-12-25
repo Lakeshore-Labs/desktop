@@ -35,8 +35,6 @@ export function useOpenIcon() {
     if (shortcut && 'run' in shortcut) return shortcut.run()
     // The window is the app's, at the shortcut's address: the shortcut's name and picture are not the window's.
     if (shortcut) of.item = { address: of.item.address }
-    // On a narrow screen a page of its own is gone to; nothing of the desktop is drawn over it.
-    if (s.narrow && entryOf(listed, of)?.page) return location.assign(of.item.address)
     const done = s.dispatch(keyAt(s, s.shown), iconOpen(listed, s.visible.workspaces[s.shown]?.windows ?? [], of, { w: view.w, h: view.h }))
     const o = done?.id ? windowAt(store.getState(), done.workspace, done.id) : undefined
     if (!s.narrow) turnOverview(store, false)
