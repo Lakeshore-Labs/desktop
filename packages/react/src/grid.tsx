@@ -176,7 +176,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
       const kept = (at: number, by: number[], size: number) => Math.max(-Math.min(0, ...by), Math.min(size - 1 - Math.max(0, ...by), at))
       if (held.length) {
         cell.x = kept(cell.x, held.map((o) => o.x), cols)
-        cell.y = kept(cell.y, held.map((o) => o.y), Math.max(rows, 1))
+        cell.y = kept(cell.y, held.map((o) => o.y), cell.y < rows ? rows : Infinity) // below the screen's rows, refused as one alone is
       }
       const iconKey = (id: string) => JSON.stringify(['icon', id])
       // Where it lands, at its size, the others pushed aside; none where that would push anything off the screen's rows, as
@@ -234,6 +234,8 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
         box,
         rest,
         commit() {
+          // The one held gone since, nothing moves.
+          if (of.id && !findThing(store.getState().doc, of.id)) return
           // Those held with it that stand on another page come to this one, each with its place, before the rest is saved.
           for (const o of held) {
             const at = findThing(store.getState().doc, o.id)?.in

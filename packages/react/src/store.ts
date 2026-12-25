@@ -95,8 +95,9 @@ export type DesktopStore = StoreApi<{
   /** The one way Home and the dock change: icons and cards added, moved between any two of them, placed and removed, as
    * `reduceHome` says. A workspace is named by its key (`next`, a new one past the last). Answers the id of what it acted
    * on and the workspace it is in, none for the dock; or nothing where it was not applied. Each is a step to undo, but what
-   * a card's renderer reports, and what is given `undo: false`: a place the desktop itself finds, say. */
-  home(action: HomeAction, options?: { undo?: boolean }): { id: string; workspace?: string } | undefined
+   * a card's renderer reports, and what is given `undo: false`: a place the desktop itself finds, say. Those of one string after
+   * another are one step: a name as it is typed. */
+  home(action: HomeAction, options?: { undo?: boolean | string }): { id: string; workspace?: string } | undefined
   /** What `f` does to Home and the dock, in as many actions as it takes, undone as one. */
   together<T>(f: () => T): T
   /** Home and the dock as they were before the last change to them made here, its workspace shown; windows and the rest stay as
@@ -289,11 +290,11 @@ export function createDesktopStore({
   let back: Step[] = [],
     forward: Step[] = [],
     began: Document | undefined,
-    renamed: string | undefined // the folder the last step named: named on, letter by letter, it is one step
+    going: string | undefined // what the last step is of, as its caller says: more of it is the same step
   const steps = () => ({ canUndo: back.length > 0, canRedo: forward.length > 0 })
-  const did = (was: Document, named?: string) => {
-    if (named !== undefined && named === renamed) return
-    renamed = named
+  const did = (was: Document, of?: string) => {
+    if (of !== undefined && of === going) return
+    going = of
     const step = stepBack(was, store.getState().doc)
     if (!step) return
     back = [...back, step].slice(-MAX_STEPS)
@@ -305,7 +306,7 @@ export function createDesktopStore({
   const elsewhere = (was: Document, d: Document) => {
     if (!was.workspaces.every((w) => d.workspaces.some((x) => x.id === w.id)) || stepBack(was, d)) {
       back = forward = []
-      renamed = undefined
+      going = undefined
     }
     return steps()
   }
@@ -313,7 +314,7 @@ export function createDesktopStore({
     const step = (from === 'back' ? back : forward).at(-1),
       { doc, next, shown } = store.getState()
     if (!step) return false
-    renamed = undefined
+    going = undefined
     const d = takeStep(doc, step),
       other = stepBack(doc, d)
     // One that cannot be kept whole is let go, with those under it.
@@ -419,7 +420,7 @@ export function createDesktopStore({
       if (done.doc !== base) {
         if (!roundTrips(done.doc)) return
         set({ ...documented(done.doc, next), shown: kept(get().shown, doc, done.doc) })
-        if (undo && a.type !== 'card' && !began) did(doc, a.type === 'rename' ? a.id : undefined)
+        if (undo && a.type !== 'card' && !began) did(doc, typeof undo === 'string' ? undo : undefined)
       }
       const at = standsIn(done.doc, done.id)
       return { id: done.id, ...(at && 'workspace' in at && { workspace: at.workspace }) }
@@ -483,7 +484,7 @@ export function createDesktopStore({
       if (overview && get().narrow) return
       set({ overview, ...(overview && { editing: false, selected: [] }) })
     },
-    setFull: (full) => set({ full }),
+    setFull: (full) => set({ full, ...(full && { selected: [] }) }),
     setSkin: (skin) => get().setDocument((d) => ({ ...d, skin })),
     // The new document replaces this one, as another tab or the host has it: each workspace is the one of its id; a
     // workspace closed under this tab moves it to its neighbour.

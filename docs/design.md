@@ -275,7 +275,7 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
 - **Undo.** Each change to Home or the dock is a step back (`undo`, `redo`, of the store; `together` makes several actions
   one): Ctrl or Cmd+Z and Home's menu. A step holds what the containers it changed had before, so windows, the skin and what
   a card has kept since stay. The last 50 are held, in this tab and not saved; a change to Home or the dock from elsewhere
-  (another tab, `setDocument`) leaves none, as a step back would undo what is not its own. A phone has no key or menu for it.
+  (another tab, `setDocument`) leaves none, as a step back would undo what is not its own. A phone has no menu for it.
 - **Folders.** The rules are a home screen's (Launcher3, reimplemented): an icon dropped near the middle of another makes
   a folder in its place, near the middle of a folder goes in it, and elsewhere in the cell takes the cell; one held 400 ms
   outside its open folder is dragged on over Home; a folder left with one icon, hidden ones counted, is that icon again.

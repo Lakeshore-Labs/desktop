@@ -109,3 +109,26 @@ test('nothing is undone over a change from elsewhere to Home, or a workspace clo
   store.getState().setDocument((d) => ({ ...d, workspaces: d.workspaces.slice(0, 1) }))
   assert.equal(store.getState().canUndo, false)
 })
+
+test('a name typed letter by letter is one step, and the next name another', () => {
+  const store = make()
+  const folder = store.getState().home({ type: 'group', icon: 'notes', onto: 'chat', name: 'A' })!.id
+  const name = () => store.getState().doc.workspaces[0].home.map((t) => t.kind === 'folder' && t.name)[0]
+  for (const n of ['W', 'Wo', 'Work']) store.getState().home({ type: 'rename', id: folder, name: n }, { undo: 'one' })
+  for (const n of ['P', 'Play']) store.getState().home({ type: 'rename', id: folder, name: n }, { undo: 'two' })
+  store.getState().undo()
+  assert.equal(name(), 'Work')
+  store.getState().undo()
+  assert.equal(name(), 'A')
+})
+
+test('what a card is given to show is no step, here or from elsewhere', () => {
+  const store = make()
+  const thing = { kind: 'card' as const, entry: 'books', item: { address: 'desktop:books' } }
+  const { id } = store.getState().home({ type: 'add', to: { workspace: 'a' }, thing })!
+  store.getState().home({ type: 'card', id, state: { page: 1 } })
+  assert.equal(store.getState().canUndo, true)
+  store.getState().undo()
+  assert.equal(store.getState().doc.workspaces[0].home.length, 2)
+  assert.equal(store.getState().canUndo, false)
+})

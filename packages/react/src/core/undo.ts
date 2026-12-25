@@ -6,7 +6,9 @@ import type { Card, Document, HomeThing } from './document.ts'
 /** What to put back: the dock, where it changed, and each changed workspace's Home by its id. */
 export type Step = { dock?: { was: Document['dock'] }; homes: Record<string, HomeThing[]> }
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+// A card is the same whatever it shows or keeps, which no step takes back.
+const own = (t: HomeThing) => (t.kind === 'card' ? { id: t.id, cells: t.cells } : t)
+const same = (a: HomeThing[], b: HomeThing[]) => a === b || JSON.stringify(a.map(own)) === JSON.stringify(b.map(own))
 
 /** What takes `now` back to `was`; none where Home and the dock are the same. A workspace made since had nothing. */
 export function stepBack(was: Document, now: Document): Step | undefined {

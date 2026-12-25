@@ -5,7 +5,7 @@
 import { Dialog } from 'radix-ui'
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import type { Folder, HomeThing, Icon } from './core/index.ts'
+import { newId, type Folder, type HomeThing, type Icon } from './core/index.ts'
 import { Badge, Badged, says, useBadge } from './badge.tsx'
 import { HomeContext } from './home.tsx'
 import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf, iconTile } from './listed.ts'
@@ -170,7 +170,8 @@ export function FolderPanel({ folder, icons, open }: FolderProps) {
   // What is typed is the folder's as it is typed, so a page that is closed keeps it; while the field is empty, the folder
   // has the name it had before.
   const [name, setName] = useState<string>(),
-    was = useRef<string>(undefined)
+    was = useRef<string>(undefined),
+    typing = useRef<string>(undefined) // one name typed is one step to undo
   return (
     <div className="folder-panel">
       <input
@@ -180,11 +181,12 @@ export function FolderPanel({ folder, icons, open }: FolderProps) {
         onChange={(e) => {
           const now = e.target.value
           was.current ??= folder.name
+          typing.current ??= newId()
           setName(now)
-          store.getState().home({ type: 'rename', id: folder.id, name: now.trim() ? now : was.current })
+          store.getState().home({ type: 'rename', id: folder.id, name: now.trim() ? now : was.current }, { undo: typing.current })
         }}
         onBlur={() => {
-          was.current = undefined
+          was.current = typing.current = undefined
           setName(undefined)
         }}
         onKeyDown={(e) => {

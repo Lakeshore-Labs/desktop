@@ -7,9 +7,9 @@ const cell = (x: number, y: number) => ({ desktop: { x, y, w: 1, h: 1 }, phone: 
 const icon = (entry: string, x: number, y = 1) => ({ kind: 'icon', id: entry, entry, cells: cell(x, y) })
 const four = () => [icon('notes', 1), icon('chat', 2), icon('books', 1, 2), icon('goals', 5)]
 
-async function desktop(page: Page, home: object[] = four(), dock: object[] = []) {
+async function desktop(page: Page, home: object[] = four(), dock: object[] = [], more: object = {}) {
   const doc = { skin: {}, dock, workspaces: [{ id: '1', windows: [], home }, { id: '2', windows: [], home: [] }] }
-  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed, doc })
+  await page.addInitScript((given) => Object.assign(window, { __desktop: given }), { listed, doc, ...more })
   await page.goto('/')
   await page.locator('[data-desktop]').waitFor()
   await at(page, 'notes').waitFor()
@@ -174,7 +174,7 @@ test('Delete takes those selected off Home, and undo brings them back', async ({
   await expect(page.locator('[data-app-icon][data-app-source=home]')).toHaveCount(4)
 })
 
-test('the keys of a window and of a folder’s name are their own', async ({ page }) => {
+test('the keys pressed in a window are its own', async ({ page }) => {
   await desktop(page)
   await band(page)
   await page.keyboard.press('Delete')
@@ -234,4 +234,80 @@ test('those held go to the next page together, and one undo brings them back', a
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(homes).toEqual([4, 0])
   expect(await page.evaluate('window.store.getState().shown')).toBe(0)
+})
+
+const icons = (page: Page) => page.locator('[data-app-icon][data-app-source=home]')
+
+test('the launcher draws none of its apps as selected on Home', async ({ page }) => {
+  await desktop(page)
+  await page.locator('[data-app-launcher]').first().click()
+  const app = page.locator('[data-launcher] [role=option]').first()
+  await app.waitFor()
+  const drawn = await page.locator('[data-launcher] [role=option] > *').evaluateAll((all) => all.map((e) => getComputedStyle(e).boxShadow))
+  expect(drawn.length).toBeGreaterThan(0)
+  expect(drawn.every((s) => s === 'none')).toBe(true)
+})
+
+test('keys after a press in a sidebar or a card, or with an app just opened, change nothing on Home', async ({ page }) => {
+  const card = { kind: 'card', id: 'c', entry: 'goals', item: { address: 'desktop:goals' }, cells: { desktop: { x: 4, y: 3, w: 3, h: 2 } } }
+  await desktop(page, [...four().slice(0, 3), card], [], { sidebars: { right: { address: 'desktop:goals' } } })
+  await at(page, 'books').click({ modifiers: ['Shift'] })
+  await page.keyboard.press('Delete')
+  await expect(icons(page)).toHaveCount(2)
+  for (const place of ['[data-sidebar=right]', '[data-card-id=c]']) {
+    await at(page, 'chat').click({ modifiers: ['Shift'] })
+    const b = (await page.locator(place).boundingBox())!
+    await page.keyboard.down('Shift')
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    await page.keyboard.up('Shift')
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(icons(page)).toHaveCount(2)
+  }
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(icons(page)).toHaveCount(2)
+  // The window closed, the keys are Home's again.
+  await page.evaluate(`(() => { const s = window.store.getState(), w = s.doc.workspaces[0]; s.dispatch(w.id, { type: 'close', id: w.windows[0].id }) })()`)
+  await expect(page.locator('[data-window]')).toHaveCount(0)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(icons(page)).toHaveCount(3)
+})
+
+test('no band is drawn behind an open folder, and its name’s keys are its own', async ({ page }) => {
+  const folder = { kind: 'folder', id: 'f', name: 'Work', icons: [{ kind: 'icon', id: 'goals', entry: 'goals' }, { kind: 'icon', id: 'g2', entry: 'books' }], cells: cell(8, 4) }
+  await desktop(page, [icon('notes', 1), icon('chat', 2), folder])
+  await at(page, 'f').click()
+  await expect(page.locator('[data-folder-panel]')).toBeVisible()
+  const a = await boxOf(page, 'notes'),
+    b = await boxOf(page, 'chat')
+  await page.mouse.move(a.x - 20, a.y - 20)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width, b.y + b.height, { steps: 5 })
+  await expect(page.locator('[data-app-band]')).toHaveCount(0)
+  await page.mouse.up()
+  expect(await selected(page)).toEqual([])
+  if (!(await page.locator('[data-folder-panel]').count())) await at(page, 'f').click()
+  await page.getByLabel('Folder name').fill('Play')
+  await page.keyboard.press('Backspace')
+  await expect(page.getByLabel('Folder name')).toHaveValue('Pla')
+  await expect(icons(page)).toHaveCount(2)
+})
+
+test('one dragged that has gone since moves none of those held with it', async ({ page }) => {
+  await desktop(page)
+  await band(page)
+  const from = await middle(page, 'chat'),
+    width = page.viewportSize()!.width
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(width - 4, from.y, { steps: 6 })
+  await expect.poll(() => page.evaluate('window.store.getState().shown')).toBe(1)
+  await page.mouse.move(width / 2, from.y, { steps: 3 })
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+  await page.mouse.up()
+  expect(await page.evaluate(`window.store.getState().doc.workspaces.map((w) => w.home.length)`)).toEqual([3, 0])
 })

@@ -176,6 +176,26 @@ test('an icon goes in the dock where the pointer is on it, though its middle is 
   await expect(page.locator('[data-app-source=dock][data-app-icon=notes]')).toBeVisible()
 })
 
+test('at a window’s edge where it would go never jumps back', async ({ page }) => {
+  await desktop(page, [icon('notes', 0)])
+  await page.evaluate(`window.store.getState().dispatch('1', { type: 'open', item: { address: 'desktop:chat' }, viewport: { w: 1400, h: 860 } })`)
+  const win = (await page.locator('[data-window]').boundingBox())!,
+    n = await tileOf(page, 'notes')
+  await page.mouse.move(n.x + 4, n.y + 20)
+  await page.mouse.down()
+  let last = 0
+  for (let x = win.x - 120; x < win.x + 10; x += 2) {
+    await page.mouse.move(x, win.y + 60)
+    const drop = page.locator('[data-app-drop]')
+    if (!(await drop.count())) continue
+    const at = (await drop.boundingBox())!.x
+    expect(at).toBeGreaterThanOrEqual(last - 1)
+    last = at
+  }
+  expect(last).toBeGreaterThan(0)
+  await page.mouse.up()
+})
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   for (const [side, grip] of [['right', 6], ['left', 54]] as const)

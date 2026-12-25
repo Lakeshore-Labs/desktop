@@ -17,6 +17,7 @@ import { entryOf, isApp, isThing, nameOf, ofIcon, iconTile, type Entry } from '.
 import { edgeHold } from './row.tsx'
 import { useDesktop, useNarrow, keyAt, pageOf, selectedThings } from './store.ts'
 import { groupOnto, removeAll } from './selection.ts'
+import { front } from './core/workspace.ts'
 import { shellNamed } from './shell.ts'
 import { focusFolder, OpenFolder } from './folder.tsx'
 import { IconMenu } from './icon-menu.tsx'
@@ -124,7 +125,9 @@ export function Home({ children }: { children: ReactNode }) {
       | (Picked & { id: number; x: number; y: number; dx: number; dy: number; size: Size; armed: boolean; touch: boolean; rest?: Along[] })
       | undefined
     let band: { id: number; x: number; y: number; was: readonly string[]; on: boolean } | undefined,
-      inWindow = false // whether what was pressed last is in a window, which has the keys then though nothing has the focus
+      // Where the last press was, and the window in front then: with nothing in focus the keys are that place's, and a window
+      // opened since has them.
+      pressed: { on?: Element; front?: string } = {}
     let timer: ReturnType<typeof setTimeout> | undefined,
       edge: ReturnType<typeof edgeHold> | undefined,
       blockClick = false,
@@ -315,7 +318,9 @@ export function Home({ children }: { children: ReactNode }) {
                 one = q.of && s.visible.dock?.find((t) => isThing(listed, t, q.of!))
               if (!findThing(s.visible, q.thing.id)) return
               if (!one && q.of && isApp(listed, q.of)) return s.home({ type: 'add', to, at, thing: q.of })?.id
-              return s.home({ type: 'move', id: one?.id ?? q.thing.id, to, at })?.id
+              const id = s.home({ type: 'move', id: one?.id ?? q.thing.id, to, at })?.id
+              if (one && !(q.of && isApp(listed, q.of))) s.home({ type: 'remove', id: q.thing.id })
+              return id
             })
             return store.getState().doc !== was ? [id, ...ids].filter((i) => i !== undefined) : undefined
           },
@@ -369,9 +374,15 @@ export function Home({ children }: { children: ReactNode }) {
       rest: p.rest?.map((q) => ({ tile: pictured(q), dx: q.dx, dy: q.dy })),
     })
     // Where what is held would go: an icon by the middle of its tile as drawn, wherever in it it was taken; and by the pointer
-    // where nothing takes it there, its middle off the screen's side or past the dock's edge. A card by its corner.
-    const over = (p: NonNullable<typeof press>, x: number, y: number) =>
-      (p.card ? undefined : target(x - p.dx + p.size.width / 2, y - p.dy + p.size.height / 2, p)) ?? target(x, y, p)
+    // where nothing takes it there and its middle is off the screen, or the pointer is on the dock or in the open folder. A card
+    // by its corner.
+    const over = (p: NonNullable<typeof press>, x: number, y: number) => {
+      if (p.card) return target(x, y, p)
+      const mx = x - p.dx + p.size.width / 2,
+        my = y - p.dy + p.size.height / 2
+      const on = [document.querySelector<HTMLElement>('[data-app-dock]'), panelOf()].some((e) => e && inside(x, y, rectOf(e)))
+      return target(mx, my, p) ?? (on || !inside(mx, my, { x: 0, y: 0, width: view.w, height: view.h }) ? target(x, y, p) : undefined)
+    }
     // Let go at x, y, what was dragged settles from there into its place: into the icon or the card of `id`, which stands there
     // at once, its tile shown when this gets to it; or into the folder it was put in. With no `id` it goes back to where it
     // was taken, but not into a launcher or a menu, which closes. Not under reduced motion.
@@ -493,15 +504,16 @@ export function Home({ children }: { children: ReactNode }) {
       const p = pick(e.target),
         s = store.getState(),
         on = e.target instanceof Element ? e.target : undefined
-      inWindow = !!on?.closest('[data-window]')
+      // In a menu it is still where the menu was asked for.
+      if (!on?.closest('[role=menu]')) pressed = { on: on?.closest('[data-window],[data-card-id],[data-sidebar]') ?? on, front: inFront() }
       // Pressed anywhere else, what was selected is no more; not in a menu, which may be of it.
       const adds = e.shiftKey || e.ctrlKey || e.metaKey,
         chosen = !!p && isSelected(p)
-      if (!adds && !chosen && !on?.closest('[role=menu]')) s.select([])
+      if (!(adds && (p?.source === 'home' || atSpot(on))) && !chosen && !on?.closest('[role=menu]')) s.select([])
       if (!e.isPrimary || e.button !== 0) return
       if (!p) {
         // Over Home itself, but on its scroll bar.
-        if (e.pointerType !== 'touch' && atSpot(on) && !(on!.matches('[data-cards]') && e.offsetX >= on!.clientWidth))
+        if (e.pointerType !== 'touch' && atSpot(on) && !coveredHome() && !(on!.matches('[data-cards]') && e.offsetX >= on!.clientWidth))
           band = { id: e.pointerId, x: e.clientX - view.x, y: e.clientY - view.y, was: adds ? s.selected : [], on: false }
         return
       }
@@ -661,6 +673,7 @@ export function Home({ children }: { children: ReactNode }) {
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
         e.preventDefault()
         e.stopImmediatePropagation()
+        pressed = { on: e.target as Element, front: inFront() }
         s.select(s.selected.includes(id) ? s.selected.filter((i) => i !== id) : [...s.selected, id])
       } else s.select([])
     }
@@ -673,11 +686,24 @@ export function Home({ children }: { children: ReactNode }) {
       )
     }
     const bare = (target: EventTarget | null) => asks && atSpot(target)
+    const inFront = () => {
+      const s = store.getState(),
+        ws = s.visible.workspaces[s.shown]
+      return ws && front(ws)?.id
+    }
+    // Whether a folder or a dialog is open over Home.
+    const coveredHome = () => !!panelOf() || [...document.querySelectorAll('[role=dialog]')].some((d) => !d.closest('[data-window]') && d.getClientRects().length)
     // Whether a key pressed there is Home's: not where something is written, nor in a window, a card, a menu or a dialog.
     const atHome = (target: EventTarget | null) => {
       const s = store.getState()
-      if (s.full || s.overview || !(target instanceof Element)) return false
-      if (target === document.body) return !inWindow
+      if (s.full || s.overview || !(target instanceof Element) || coveredHome()) return false
+      const now = inFront()
+      if (now !== undefined && now !== pressed.front) return false
+      // With nothing in focus, where the last press was, unless that is gone.
+      if (target === document.body) return !pressed.on?.getClientRects().length || pressed.on === document.body || homes(pressed.on)
+      return homes(target)
+    }
+    const homes = (target: Element) => {
       return (
         !!target.closest('[data-row],[data-app-dock],[data-app-launcher]') &&
         !target.closest('[data-window],[data-card-id],[role=menu],[role=dialog],input,textarea,select,[contenteditable]')
@@ -693,6 +719,7 @@ export function Home({ children }: { children: ReactNode }) {
       setSpot({ x, y, key: keyAt(s, s.shown), was: document.activeElement })
     }
     const context = (e: MouseEvent) => {
+      endBand() // a Mac's Ctrl and click asks for the menu
       const p = pick(e.target)
       if (!p && bare(e.target)) {
         e.preventDefault()
