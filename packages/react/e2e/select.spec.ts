@@ -311,3 +311,79 @@ test('one dragged that has gone since moves none of those held with it', async (
   await page.mouse.up()
   expect(await page.evaluate(`window.store.getState().doc.workspaces.map((w) => w.home.length)`)).toEqual([3, 0])
 })
+
+// Two pages, with a window on the second.
+const windowed = async (page: Page) => {
+  await desktop(page)
+  await page.evaluate(`(() => { const s = window.store.getState(); s.show(1); s.dispatch('2', { type: 'open', item: { address: 'desktop:goals' }, viewport: { w: 1400, h: 860 } }) })()`)
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate('window.store.getState().show(0)')
+  await expect.poll(() => page.evaluate('window.store.getState().shown')).toBe(0)
+}
+const counts = (page: Page) => page.evaluate(`window.store.getState().doc.workspaces.map((w) => w.home.length)`)
+
+test('undo and redo go on where a drag or an undo turned to a page with a window', async ({ page }) => {
+  await windowed(page)
+  const from = await middle(page, 'chat'),
+    { width, height } = page.viewportSize()!
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(width - 4, from.y, { steps: 8 })
+  await expect.poll(() => page.evaluate('window.store.getState().shown')).toBe(1)
+  await page.mouse.move(40, height / 2, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(() => counts(page)).toEqual([3, 1])
+  for (const [key, want] of [['z', [4, 0]], ['Shift+z', [3, 1]], ['z', [4, 0]]] as const) {
+    await page.keyboard.press(`ControlOrMeta+${key}`)
+    await expect.poll(() => counts(page)).toEqual(want)
+  }
+})
+
+test('by the keyboard alone, undo is Home’s again once the focus is moved back to it', async ({ page }) => {
+  await desktop(page)
+  await at(page, 'books').click({ modifiers: ['Shift'] })
+  await page.keyboard.press('Delete')
+  await expect(icons(page)).toHaveCount(3)
+  await at(page, 'notes').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await at(page, 'notes').focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(icons(page)).toHaveCount(3)
+  await page.keyboard.press('Tab')
+  await at(page, 'notes').focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(at(page, 'notes')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(icons(page)).toHaveCount(4)
+})
+
+test('Home’s menu closed by a press outside leaves it the keys', async ({ page }) => {
+  await desktop(page)
+  await at(page, 'books').click({ modifiers: ['Shift'] })
+  await page.keyboard.press('Delete')
+  await expect(icons(page)).toHaveCount(3)
+  const g = await boxOf(page, 'goals')
+  await page.mouse.click(g.x + g.width + 40, g.y + 10, { button: 'right' })
+  await expect(page.locator('[data-home-menu]')).toBeVisible()
+  await page.mouse.click(g.x + g.width + 20, g.y + 300)
+  await expect(page.locator('[data-home-menu]')).toHaveCount(0)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(icons(page)).toHaveCount(4)
+})
+
+test('the icon of an app already in front gives that app the keys', async ({ page }) => {
+  // In the first column, which the window leaves clear.
+  await desktop(page, [icon('notes', 0), icon('chat', 1)])
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+  await expect(icons(page)).toHaveCount(1)
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await counts(page)).toEqual([1, 0])
+})

@@ -504,8 +504,9 @@ export function Home({ children }: { children: ReactNode }) {
       const p = pick(e.target),
         s = store.getState(),
         on = e.target instanceof Element ? e.target : undefined
-      // In a menu it is still where the menu was asked for.
-      if (!on?.closest('[role=menu]')) pressed = { on: on?.closest('[data-window],[data-card-id],[data-sidebar]') ?? on, front: inFront() }
+      // In a menu, or anything else that floats over what asked for it, it is still where that was asked for; so is a press
+      // that only closes one, which goes to the root as nothing under it takes any.
+      if (on !== document.documentElement && !on?.closest('[role=menu],[data-radix-popper-content-wrapper]')) pressed = { on: on?.closest('[data-window],[data-card-id],[data-sidebar]') ?? on, front: inFront() }
       // Pressed anywhere else, what was selected is no more; not in a menu, which may be of it.
       const adds = e.shiftKey || e.ctrlKey || e.metaKey,
         chosen = !!p && isSelected(p)
@@ -636,6 +637,8 @@ export function Home({ children }: { children: ReactNode }) {
         stands = drop && s.together(drop.commit)
         announce(stands ? (drop?.group ?? `${called(p)} placed`) : 'Move cancelled')
         if (stands && p.rest) s.select(drop?.rest ? stands : [])
+        // Home was last used here, whatever window this page has in front.
+        if (stands) pressed = { on: document.body, front: inFront() }
       } else if (p.touch && p.armed && !p.card) {
         // A long press without a drag shows the icon's menu, as on iOS; edit mode comes from a drag or from Edit Home.
         if (p.source === 'menu') p.opener.click()
@@ -675,7 +678,16 @@ export function Home({ children }: { children: ReactNode }) {
         e.stopImmediatePropagation()
         pressed = { on: e.target as Element, front: inFront() }
         s.select(s.selected.includes(id) ? s.selected.filter((i) => i !== id) : [...s.selected, id])
-      } else s.select([])
+      } else {
+        s.select([])
+        // What it opens has the user now, also where that was in front already.
+        if (p.thing.kind === 'icon' && !s.editing) pressed = { ...pressed, front: undefined }
+      }
+    }
+    // Tab or an arrow that ends on Home is a use of it, as a press is.
+    const keyup = (e: KeyboardEvent) => {
+      if ((e.key === 'Tab' || e.key.startsWith('Arrow')) && !e.altKey && !e.metaKey && e.target instanceof Element && homes(e.target))
+        pressed = { on: e.target, front: inFront() }
     }
     // Home itself, where nothing is. On a phone a hold there is edit mode (row.tsx), as on iOS.
     const atSpot = (target: EventTarget | null | undefined) => {
@@ -762,6 +774,7 @@ export function Home({ children }: { children: ReactNode }) {
         const again = e.shiftKey || e.key.toLowerCase() === 'y'
         if (!(again ? store.getState().redo() : store.getState().undo())) return
         e.preventDefault()
+        pressed = { ...pressed, front: inFront() } // it may have turned the page
         announce(again ? 'Done again' : 'Undone')
       } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
         const p = pick(e.target)
@@ -785,6 +798,7 @@ export function Home({ children }: { children: ReactNode }) {
       click,
       contextmenu: context,
       keydown: key,
+      keyup,
     }
     const stop = new AbortController(),
       signal = stop.signal
