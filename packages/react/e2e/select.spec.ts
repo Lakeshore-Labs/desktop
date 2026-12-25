@@ -414,3 +414,82 @@ test('a drag given up on a page with a window leaves Home the keys', async ({ pa
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => counts(page)).toEqual([4, 0])
 })
+
+for (const [from, choose] of [
+  ['the dock', (page: Page) => page.locator('[data-app-dock] [data-icon-id="dock:notes"], [data-icon-id="dock:notes"][data-app-source=dock]').first().click()],
+  ['the launcher', async (page: Page) => {
+    await page.locator('[data-app-launcher]').first().click()
+    await page.locator('[data-launcher] [role=option]').filter({ hasText: 'Notes' }).first().click()
+  }],
+  ['its icon’s menu', async (page: Page) => {
+    await at(page, 'notes').click({ button: 'right' })
+    await page.locator('[role^=menuitem]').filter({ hasText: 'Notes' }).first().click()
+  }],
+  ['a folder', async (page: Page) => {
+    await at(page, 'f').click()
+    await page.locator('[data-folder-panel] [data-icon-id=n2]').click()
+  }],
+] as const)
+  test(`an app already in front, chosen from ${from}, has the keys`, async ({ page }) => {
+    const folder = { kind: 'folder', id: 'f', name: 'Work', icons: [{ kind: 'icon', id: 'n2', entry: 'notes' }, { kind: 'icon', id: 'g2', entry: 'goals' }], cells: cell(0, 2) }
+    await desktop(page, [icon('notes', 0), icon('chat', 1), folder], [{ kind: 'icon', id: 'dock:notes', entry: 'notes' }])
+    await at(page, 'notes').click()
+    await expect(page.locator('[data-window]')).toHaveCount(1)
+    await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+    await choose(page)
+    await expect(page.locator('[data-folder-panel], [data-launcher], [role=menu]')).toHaveCount(0)
+    expect(await page.evaluate(`window.store.getState().doc.workspaces[0].windows.filter((w) => !w.minimised).length`)).toBe(1)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('ControlOrMeta+z')
+    expect(await counts(page)).toEqual([2, 0])
+  })
+
+test('Undo in Home’s menu that turns to a page with a window leaves Home the keys', async ({ page }) => {
+  await windowed(page)
+  await page.evaluate(`(() => { const s = window.store.getState(); s.home({ type: 'add', thing: { kind: 'icon', id: 'n2', entry: 'notes' }, to: { workspace: '2' } }); s.home({ type: 'remove', id: 'n2' }) })()`)
+  const g = await boxOf(page, 'goals')
+  await page.mouse.click(g.x + g.width + 40, g.y + 10, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'Undo' }).click()
+  await expect.poll(() => counts(page)).toEqual([4, 1])
+  expect(await page.evaluate('window.store.getState().shown')).toBe(1)
+  await expect(page.locator('[data-home-menu]')).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => counts(page)).toEqual([4, 0])
+})
+
+test('a drag the browser ends on a page with a window leaves Home the keys', async ({ page }) => {
+  await windowed(page)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'books' })`)
+  const from = await middle(page, 'chat')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(page.viewportSize()!.width - 4, from.y, { steps: 8 })
+  await expect.poll(() => page.evaluate('window.store.getState().shown')).toBe(1)
+  await page.evaluate(() => dispatchEvent(new Event('blur')))
+  await page.mouse.up()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => counts(page)).toEqual([4, 0])
+})
+
+test('a window opened on another page takes no keys from Home on this one', async ({ page }) => {
+  await desktop(page, [icon('notes', 0), icon('chat', 1)])
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+  await at(page, 'notes').click({ modifiers: ['Shift'] })
+  await page.evaluate(`window.store.getState().dispatch('2', { type: 'open', item: { address: 'desktop:goals' }, viewport: { w: 1400, h: 860 } })`)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => counts(page)).toEqual([2, 0])
+})
+
+test('an app opened in a sidebar takes the keys', async ({ page }) => {
+  await desktop(page, [icon('notes', 0), icon('goals', 0, 2), icon('chat', 1)], [], { sidebars: { right: { address: 'desktop:goals' } } })
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+  await at(page, 'goals').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await counts(page)).toEqual([2, 0])
+})

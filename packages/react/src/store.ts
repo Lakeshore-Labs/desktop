@@ -107,6 +107,10 @@ export type DesktopStore = StoreApi<{
   redo(): boolean
   canUndo: boolean
   canRedo: boolean
+  /** The last of what says whose the keys are: a window (or a sidebar) opened or brought forward on the
+   * workspace of a key, also one in front already, or a change to Home undone or done again. A new object each time. Never
+   * saved. */
+  last?: { did: 'opened'; workspace: string } | { did: 'undone' }
   /** The ids of the icons and folders selected on the workspace shown, for one action on them all. Another workspace shown,
    * or anything over Home, selects none. Never saved. */
   selected: readonly string[]
@@ -331,7 +335,7 @@ export function createDesktopStore({
       where = gains.length ? gains : step.dock ? [] : changed,
       at = where.length ? d.workspaces.indexOf(where[0]) : -1
     const seen = at < 0 || where.includes(d.workspaces[shown])
-    store.setState({ ...steps(), selected: [], ...(whole ? documented(d, next) : {}), ...(whole && !seen ? { shown: at } : {}) })
+    store.setState({ ...steps(), selected: [], ...(whole ? documented(d, next) : {}), ...(whole && !seen ? { shown: at } : {}), ...(whole && { last: { did: 'undone' } }) })
     return whole
   }
   const store = createStore<ReturnType<DesktopStore['getState']>>()((set, get) => ({
@@ -378,15 +382,20 @@ export function createDesktopStore({
       const side = sidebarOf(a)
       if (side) {
         get().setSidebarOpen(side, true)
+        set({ last: { did: 'opened', workspace: key } })
         return { workspace: key }
       }
       const e = evaluated(n, a)
       if (!e) return
       // Nothing changed: an answer only where it chose one there, a window opened or focused that was in front
       // already; any other action that changed nothing did nothing.
-      if (!e.d)
-        return (a.type === 'open' || a.type === 'focus') && e.ws.windows.some((o) => o.id === e.id) ? { workspace: key, id: e.id } : undefined
-      set(documented(e.d, get().next))
+      const opens = a.type === 'open' || a.type === 'focus'
+      if (!e.d) {
+        if (!opens || !e.ws.windows.some((o) => o.id === e.id)) return
+        set({ last: { did: 'opened', workspace: key } })
+        return { workspace: key, id: e.id }
+      }
+      set({ ...documented(e.d, get().next), ...(opens && { last: { did: 'opened', workspace: e.next.id } }) })
       return { workspace: e.next.id, id: e.id }
     },
     home(given, { undo = true } = {}) {
