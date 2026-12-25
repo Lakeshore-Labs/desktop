@@ -32,7 +32,7 @@ import {
 import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
 import { findThing, standsIn, reduceHome, type HomeAction } from './core/home.ts'
-import { listedItem } from './listed.ts'
+import { isSaved, listedItem } from './listed.ts'
 import { shallow as shallowEqual } from 'zustand/shallow'
 import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
 import type { Renderers } from './desktop.tsx'
@@ -337,7 +337,7 @@ export function createDesktopStore({
       const to = 'to' in a && 'workspace' in a.to && a.to.workspace === next.id
       if (to && doc.workspaces.length >= MAX_WORKSPACES) return
       const base = to ? { ...doc, workspaces: [...doc.workspaces, next] } : doc,
-        done = reduceHome(base, a, isListed)
+        done = reduceHome(base, a, isListed, (t, given) => isSaved(listed, t, given))
       if (!done) return
       if (done.doc !== base) {
         if (!roundTrips(done.doc)) return

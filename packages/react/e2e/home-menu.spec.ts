@@ -47,6 +47,14 @@ test('a card is added from it', async ({ page }) => {
   expect((await saved(page)).doc.workspaces[0].home.map((t) => t.kind)).toEqual(['icon', 'card'])
 })
 
+test('a card saved with no entry is the one offered, so it is not offered again', async ({ page }) => {
+  const [ws] = doc.workspaces
+  await start(page, { doc: { ...doc, workspaces: [{ ...ws, home: [...ws.home, { kind: 'card', id: 'c', item: { address: 'desktop:notes' } }] }] } })
+  await ask(page)
+  await item(page, 'Add card').click()
+  await expect(page.getByRole('button', { name: 'Add Notes card' })).toBeDisabled()
+})
+
 test('the wallpaper is changed from it, which stays to try another', async ({ page }) => {
   await start(page)
   await ask(page)

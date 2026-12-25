@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import { normalize, type HomeThing, type Icon, type Item, type Open } from './core/document.ts'
+import { normalize, type Card, type HomeThing, type Icon, type Item, type Open } from './core/document.ts'
 import { sameThing } from './core/home.ts'
 import type { Of, WorkspaceAction } from './core/workspace.ts'
 import type { RendererProps } from './desktop.tsx'
@@ -107,15 +107,26 @@ export const isApp = (listed: Entry[], i: { entry?: string; item?: Item; shortcu
   return !!entry && i.shortcut === undefined && (!i.item || normalize(i.item.address) === normalize(entry.address))
 }
 
-const owned = <T extends HomeThing | Omit<Icon, 'id'>>(listed: Entry[], t: T): T =>
-  t.kind === 'icon' && t.item && t.entry === undefined ? { ...t, entry: listedItem(listed, t.item)?.id } : t
+type New = Omit<Icon, 'id'> | Omit<Card, 'id'>
+// As the store writes it: with the entry that owns its address, and an app itself by its entry alone.
+function written(listed: Entry[], t: HomeThing | New): HomeThing | New {
+  if (t.kind === 'folder' || !t.item) return t
+  const entry = t.entry ?? listedItem(listed, t.item)?.id
+  if (t.kind === 'card') return { ...t, entry }
+  const { item, ...rest } = t
+  return !item!.name && !item!.icon && isApp(listed, { ...t, entry }) ? { ...rest, entry } : { ...t, entry }
+}
 
-/** Whether what stands there is the icon given: the same thing, or both the same app itself, whether written with its
- * entry's own address or by its entry alone. A file or a link saved with no entry is that of the entry that owns it. */
-export const isIcon = (listed: Entry[], there: HomeThing, icon: Omit<Icon, 'id'>) => {
-  const a = owned(listed, there),
-    b = owned(listed, icon)
-  return sameThing(a, b) || (a.kind === 'icon' && a.entry === b.entry && isApp(listed, a) && isApp(listed, b))
+/** Whether what stands there is what is to be added: the same thing, whichever way either was saved. A link to an app's own
+ * address under a name or a picture of its own is another thing than the app. */
+export const isSaved = (listed: Entry[], there: HomeThing, thing: New) => sameThing(written(listed, there), written(listed, thing))
+
+/** Whether what stands there is the icon or the card given, as a user sees it: the same thing, or both the same app itself,
+ * under whatever name. */
+export const isThing = (listed: Entry[], there: HomeThing, thing: New) => {
+  const a = written(listed, there),
+    b = written(listed, thing)
+  return sameThing(a, b) || (a.kind === 'icon' && b.kind === 'icon' && a.entry === b.entry && isApp(listed, a) && isApp(listed, b))
 }
 
 /** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */

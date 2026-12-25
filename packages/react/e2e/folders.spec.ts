@@ -203,6 +203,21 @@ test('all of it by the menus: group, open to rename, take out, ungroup', async (
   expect((await saved(page)).workspaces[0].home.map((t) => t.kind)).toEqual(['icon', 'icon', 'icon'])
 })
 
+test("after Rename, an icon's menu closed gives the focus back to that icon, and to the first where it is gone", async ({ page }) => {
+  await desktop(page, [folder(['notes', 'chat', 'books'], 2)])
+  await at(page, 'f').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await expect(page.getByLabel('Folder name')).toBeFocused()
+  await at(page, 'chat', 'folder').click({ button: 'right' })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-icon-menu]')).toHaveCount(0)
+  await expect(at(page, 'chat', 'folder')).toBeFocused()
+  await at(page, 'chat', 'folder').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Remove from folder' }).click()
+  await expect(page.locator('[data-icon-menu]')).toHaveCount(0)
+  await expect(at(page, 'notes', 'folder')).toBeFocused()
+})
+
 test('a link of no app has a menu too', async ({ page }) => {
   await desktop(page, [{ kind: 'icon', id: 'l', item: { address: 'https://link.test/', name: 'Link' } }], [icon('notes')])
   await at(page, 'l').click({ button: 'right' })

@@ -42,3 +42,39 @@ test('an id is one thing’s in the whole document: a repeated one is dropped on
   assert.equal(s.getState().doc.workspaces[0].home.length, 0)
   assert.equal(s.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', id: 'n', entry: 'files' } }), undefined)
 })
+
+test('a file, a link or a card saved with no entry is the one added again, on Home, in a folder and in the dock', () => {
+  const item = { address: 'files:/a.txt' }
+  const icon = { kind: 'icon', id: 'a', item }
+  const other = { kind: 'icon', id: 'n', entry: 'notes' }
+  const folder = { kind: 'folder', id: 'f', name: 'Work', icons: [icon, other] }
+  const thing = { kind: 'icon' as const, item }
+  for (const home of [[icon], [folder]]) {
+    const s = make(start({ workspaces: [{ id: 'w1', windows: [], home }] })),
+      was = s.getState().doc
+    assert.equal(s.getState().home({ type: 'add', to: { workspace: 'w1' }, thing })?.id, 'a')
+    assert.equal(s.getState().doc, was)
+  }
+  const grouped = make(start({ workspaces: [{ id: 'w1', windows: [], home: [folder] }] })),
+    was = grouped.getState().doc
+  assert.equal(grouped.getState().home({ type: 'group', icon: thing, onto: 'f' })?.id, 'f')
+  assert.equal(grouped.getState().doc, was)
+  const docked = make(start({ dock: [icon] }))
+  assert.equal(docked.getState().home({ type: 'add', to: { dock: true }, thing })?.id, 'a')
+  const card = make(start({ workspaces: [{ id: 'w1', windows: [], home: [{ kind: 'card', id: 'c', item }] }] }))
+  assert.equal(card.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'card', item, state: { n: 1 } } })?.id, 'c')
+  assert.deepEqual(card.getState().doc.workspaces[0].home, [{ kind: 'card', id: 'c', item, state: { n: 1 } }])
+  // Another file is another thing.
+  assert.notEqual(docked.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', item: { address: 'files:/b.txt' } } })?.id, 'a')
+})
+
+test("a link to an app's own address under its own name is not the app; one with none is, however it was saved", () => {
+  const app = { kind: 'icon', id: 'n', entry: 'notes' },
+    item = { address: 'https://notes.example/' }
+  const s = make(start({ dock: [app] }))
+  assert.notEqual(s.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', item: { ...item, name: 'Mine' } } })?.id, 'n')
+  assert.deepEqual(s.getState().doc.dock!.map((t) => t.kind === 'icon' && t.item?.name), [undefined, 'Mine'])
+  const written = make(start({ dock: [{ kind: 'icon', id: 'n', item }] }))
+  assert.equal(written.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'notes' } })?.id, 'n')
+  assert.equal(written.getState().doc.dock!.length, 1)
+})

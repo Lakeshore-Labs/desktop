@@ -92,7 +92,7 @@ function replaced(d: Document, id: string, by: HomeThing[]): Document {
   return holding(d, c, thingsIn(d, c)!.flatMap((t) => (t.id === id ? by : [t])))
 }
 
-const same = (a: Container, b: Container) => JSON.stringify(a) === JSON.stringify(b)
+const sameContainer = (a: Container, b: Container) => JSON.stringify(a) === JSON.stringify(b)
 const uncelled = <T extends HomeThing>(t: T): T => {
   const { cells: _, ...rest } = t
   return rest as T
@@ -120,19 +120,21 @@ function put(d: Document, to: Container, thing: HomeThing, at: Position | undefi
   return holding(d, to, there.toSpliced(before < 0 ? there.length : before, 0, uncelled(thing)))
 }
 
-/** The document after the action and the id of what it acted on, of the entries `listed`; none where it names what is
+/** The document after the action and the id of what it acted on, of the entries `listed`; `same` whether one there is the
+ * one to add, where the caller knows more of them than is written. None where it names what is
  * not shown, may not be done, or changes nothing (but `add`, which answers the one already there). */
 export function reduceHome(
   d: Document,
   a: HomeAction,
   listed: Listed,
+  same: (there: HomeThing, thing: New<Icon> | New<Card>) => boolean = sameThing,
 ): { doc: Document; id: string } | undefined {
   const shown = (t: Omit<HomeThing, 'id'>): boolean => shownThings([t as HomeThing], listed).length > 0
   if (a.type === 'add') {
     const { thing } = a,
       there = thingsIn(d, a.to)
     if (!there || !thing.id || !shown(thing) || (!('workspace' in a.to) && thing.kind !== 'icon')) return
-    const had = flat(there).find((t) => sameThing(t, thing))
+    const had = flat(there).find((t) => same(t, thing))
     if (had) {
       if (had.kind !== 'card' || thing.kind !== 'card' || !thing.state) return { doc: d, id: had.id }
       return { doc: holding(d, a.to, there.map((t) => (t === had ? { ...had, state: thing.state } : t))), id: had.id }
@@ -149,9 +151,9 @@ export function reduceHome(
     if (!moved && findThing(d, icon.id)) return
     const { thing } = onto
     if (thing.id === icon.id || thing.kind === 'card') return
-    if (moved && same(moved.in, { folder: thing.id })) return
+    if (moved && sameContainer(moved.in, { folder: thing.id })) return
     // Not put beside its like: a new one of what is there already is that one.
-    const had = !moved && (thing.kind === 'folder' ? thing.icons : [thing]).some((t) => sameThing(t, icon))
+    const had = !moved && (thing.kind === 'folder' ? thing.icons : [thing]).some((t) => same(t, icon))
     if (had) return thing.kind === 'folder' ? { doc: d, id: thing.id } : undefined
     if (thing.kind === 'icon' && (!a.folder || a.folder === icon.id || findThing(d, a.folder))) return
     const folder: Folder =
@@ -201,11 +203,11 @@ export function reduceHome(
       return JSON.stringify(next) === JSON.stringify(thing) ? undefined : changed(next)
     }
     case 'move': {
-      if (same(found.in, a.to) && 'workspace' in a.to)
+      if (sameContainer(found.in, a.to) && 'workspace' in a.to)
         return a.at && 'cell' in a.at ? reduceHome(d, { type: 'place', id: a.id, ...a.at }, listed) : undefined
       // Before itself is where it is.
       if (a.at && 'before' in a.at && a.at.before === a.id) return
-      if (same(found.in, a.to)) {
+      if (sameContainer(found.in, a.to)) {
         // Another place in the dock or in its folder; one that leaves it as it is shown changes nothing.
         const rest = here.filter((t) => t !== thing),
           before = a.at && 'before' in a.at ? a.at.before : undefined
