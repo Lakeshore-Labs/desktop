@@ -17,6 +17,7 @@ import { FolderFace, useOpenIcon } from './folder.tsx'
 import { HomeContext } from './home.tsx'
 import { entryOf, iconTile, isApp, isThing, nameOf, ofIcon, type Shortcut } from './listed.ts'
 import { useDesktop, useNarrow } from './store.ts'
+import { groupable, groupAll, removeAll } from './selection.ts'
 import { Tile } from './tile.tsx'
 import { WindowCommands } from './windows.tsx'
 
@@ -24,12 +25,50 @@ import { WindowCommands } from './windows.tsx'
 export type IconMenuProps = {
   of: Folder | (Omit<Icon, 'id'> & { id?: string })
   workspace: string
+  /** All those selected, where it is one of several: the menu is of them all. */
+  several?: DockThing[]
   close(): void
   /** Drawn after its own items. */
   children?: ReactNode
 }
 
-export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
+export function IconMenu(props: IconMenuProps) {
+  return props.several ? <SelectedMenu several={props.several}>{props.children}</SelectedMenu> : <OneMenu {...props} />
+}
+
+function SelectedMenu({ several, children }: { several: DockThing[]; children?: ReactNode }) {
+  const { store, shell, folder: folders } = useDesktop(),
+    { announce } = useContext(HomeContext)!
+  const n = several.length
+  return (
+    <>
+      {folders !== null && groupable(several) && (
+        <DropdownMenuItem
+          onSelect={() => {
+            if (!groupAll(store, several, shell.labels?.folder)) return
+            store.getState().select([])
+            announce(`${n} icons grouped`)
+          }}
+        >
+          <FolderPlus />
+          Group {n} icons
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem
+        onSelect={() => {
+          announce(`${removeAll(store, several)} icons removed from Home`)
+          store.getState().select([])
+        }}
+      >
+        <CircleMinus />
+        Remove {n} icons from Home
+      </DropdownMenuItem>
+      {children}
+    </>
+  )
+}
+
+function OneMenu({ of, workspace, close, children }: IconMenuProps) {
   const { store, listed, shell, folder: folders } = useDesktop(),
     narrow = useNarrow(),
     { openFolder, announce } = useContext(HomeContext)!,

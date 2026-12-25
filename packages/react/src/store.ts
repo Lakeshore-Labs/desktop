@@ -32,10 +32,12 @@ import {
 import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
 import { findThing, standsIn, reduceHome, type HomeAction } from './core/home.ts'
+import { stepBack, takeStep, type Step } from './core/undo.ts'
 import { isSaved, listedItem } from './listed.ts'
 import { shallow as shallowEqual } from 'zustand/shallow'
 import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
 import type { Renderers } from './desktop.tsx'
+import type { DockThing } from './core/index.ts'
 import type { Entry } from './listed.ts'
 import { shellNamed, type Shell } from './shell.ts'
 
@@ -92,8 +94,23 @@ export type DesktopStore = StoreApi<{
   preview(key: string, a: Action): Workspace | undefined
   /** The one way Home and the dock change: icons and cards added, moved between any two of them, placed and removed, as
    * `reduceHome` says. A workspace is named by its key (`next`, a new one past the last). Answers the id of what it acted
-   * on and the workspace it is in, none for the dock; or nothing where it was not applied. */
-  home(action: HomeAction): { id: string; workspace?: string } | undefined
+   * on and the workspace it is in, none for the dock; or nothing where it was not applied. Each is a step to undo, but what
+   * a card's renderer reports, and what is given `undo: false`: a place the desktop itself finds, say. Those of one string after
+   * another are one step: a name as it is typed. */
+  home(action: HomeAction, options?: { undo?: boolean | string }): { id: string; workspace?: string } | undefined
+  /** What `f` does to Home and the dock, in as many actions as it takes, undone as one. */
+  together<T>(f: () => T): T
+  /** Home and the dock as they were before the last change to them made here, its workspace shown; windows and the rest stay as
+   * they are. Whether there was one: a change from elsewhere (another tab, `setDocument`) leaves none. Never saved. */
+  undo(): boolean
+  /** The change last undone, done again. */
+  redo(): boolean
+  canUndo: boolean
+  canRedo: boolean
+  /** The ids of the icons and folders selected on the workspace shown, for one action on them all. Another workspace shown,
+   * or anything over Home, selects none. Never saved. */
+  selected: readonly string[]
+  select(ids: readonly string[]): void
   /** A window or a card moved, by its id where it is shown, from the workspace of one key to that of another
    * (`next`: a new one past the last), wherever they are when it comes. */
   moveToWorkspace(from: string, to: string, what: { id: string }): Done | undefined
@@ -117,8 +134,17 @@ export type DesktopStore = StoreApi<{
   replace(document: unknown): Document | undefined
 }>
 
+const MAX_STEPS = 50 // changes to Home and the dock that can be undone
 /** By an entry's id. */
 export type Badges = Record<string, number | true>
+
+/** The icons and folders selected on the workspace shown, as they are shown now, in the order they are read. */
+export const selectedThings = (s: Pick<ReturnType<DesktopStore['getState']>, 'selected' | 'visible' | 'shown'>): DockThing[] =>
+  !s.selected.length
+    ? []
+    : (s.visible.workspaces[s.shown]?.home ?? [])
+        .filter((t): t is DockThing => t.kind !== 'card' && s.selected.includes(t.id))
+        .sort((a, b) => (a.cells?.desktop?.y ?? 0) - (b.cells?.desktop?.y ?? 0) || (a.cells?.desktop?.x ?? 0) - (b.cells?.desktop?.x ?? 0))
 
 export const windowAt = (s: { doc: Document }, workspace: string, id: string) =>
   s.doc.workspaces.find((w) => w.id === workspace)?.windows.find((o) => o.id === id)
@@ -259,10 +285,62 @@ export function createDesktopStore({
     }
   }
   const indexOf = (key: string): number => pageOf(store.getState(), key)
+  // The steps back and, of those taken, forward again, the last one last. While a change of several actions is under way
+  // (`together`), what it began from: it is one step.
+  let back: Step[] = [],
+    forward: Step[] = [],
+    began: Document | undefined,
+    going: string | undefined // what the last step is of, as its caller says: more of it is the same step
+  const steps = () => ({ canUndo: back.length > 0, canRedo: forward.length > 0 })
+  const did = (was: Document, of?: string) => {
+    if (of !== undefined && of === going) return
+    going = of
+    const step = stepBack(was, store.getState().doc)
+    if (!step) return
+    back = [...back, step].slice(-MAX_STEPS)
+    forward = []
+    store.setState(steps())
+  }
+  // A document from elsewhere: where it changes Home or the dock, or has not a workspace of before, a step back would undo what
+  // is not its own.
+  const elsewhere = (was: Document, d: Document) => {
+    if (!was.workspaces.every((w) => d.workspaces.some((x) => x.id === w.id)) || stepBack(was, d)) {
+      back = forward = []
+      going = undefined
+    }
+    return steps()
+  }
+  const take = (from: 'back' | 'forward'): boolean => {
+    const step = (from === 'back' ? back : forward).at(-1),
+      { doc, next, shown } = store.getState()
+    if (!step) return false
+    going = undefined
+    const d = takeStep(doc, step),
+      other = stepBack(doc, d)
+    // One that cannot be kept whole is let go, with those under it.
+    const whole = roundTrips(d)
+    if (from === 'back') back = whole ? back.slice(0, -1) : []
+    else forward = whole ? forward.slice(0, -1) : []
+    if (whole && other) {
+      if (from === 'back') forward = [...forward, other]
+      else back = [...back, other]
+    }
+    // Shown is a workspace something comes back to; else one it changes, but for a change to the dock, which is on them all.
+    const changed = d.workspaces.filter((w) => step.homes[w.id]),
+      gains = changed.filter((w) => w.home.some((t) => !doc.workspaces.find((x) => x.id === w.id)?.home.some((o) => o.id === t.id))),
+      where = gains.length ? gains : step.dock ? [] : changed,
+      at = where.length ? d.workspaces.indexOf(where[0]) : -1
+    const seen = at < 0 || where.includes(d.workspaces[shown])
+    store.setState({ ...steps(), selected: [], ...(whole ? documented(d, next) : {}), ...(whole && !seen ? { shown: at } : {}) })
+    return whole
+  }
   const store = createStore<ReturnType<DesktopStore['getState']>>()((set, get) => ({
     ...documented(first),
     listed: own(entries),
     badges: {},
+    canUndo: false,
+    canRedo: false,
+    selected: [],
     shown: 0,
     editing: false,
     narrow: false,
@@ -311,7 +389,7 @@ export function createDesktopStore({
       set(documented(e.d, get().next))
       return { workspace: e.next.id, id: e.id }
     },
-    home(given) {
+    home(given, { undo = true } = {}) {
       let a: HomeAction
       try {
         a = JSON.parse(JSON.stringify(given)) as HomeAction
@@ -342,10 +420,28 @@ export function createDesktopStore({
       if (done.doc !== base) {
         if (!roundTrips(done.doc)) return
         set({ ...documented(done.doc, next), shown: kept(get().shown, doc, done.doc) })
+        if (undo && a.type !== 'card' && !began) did(doc, typeof undo === 'string' ? undo : undefined)
       }
       const at = standsIn(done.doc, done.id)
       return { id: done.id, ...(at && 'workspace' in at && { workspace: at.workspace }) }
     },
+    together(f) {
+      if (began) return f()
+      began = get().doc
+      try {
+        return f()
+      } finally {
+        const was = began
+        began = undefined
+        did(was)
+      }
+    },
+    select(ids) {
+      const was = get().selected
+      if (ids.length !== was.length || ids.some((id, i) => id !== was[i])) set({ selected: [...ids] })
+    },
+    undo: () => take('back'),
+    redo: () => take('forward'),
     preview(key, given) {
       const n = indexOf(key),
         a = n >= 0 ? filled(given) : undefined
@@ -368,30 +464,34 @@ export function createDesktopStore({
       if (get().sidebars[side]) get().setDocument((d) => withSidebarState(d, side, { ...d.sidebars?.[side], closed: !open }))
     },
     // A phone draws no overview: turned on it is not, and the desktop narrowing to one turns it off.
-    setNarrow: (narrow) => set({ narrow, ...(narrow && { overview: false }) }),
+    setNarrow: (narrow) => set({ narrow, ...(narrow && { overview: false, selected: [] }) }),
     setDocument(f) {
       const { doc } = get(),
         d = owned(doc, f(doc))
       // Kept only whole, as every change is: a reload gives back what is saved.
       if (!d || d === doc || !roundTrips(d)) return
-      set({ ...documented(d, get().next), shown: kept(get().shown, doc, d) })
+      set({ ...documented(d, get().next), shown: kept(get().shown, doc, d), ...elsewhere(doc, d) })
     },
-    show: (n) => set({ shown: Math.max(0, Math.min(n, lastPage(get().doc))) }),
+    show(n) {
+      const shown = Math.max(0, Math.min(n, lastPage(get().doc)))
+      if (shown !== get().shown) get().select([])
+      set({ shown })
+    },
     step: (dir) => get().show(get().shown + dir),
     setEditing: (editing) => set({ editing, ...(editing && { overview: false }) }),
     setPreviewing: (previewing) => set({ previewing }),
     setOverview: (overview) => {
       if (overview && get().narrow) return
-      set({ overview, ...(overview && { editing: false }) })
+      set({ overview, ...(overview && { editing: false, selected: [] }) })
     },
-    setFull: (full) => set({ full }),
+    setFull: (full) => set({ full, ...(full && { selected: [] }) }),
     setSkin: (skin) => get().setDocument((d) => ({ ...d, skin })),
     // The new document replaces this one, as another tab or the host has it: each workspace is the one of its id; a
     // workspace closed under this tab moves it to its neighbour.
     replace(raw) {
       const doc = loaded(raw)
       if (!doc) return
-      set({ ...documented(doc, get().next), shown: kept(get().shown, get().doc, doc) })
+      set({ ...documented(doc, get().next), shown: kept(get().shown, get().doc, doc), ...elsewhere(get().doc, doc) })
       return doc
     },
   }))

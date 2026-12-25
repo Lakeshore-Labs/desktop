@@ -11,11 +11,13 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.tsx'
-import { GRID, type Card, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
+import { GRID, type Card, type DockThing, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
 import { findThing, standsIn } from './core/home.ts'
 import { entryOf, isApp, isThing, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
 import { edgeHold } from './row.tsx'
-import { useDesktop, useNarrow, keyAt, pageOf } from './store.ts'
+import { useDesktop, useNarrow, keyAt, pageOf, selectedThings } from './store.ts'
+import { groupOnto, removeAll } from './selection.ts'
+import { front } from './core/workspace.ts'
 import { shellNamed } from './shell.ts'
 import { focusFolder, OpenFolder } from './folder.tsx'
 import { IconMenu } from './icon-menu.tsx'
@@ -26,20 +28,22 @@ import { animate } from 'motion'
 import { reduced } from './animate.ts'
 
 type Rect = { x: number; y: number; width: number; height: number }
-/** Where a drop goes, and its commit, which gives the id of what stands there then (what was dropped, or the folder it went
- * into), and none where nothing moved: another icon placed meanwhile is not the drop. */
+/** Where a drop goes, and its commit, which gives the ids of what stands there then (what was dropped, the one held first, or
+ * the folder it went into), and none where nothing moved: another icon placed meanwhile is not the drop. */
 type HomeDrop = {
   box: Rect
-  commit(): string | undefined
+  /** Where each of those held with it goes, on the grid. */
+  rest?: Rect[]
+  commit(): string[] | undefined
   /** What it would put together with what is dropped: said as it is done. */
   group?: string
 }
-/** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry, address and shortcut; or a
- * card, at its size. */
+/** Where what is dropped on Home goes: the icon of its id, here or anywhere, else one of its entry, address and shortcut, with
+ * the others held (`rest`), each as far from it as it was; or a card, at its size. */
 export type HomeGrid = (
   x: number,
   y: number,
-  of: { id?: string; entry?: string; item?: Item; shortcut?: string } | { card: Card; dx: number; dy: number },
+  of: { id?: string; entry?: string; item?: Item; shortcut?: string; rest?: { id: string; dx: number; dy: number }[] } | { card: Card; dx: number; dy: number },
 ) => HomeDrop | undefined
 export const HomeContext = createContext<
   | {
@@ -68,7 +72,10 @@ type Picked = {
   key: string
   opener: HTMLElement
 }
-type Menu = Picked & { box: Rect }
+type Menu = Picked & { box: Rect; several?: DockThing[] }
+/** Another icon selected with the one held, and how far its tile is from that one's. */
+type Along = Picked & { thing: DockThing; dx: number; dy: number }
+type TileProps = Omit<Parameters<typeof Tile>[0], 'size'>
 type Size = { width: number; height: number }
 const TILE = 60 // px, a dragged icon's tile where what was pressed draws none of a tile's size
 
@@ -89,8 +96,10 @@ export function Home({ children }: { children: ReactNode }) {
   }
   // What is drawn while dragged: the app's tile, or a card's outline, at its size and at the pointer less where it was
   // taken; and, let go, while it settles into its place (`landing`), when it is dragged no more.
-  const [visual, draw] = useState<{ tile?: Omit<Parameters<typeof Tile>[0], 'size'>; x: number; y: number; dx: number; dy: number; size: Size; target?: Rect; group?: boolean; landing?: boolean }>()
+  const [visual, draw] = useState<{ tile?: TileProps; rest?: { tile: TileProps; dx: number; dy: number }[]; others?: Rect[]; x: number; y: number; dx: number; dy: number; size: Size; target?: Rect; group?: boolean; landing?: boolean }>()
   const copy = useRef<HTMLDivElement>(null)
+  // The band drawn over Home, which selects the icons it touches.
+  const [banded, drawBand] = useState<Rect>()
   const grid = useRef<HomeGrid>(undefined)
   // The open folder; and whether an icon taken out of it is being dragged over Home, which hides it until the drag ends.
   const [opened, setOpened] = useState<{ id: string; naming?: boolean }>(),
@@ -113,8 +122,13 @@ export function Home({ children }: { children: ReactNode }) {
   }, [narrow, shownKey, covered])
   useEffect(() => {
     let press:
-      | (Picked & { id: number; x: number; y: number; dx: number; dy: number; size: Size; armed: boolean; touch: boolean })
+      | (Picked & { id: number; x: number; y: number; dx: number; dy: number; size: Size; armed: boolean; touch: boolean; rest?: Along[] })
       | undefined
+    let band: { id: number; x: number; y: number; was: readonly string[]; on: boolean } | undefined,
+      // Where the last press was, and the window in front then: with nothing in focus the keys are that place's, and a window
+      // opened since has them.
+      pressed: { on?: Element; front?: string } = {},
+      keyed: EventTarget | null = null // what the last key went to
     let timer: ReturnType<typeof setTimeout> | undefined,
       edge: ReturnType<typeof edgeHold> | undefined,
       blockClick = false,
@@ -187,7 +201,7 @@ export function Home({ children }: { children: ReactNode }) {
           const made = s.home({ type: 'group', icon: like?.id ?? (thing && !copy ? thing.id : of), onto: onto.id, name: shellNamed(shells, s.doc.skin).labels?.folder })
           const done = store.getState().doc !== was
           if (done && like && thing && !copy) s.home({ type: 'remove', id: thing.id })
-          return done ? made?.id : undefined
+          return done && made ? [made.id] : undefined
         },
       }
     }
@@ -206,7 +220,10 @@ export function Home({ children }: { children: ReactNode }) {
       const b = rectOf(by)
       return {
         box: { x: before ? b.x - 6 : b.x + b.width + 2, y: b.y, width: 4, height: Math.min(b.height, 60) },
-        commit: () => store.getState().home({ type: 'move', id: thing.id, to: { folder: folder.id }, at: { before: before?.dataset.iconId } })?.id,
+        commit() {
+          const moved = store.getState().home({ type: 'move', id: thing.id, to: { folder: folder.id }, at: { before: before?.dataset.iconId } })
+          return moved && [moved.id]
+        },
       }
     }
     const inside = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height
@@ -219,7 +236,8 @@ export function Home({ children }: { children: ReactNode }) {
       const { x, y, width, height } = tileOf(el)
       return { x: x - 6, y: y - 6, width: width + 12, height: height + 12 }
     }
-    const target = (x: number, y: number, p: Picked & { dx: number; dy: number }): HomeDrop | undefined => {
+    const called = (p: Picked & { rest?: Along[] }) => (p.rest?.length ? `${p.rest.length + 1} icons` : p.name)
+    const target = (x: number, y: number, p: Picked & { dx: number; dy: number; rest?: Along[] }): HomeDrop | undefined => {
       // Only where Home shows at that point: a window over it, or anything else drawn there, takes no drop.
       const over = document.elementFromPoint(x + view.x, y + view.y)
       if (over?.closest('[data-window]')) return
@@ -228,7 +246,7 @@ export function Home({ children }: { children: ReactNode }) {
       if (panel && !taken.current) return inside(x, y, rectOf(panel)) ? reorder(x, y, p, panel) : undefined
       // A card goes on the page shown, at its size, its corner where the outline's is.
       if (p.card) return grid.current?.(x, y, { card: p.card, dx: p.dx, dy: p.dy })
-      const { thing, of } = p
+      const { thing, of, rest = [] } = p
       const s = store.getState(),
         from = thing && standsIn(s.visible, thing.id),
         docked = from && 'dock' in from ? thing : undefined,
@@ -242,10 +260,11 @@ export function Home({ children }: { children: ReactNode }) {
       if (r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12) {
         const vertical = dock!.dataset.appDock === 'vertical',
           axis = vertical ? y : x
-        const held = docked ?? like(s.visible.dock)
+        const held = docked ?? like(s.visible.dock),
+          alike = rest.map((q) => s.visible.dock?.find((t) => q.of && isThing(listed, t, q.of))?.id)
         const pins = [...dock!.querySelectorAll<HTMLElement>('[data-icon-id]')]
           .filter(
-            (e) => e.getClientRects().length && e.dataset.iconId !== held?.id,
+            (e) => e.getClientRects().length && e.dataset.iconId !== held?.id && !alike.includes(e.dataset.iconId),
           )
         // In the middle half of an icon there, onto it.
         const onto = pins.find((e) => {
@@ -253,7 +272,7 @@ export function Home({ children }: { children: ReactNode }) {
             size = vertical ? b.height : b.width
           return Math.abs(axis - ((vertical ? b.y : b.x) + size / 2)) <= size / 4
         })
-        const group = onto && grouping(p, s.visible.dock?.find((t) => t.id === onto.dataset.iconId), around(onto), true, copy)
+        const group = onto && !rest.length && grouping(p, s.visible.dock?.find((t) => t.id === onto.dataset.iconId), around(onto), true, copy)
         if (group) return group
         const before = pins.find((e) => {
           const b = rectOf(e)
@@ -294,28 +313,47 @@ export function Home({ children }: { children: ReactNode }) {
               if (thing && thing.id !== there.id && !copy) s.home({ type: 'remove', id: thing.id })
             } else if (thing && !copy) id = s.home({ type: 'move', id: thing.id, to, at })?.id
             else if (of) id = s.home({ type: 'add', to, at, thing: of })?.id
-            return store.getState().doc !== was ? id : undefined
+            // Those held with it after it, each as it would go alone.
+            const ids = rest.map((q) => {
+              const s = store.getState(),
+                one = q.of && s.visible.dock?.find((t) => isThing(listed, t, q.of!))
+              if (!findThing(s.visible, q.thing.id)) return
+              if (!one && q.of && isApp(listed, q.of)) return s.home({ type: 'add', to, at, thing: q.of })?.id
+              const id = s.home({ type: 'move', id: one?.id ?? q.thing.id, to, at })?.id
+              if (one && !(q.of && isApp(listed, q.of))) s.home({ type: 'remove', id: q.thing.id })
+              return id
+            })
+            return store.getState().doc !== was ? [id, ...ids].filter((i) => i !== undefined) : undefined
           },
         }
       }
       // On an icon or a folder of the page shown, near its middle: onto it. A home screen's reach (Launcher3): halfway between
       // the tile's half and the cell's.
       const here = s.visible.workspaces[s.shown]?.home
-      if (grid.current && of)
+      const together = rest.map((q) => q.thing.id)
+      if (grid.current && of && rest.every((q) => q.thing.kind === 'icon'))
         for (const t of here ?? []) {
-          const el = t.kind !== 'card' && t.id !== thing?.id && drawnOf(t.id)
+          const el = t.kind !== 'card' && t.id !== thing?.id && !together.includes(t.id) && drawnOf(t.id)
           if (!el) continue
           const tile = tileOf(el),
             cell = rectOf(el)
           const reach = (tile.width / 2 + (Math.min(cell.width, cell.height) + GRID.gap) / 2) / 2
           if (Math.hypot(x - tile.x - tile.width / 2, y - tile.y - tile.height / 2) > reach) continue
-          const group = grouping(p, t, around(el), false, false)
-          if (group) return group
+          const group = grouping({ ...p, name: called(p) }, t, around(el), false, false)
+          if (!group) continue
+          return {
+            ...group,
+            commit() {
+              const into = group.commit()
+              if (into) groupOnto(store, together, into[0])
+              return into
+            },
+          }
         }
       // What is dropped: the one pressed, from here, another page, the dock or a folder; from the launcher, one of the app.
       // One from the dock whose like is on this page already is that one, put there.
       const same = docked && like(here)
-      const drop = grid.current?.(x, y, { ...of, id: same?.id ?? thing?.id })
+      const drop = grid.current?.(x, y, { ...of, id: same?.id ?? thing?.id, rest: rest.map((q) => ({ id: q.thing.id, dx: q.dx, dy: q.dy })) })
       if (!drop || !same) return drop
       return {
         ...drop,
@@ -327,23 +365,36 @@ export function Home({ children }: { children: ReactNode }) {
       }
     }
     // As its icon is drawn: a file under its own name, on its app's artwork; a card, as its outline.
+    const pictured = (p: Picked): TileProps =>
+      p.of?.shortcut === undefined ? { ...p.app, name: p.name, tile: p.item.icon ?? p.app?.tile } : iconTile(listed, p.of, { entry: p.of.entry, item: p.item })
     const drawn = (p: NonNullable<typeof press>) => ({
       dx: p.dx,
       dy: p.dy,
       size: p.size,
-      tile: p.card ? undefined : p.of?.shortcut === undefined ? { ...p.app, name: p.name, tile: p.item.icon ?? p.app?.tile } : iconTile(listed, p.of, { entry: p.of.entry, item: p.item }),
+      tile: p.card ? undefined : pictured(p),
+      rest: p.rest?.map((q) => ({ tile: pictured(q), dx: q.dx, dy: q.dy })),
     })
     // Where what is held would go: an icon by the middle of its tile as drawn, wherever in it it was taken; and by the pointer
-    // where nothing takes it there, its middle off the screen's side or past the dock's edge. A card by its corner.
-    const over = (p: NonNullable<typeof press>, x: number, y: number) =>
-      (p.card ? undefined : target(x - p.dx + p.size.width / 2, y - p.dy + p.size.height / 2, p)) ?? target(x, y, p)
+    // where nothing takes it there and its middle is off the screen, or the pointer is on the dock or in the open folder. A card
+    // by its corner.
+    const over = (p: NonNullable<typeof press>, x: number, y: number) => {
+      if (p.card) return target(x, y, p)
+      const mx = x - p.dx + p.size.width / 2,
+        my = y - p.dy + p.size.height / 2
+      const on = [document.querySelector<HTMLElement>('[data-app-dock]'), panelOf()].some((e) => e && inside(x, y, rectOf(e)))
+      return target(mx, my, p) ?? (on || !inside(mx, my, { x: 0, y: 0, width: view.w, height: view.h }) ? target(x, y, p) : undefined)
+    }
     // Let go at x, y, what was dragged settles from there into its place: into the icon or the card of `id`, which stands there
     // at once, its tile shown when this gets to it; or into the folder it was put in. With no `id` it goes back to where it
     // was taken, but not into a launcher or a menu, which closes. Not under reduced motion.
-    const settle = (p: NonNullable<typeof press>, x: number, y: number, id?: string, drop?: HomeDrop) => {
+    const settle = (p: NonNullable<typeof press>, x: number, y: number, ids?: string[], drop?: HomeDrop) => {
+      const id = ids?.[0]
       if (reduced() || (id === undefined && (p.source === 'drawer' || p.source === 'menu'))) return
       const into = drop?.group !== undefined,
-        named = `[${p.card ? 'data-card-id' : 'data-icon-id'}="${CSS.escape(id ?? '')}"]`
+        // Those held with it settle with it, as they are held, but in the dock, where they are not.
+        rigid = id === undefined || !!drop?.rest,
+        shownOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`[${p.card ? 'data-card-id' : 'data-icon-id'}="${CSS.escape(id)}"]`)].find((n) => n.getClientRects().length)
+      const others = new Set<HTMLElement>()
       let place: HTMLElement | undefined,
         motion: ReturnType<typeof animate> | undefined,
         frames = 0
@@ -352,6 +403,7 @@ export function Home({ children }: { children: ReactNode }) {
         cancelAnimationFrame(next)
         motion?.stop()
         delete place?.dataset.landing
+        for (const o of others) delete o.dataset.landing
         draw(undefined)
       }
       // The grid draws a drop a frame or two after the document has it: until then it is not at the cell it was let go at.
@@ -361,8 +413,13 @@ export function Home({ children }: { children: ReactNode }) {
       }
       const go = () => {
         const e = copy.current
-        place = id === undefined ? p.opener : [...document.querySelectorAll<HTMLElement>(named)].find((n) => n.getClientRects().length)
+        place = id === undefined ? p.opener : shownOf(id)
         if (place && !into) place.dataset.landing = '' // stilled, so it is measured where it stands
+        if (rigid && !into)
+          for (const q of p.rest ?? []) {
+            const its = id === undefined ? q.opener : shownOf(q.thing.id)
+            if (its) others.add(its).forEach((o) => (o.dataset.landing = ''))
+          }
         if (++frames < 10 && (!place || !arrived(place))) {
           next = requestAnimationFrame(go)
           return
@@ -385,8 +442,10 @@ export function Home({ children }: { children: ReactNode }) {
       }
       let next = requestAnimationFrame(go)
       landing = end
-      draw({ ...drawn(p), x, y, landing: true })
+      const picture = drawn(p)
+      draw({ ...picture, rest: rigid || into ? picture.rest : undefined, x, y, landing: true })
     }
+    const openers = (p: NonNullable<typeof press>) => [p.opener, ...(p.rest ?? []).map((q) => q.opener)]
     const clear = () => {
       clearTimeout(timer)
       cancelAnimationFrame(frame)
@@ -395,7 +454,7 @@ export function Home({ children }: { children: ReactNode }) {
       if (press) {
         // What was dragged out of the menu leaves it closed; it stood hidden meanwhile, as a touch goes on where it began.
         if (moving && press.source === 'menu') setMenu(undefined)
-        delete press.opener.dataset.held
+        for (const o of openers(press)) delete o.dataset.held
         if (document.body.hasPointerCapture(press.id)) document.body.releasePointerCapture(press.id)
       }
       press = undefined
@@ -415,7 +474,7 @@ export function Home({ children }: { children: ReactNode }) {
     const paint = () => {
       if (!press || !moving) return
       const drop = over(press, last.x, last.y)
-      const next = { ...drawn(press), ...last, target: drop?.box, group: !!drop?.group }
+      const next = { ...drawn(press), ...last, target: drop?.box, others: drop?.rest, group: !!drop?.group }
       const at = (v?: { x: number; y: number; target?: Rect; group?: boolean }) => JSON.stringify([v?.x, v?.y, v?.target, v?.group])
       draw((was) => (at(was) === at(next) ? was : next))
     }
@@ -442,9 +501,34 @@ export function Home({ children }: { children: ReactNode }) {
         return
       }
       blockClick = false
+      endBand()
+      const p = pick(e.target),
+        s = store.getState(),
+        on = e.target instanceof Element ? e.target : undefined
+      // In a menu, or anything else that floats over what asked for it, it is still where that was asked for; so is a press
+      // that only closes one, which goes to the root as nothing under it takes any.
+      if (on !== document.documentElement && !on?.closest('[role=menu],[data-radix-popper-content-wrapper]')) pressed = { on: on?.closest('[data-window],[data-card-id],[data-sidebar]') ?? on, front: inFront() }
+      // Pressed anywhere else, what was selected is no more; not in a menu, which may be of it.
+      const adds = e.shiftKey || e.ctrlKey || e.metaKey,
+        chosen = !!p && isSelected(p)
+      if (!(adds && (p?.source === 'home' || atSpot(on))) && !chosen && !on?.closest('[role=menu]')) s.select([])
       if (!e.isPrimary || e.button !== 0) return
-      const p = pick(e.target)
-      if (!p) return
+      if (!p) {
+        // Over Home itself, but on its scroll bar.
+        if (e.pointerType !== 'touch' && atSpot(on) && !coveredHome() && !(on!.matches('[data-cards]') && e.offsetX >= on!.clientWidth))
+          band = { id: e.pointerId, x: e.clientX - view.x, y: e.clientY - view.y, was: adds ? s.selected : [], on: false }
+        return
+      }
+      const main = chosen ? tileOf(p.opener) : undefined
+      const rest =
+        main &&
+        selectedThings(s).flatMap((thing): Along[] => {
+          const el = thing.id !== p.thing!.id && drawnOf(thing.id),
+            its = el && pick(el)
+          if (!its) return []
+          const r = tileOf(el)
+          return [{ ...its, thing, dx: r.x - main.x, dy: r.y - main.y }]
+        })
       // Where in it it was taken: a card's outline and an icon's tile stay under the pointer as they were. One drawn as no
       // tile, or a small one (a menu's shortcut, a strip's button), is a tile centred there.
       const own = p.card ? p.opener : p.source === 'menu' ? null : p.opener.querySelector('[data-tile], .app-tile'),
@@ -462,6 +546,7 @@ export function Home({ children }: { children: ReactNode }) {
         size: { width: whole.width, height: whole.height },
         armed: e.pointerType !== 'touch',
         touch: e.pointerType === 'touch',
+        ...(rest?.length && { rest }),
       }
       if (!press.touch) return
       timer = setTimeout(
@@ -475,7 +560,34 @@ export function Home({ children }: { children: ReactNode }) {
         store.getState().editing && p.source !== 'drawer' ? 0 : 450,
       )
     }
+    const isSelected = (p: Picked) => p.source === 'home' && !!p.thing && store.getState().selected.includes(p.thing.id)
+    const endBand = () => {
+      if (band?.on && document.body.hasPointerCapture(band.id)) document.body.releasePointerCapture(band.id)
+      band = undefined
+      drawBand(undefined)
+    }
+    // The icons whose tile or name the band touches, with those selected before it where it adds to them.
+    const stretch = (e: PointerEvent, b: NonNullable<typeof band>) => {
+      const x = e.clientX - view.x,
+        y = e.clientY - view.y
+      if (!b.on) {
+        if (Math.hypot(x - b.x, y - b.y) < 4) return
+        b.on = true
+        document.body.setPointerCapture(b.id)
+      }
+      e.preventDefault()
+      const box = { x: Math.min(x, b.x), y: Math.min(y, b.y), width: Math.abs(x - b.x), height: Math.abs(y - b.y) }
+      const touches = (r: Rect) => r.x < box.x + box.width && box.x < r.x + r.width && r.y < box.y + box.height && box.y < r.y + r.height
+      drawBand(box)
+      const s = store.getState()
+      const within = (s.visible.workspaces[s.shown]?.home ?? []).flatMap((t) => {
+        const el = t.kind !== 'card' && drawnOf(t.id)
+        return el && [...el.children].some((c) => touches(rectOf(c))) ? [t.id] : []
+      })
+      s.select([...new Set([...b.was, ...within])])
+    }
     const move = (e: PointerEvent) => {
+      if (band && e.pointerId === band.id) return stretch(e, band)
       if (!press || e.pointerId !== press.id) return
       const at = { x: e.clientX - view.x, y: e.clientY - view.y },
         distance = Math.hypot(at.x - press.x, at.y - press.y)
@@ -487,7 +599,7 @@ export function Home({ children }: { children: ReactNode }) {
       e.preventDefault()
       last = at
       if (!moving) {
-        press.opener.dataset.held = ''
+        for (const o of openers(press)) o.dataset.held = ''
         document.body.setPointerCapture(press.id)
         moving = true
         // A held touch is the home screen's edit mode, as on iOS; a mouse drag moves the icon and nothing else.
@@ -506,10 +618,14 @@ export function Home({ children }: { children: ReactNode }) {
       paint()
     }
     const up = (e: PointerEvent) => {
+      if (band && e.pointerId === band.id) {
+        if (band.on) blockClick = true
+        return endBand()
+      }
       if (!press || e.pointerId !== press.id) return
       const p = press,
         dragged = moving
-      let stands: string | undefined, drop: HomeDrop | undefined
+      let stands: string[] | undefined, drop: HomeDrop | undefined
       if (dragged || (p.touch && p.armed)) {
         blockClick = true
         e.preventDefault()
@@ -517,12 +633,16 @@ export function Home({ children }: { children: ReactNode }) {
       if (dragged) {
         // Said as it is: placed where what was dropped moved, else nothing did.
         drop = over(p, e.clientX - view.x, e.clientY - view.y)
-        stands = drop?.commit()
-        announce(stands !== undefined ? (drop?.group ?? `${p.name} placed`) : 'Move cancelled')
+        const s = store.getState()
+        // The icons it pushes aside and those held with it are one change with it.
+        stands = drop && s.together(drop.commit)
+        announce(stands ? (drop?.group ?? `${called(p)} placed`) : 'Move cancelled')
+        if (stands && p.rest) s.select(drop?.rest ? stands : [])
+        used()
       } else if (p.touch && p.armed && !p.card) {
         // A long press without a drag shows the icon's menu, as on iOS; edit mode comes from a drag or from Edit Home.
         if (p.source === 'menu') p.opener.click()
-        else setMenu({ ...p, box: rectOf(p.opener) })
+        else openMenu(p)
       }
       const stays = panelOf() && !taken.current // dropped in the open folder, which stays open
       clear()
@@ -533,6 +653,7 @@ export function Home({ children }: { children: ReactNode }) {
       }
     }
     const cancel = () => {
+      endBand()
       if (press?.armed) blockClick = true
       if (moving) apps(false)
       clear()
@@ -545,21 +666,76 @@ export function Home({ children }: { children: ReactNode }) {
         blockClick = false
         e.preventDefault()
         e.stopImmediatePropagation()
+        return
+      }
+      const p = narrow ? undefined : pick(e.target)
+      if (p?.source !== 'home' || !p.thing) return
+      // With Shift, Ctrl or Cmd an icon is selected or no more, not opened.
+      const s = store.getState(),
+        { id } = p.thing
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        pressed = { on: e.target as Element, front: inFront() }
+        s.select(s.selected.includes(id) ? s.selected.filter((i) => i !== id) : [...s.selected, id])
+      } else {
+        s.select([])
+        // What it opens has the user now, also where that was in front already.
+        if (p.thing.kind === 'icon' && !s.editing) pressed = { ...pressed, front: undefined }
       }
     }
+    // After a drag Home was last used on the page shown, whatever window that has in front.
+    const used = () => {
+      pressed = { on: document.body, front: inFront() }
+    }
+    // Tab or an arrow that moves the focus to something of Home is a use of it, as a press is; one that moves nothing is not.
+    const keyup = (e: KeyboardEvent) => {
+      if ((e.key === 'Tab' || e.key.startsWith('Arrow')) && e.target !== keyed && e.target instanceof Element && homes(e.target))
+        pressed = { on: e.target, front: inFront() }
+    }
     // Home itself, where nothing is. On a phone a hold there is edit mode (row.tsx), as on iOS.
-    const bare = (target: EventTarget | null) => {
+    const atSpot = (target: EventTarget | null | undefined) => {
       const s = store.getState()
       return (
-        !narrow && asks && !s.full && !s.overview && target instanceof Element &&
+        !narrow && !s.full && !s.overview && target instanceof Element &&
         !!target.closest('[data-row]') && !target.closest('[data-window],[data-card-id],button,input,a')
       )
+    }
+    const bare = (target: EventTarget | null) => asks && atSpot(target)
+    const inFront = () => {
+      const s = store.getState(),
+        ws = s.visible.workspaces[s.shown]
+      return ws && front(ws)?.id
+    }
+    // Whether a folder or a dialog is open over Home.
+    const coveredHome = () => !!panelOf() || [...document.querySelectorAll('[role=dialog]')].some((d) => !d.closest('[data-window]') && d.getClientRects().length)
+    // Whether a key pressed there is Home's: not where something is written, nor in a window, a card, a menu or a dialog.
+    const atHome = (target: EventTarget | null) => {
+      const s = store.getState()
+      if (s.full || s.overview || !(target instanceof Element) || coveredHome()) return false
+      const now = inFront()
+      if (now !== undefined && now !== pressed.front) return false
+      // With nothing in focus, where the last press was, unless that is gone.
+      if (target === document.body) return !pressed.on?.getClientRects().length || pressed.on === document.body || homes(pressed.on)
+      return homes(target)
+    }
+    const homes = (target: Element) => {
+      return (
+        !!target.closest('[data-row],[data-app-dock],[data-app-launcher]') &&
+        !target.closest('[data-window],[data-card-id],[role=menu],[role=dialog],input,textarea,select,[contenteditable]')
+      )
+    }
+    // The menu of an icon, or of all those selected where it is one of several.
+    const openMenu = (p: Picked) => {
+      const things = selectedThings(store.getState())
+      setMenu({ ...p, box: rectOf(p.opener), ...(things.length > 1 && isSelected(p) && { several: things }) })
     }
     const ask = (x: number, y: number) => {
       const s = store.getState()
       setSpot({ x, y, key: keyAt(s, s.shown), was: document.activeElement })
     }
     const context = (e: MouseEvent) => {
+      endBand() // a Mac's Ctrl and click asks for the menu
       const p = pick(e.target)
       if (!p && bare(e.target)) {
         e.preventDefault()
@@ -569,22 +745,50 @@ export function Home({ children }: { children: ReactNode }) {
       if (!p || p.card) return
       e.preventDefault()
       if (press || p.source === 'menu') return // a held touch has its own release; never interrupt a drag
-      setMenu({ ...p, box: rectOf(p.opener) })
+      openMenu(p)
     }
     const key = (e: KeyboardEvent) => {
+      keyed = e.target
       if (e.key === 'Escape' && press) {
         e.preventDefault()
         e.stopImmediatePropagation()
         const p = press,
           dragged = moving
         cancel()
-        if (dragged) settle(p, last.x, last.y)
+        if (dragged) {
+          settle(p, last.x, last.y)
+          used()
+        }
         focusHome()
+      } else if (e.key === 'Escape' && band?.on) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        store.getState().select(band.was)
+        endBand()
+      } else if (press || band) {
+        return // the rest wait for the pointer
+      } else if (e.key === 'Escape' && store.getState().selected.length && atHome(e.target)) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        store.getState().select([])
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && atHome(e.target)) {
+        const things = selectedThings(store.getState())
+        if (!things.length) return
+        e.preventDefault()
+        const gone = removeAll(store, things)
+        store.getState().select([])
+        announce(`${gone} ${gone === 1 ? 'icon' : 'icons'} removed from Home`)
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && ['z', 'y'].includes(e.key.toLowerCase()) && atHome(e.target)) {
+        const again = e.shiftKey || e.key.toLowerCase() === 'y'
+        if (!(again ? store.getState().redo() : store.getState().undo())) return
+        e.preventDefault()
+        pressed = { ...pressed, front: inFront() } // it may have turned the page
+        announce(again ? 'Done again' : 'Undone')
       } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
         const p = pick(e.target)
         if (p && !p.card && p.source !== 'menu') {
           e.preventDefault()
-          setMenu({ ...p, box: rectOf(p.opener) })
+          openMenu(p)
         } else if (!p && (e.target === document.body || bare(e.target)) && !narrow && asks) {
           // Asked by the keyboard with nothing in focus: in the middle, as there is no pointer to put it at.
           const s = store.getState()
@@ -602,6 +806,7 @@ export function Home({ children }: { children: ReactNode }) {
       click,
       contextmenu: context,
       keydown: key,
+      keyup,
     }
     const stop = new AbortController(),
       signal = stop.signal
@@ -610,6 +815,7 @@ export function Home({ children }: { children: ReactNode }) {
     addEventListener('blur', cancel, { signal })
     return () => {
       landing?.()
+      endBand()
       clear()
       stop.abort()
     }
@@ -625,6 +831,7 @@ export function Home({ children }: { children: ReactNode }) {
       {visual &&
         createPortal(
           <div aria-hidden data-app-drag={visual.landing ? undefined : ''} className="app-drag">
+            {visual.others?.map((r, i) => <div key={i} className="app-drop" style={{ left: r.x, top: r.y, width: r.width, height: r.height }} />)}
             {visual.target && (
               <div
                 data-app-drop
@@ -643,8 +850,20 @@ export function Home({ children }: { children: ReactNode }) {
               className={visual.tile ? 'app-drag-icon' : 'app-drag-card glass rounded-(--card-r)'}
               style={{ ...visual.size, transform: `translate(${visual.x - visual.dx}px, ${visual.y - visual.dy}px)` }}
             >
+              {visual.rest?.map((q, i) => (
+                <div key={i} className="absolute size-full" style={{ left: q.dx, top: q.dy }}>
+                  <Tile {...q.tile} size="size-full" />
+                </div>
+              ))}
               {visual.tile && <Tile {...visual.tile} size="size-full" />}
             </div>
+          </div>,
+          view.el!,
+        )}
+      {banded &&
+        createPortal(
+          <div aria-hidden className="app-drag">
+            <div data-app-band className="app-band" style={{ left: banded.x, top: banded.y, width: banded.width, height: banded.height }} />
           </div>,
           view.el!,
         )}
@@ -677,7 +896,7 @@ export function Home({ children }: { children: ReactNode }) {
           onOpenChange={() => setMenu(undefined)}
         >
           <DropdownMenuTrigger
-            aria-label={`${menu.name} options`}
+            aria-label={menu.several ? `${menu.several.length} icons, options` : `${menu.name} options`}
             style={{
               position: 'fixed',
               left: menu.box.x,
@@ -704,7 +923,7 @@ export function Home({ children }: { children: ReactNode }) {
               if (document.activeElement !== menu.opener) document.querySelector<HTMLElement>('[data-app-launcher]')?.focus({ preventScroll: true })
             }}
           >
-            <MenuItems of={menu.thing ?? menu.of!} workspace={menu.key} close={() => setMenu(undefined)} />
+            <MenuItems of={menu.thing ?? menu.of!} several={menu.several} workspace={menu.key} close={() => setMenu(undefined)} />
           </DropdownMenuContent>
         </DropdownMenu>
       )}

@@ -235,16 +235,15 @@ function nearestFree(taken: Cell[], near: Cell, cols: number, rows: number): Cel
 export const fitsRows = (next: readonly Placed[], before: readonly Placed[], rows: number) =>
   next.every((p) => p.y + p.h <= rows || before.some((b) => b.i === p.i && b.y + b.h > rows))
 
-/** Push-aside, moved cell first. Finite rows fit the display where a cell fits there at its size; what does not stays
+/** Push-aside, the cells moved first, each where it was put. Finite rows fit the display where a cell fits there at its size; what does not stays
  * its size below them. */
-export function settle(layout: Placed[], moved: string | undefined, cols: number, rows = Infinity): Placed[] {
-  const fixed = layout.find((p) => p.i === moved)
-  const order = layout.filter((p) => p !== fixed).sort((a, b) => a.y - b.y || a.x - b.x)
-  if (fixed) order.unshift(fixed)
+export function settle(layout: Placed[], moved: string | readonly string[] | undefined, cols: number, rows = Infinity): Placed[] {
+  const fixed = layout.filter((p) => (typeof moved === 'string' ? p.i === moved : moved?.includes(p.i)))
+  const order = [...fixed, ...layout.filter((p) => !fixed.includes(p)).sort((a, b) => a.y - b.y || a.x - b.x)]
   const placed: Placed[] = []
   for (const p of order) {
     let c = { ...p, w: Math.min(p.w, cols), x: Math.max(0, Math.min(p.x, cols - Math.min(p.w, cols))) }
-    if (p === fixed) {
+    if (fixed.includes(p)) {
       placed.push(c)
       continue
     }

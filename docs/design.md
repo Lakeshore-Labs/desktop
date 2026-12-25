@@ -267,6 +267,15 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
 - **The launcher's folders.** The host's, by an entry's `folder`, and never saved: they come after the entries in none, open in
   the launcher itself, and Escape, Back or Backspace leaves one. Searching looks through every entry. A folder of one is that
   entry, and a host that draws no folders has none here.
+- **Several at once**, on a desktop. A band drawn over Home with a mouse selects the icons and folders whose tile or name it
+  touches; Shift, Ctrl or Cmd and a click selects one more or one fewer, and with the band adds to those selected. One of
+  them dragged takes the rest along, each as far from it as it stood: on the grid, onto an icon or a folder (icons only),
+  into the dock beside what is there, or to another page. The menu of one of them, and Delete, are of them all
+  (`IconMenuProps.several`). Escape, or a press elsewhere, selects none. The store has the ids (`selected`), never saved.
+- **Undo.** Each change to Home or the dock is a step back (`undo`, `redo`, of the store; `together` makes several actions
+  one): Ctrl or Cmd+Z and Home's menu. A step holds what the containers it changed had before, so windows, the skin and what
+  a card has kept since stay. The last 50 are held, in this tab and not saved; a change to Home or the dock from elsewhere
+  (another tab, `setDocument`) leaves none, as a step back would undo what is not its own. A phone has no menu for it.
 - **Folders.** The rules are a home screen's (Launcher3, reimplemented): an icon dropped near the middle of another makes
   a folder in its place, near the middle of a folder goes in it, and elsewhere in the cell takes the cell; one held 400 ms
   outside its open folder is dragged on over Home; a folder left with one icon, hidden ones counted, is that icon again.
