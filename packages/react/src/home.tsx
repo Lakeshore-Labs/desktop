@@ -127,7 +127,8 @@ export function Home({ children }: { children: ReactNode }) {
     let band: { id: number; x: number; y: number; was: readonly string[]; on: boolean } | undefined,
       // Where the last press was, and the window in front then: with nothing in focus the keys are that place's, and a window
       // opened since has them.
-      pressed: { on?: Element; front?: string } = {}
+      pressed: { on?: Element; front?: string } = {},
+      keyed: EventTarget | null = null // what the last key went to
     let timer: ReturnType<typeof setTimeout> | undefined,
       edge: ReturnType<typeof edgeHold> | undefined,
       blockClick = false,
@@ -637,8 +638,7 @@ export function Home({ children }: { children: ReactNode }) {
         stands = drop && s.together(drop.commit)
         announce(stands ? (drop?.group ?? `${called(p)} placed`) : 'Move cancelled')
         if (stands && p.rest) s.select(drop?.rest ? stands : [])
-        // Home was last used here, whatever window this page has in front.
-        if (stands) pressed = { on: document.body, front: inFront() }
+        used()
       } else if (p.touch && p.armed && !p.card) {
         // A long press without a drag shows the icon's menu, as on iOS; edit mode comes from a drag or from Edit Home.
         if (p.source === 'menu') p.opener.click()
@@ -684,9 +684,13 @@ export function Home({ children }: { children: ReactNode }) {
         if (p.thing.kind === 'icon' && !s.editing) pressed = { ...pressed, front: undefined }
       }
     }
-    // Tab or an arrow that ends on Home is a use of it, as a press is.
+    // After a drag Home was last used on the page shown, whatever window that has in front.
+    const used = () => {
+      pressed = { on: document.body, front: inFront() }
+    }
+    // Tab or an arrow that moves the focus to something of Home is a use of it, as a press is; one that moves nothing is not.
     const keyup = (e: KeyboardEvent) => {
-      if ((e.key === 'Tab' || e.key.startsWith('Arrow')) && !e.altKey && !e.metaKey && e.target instanceof Element && homes(e.target))
+      if ((e.key === 'Tab' || e.key.startsWith('Arrow')) && e.target !== keyed && e.target instanceof Element && homes(e.target))
         pressed = { on: e.target, front: inFront() }
     }
     // Home itself, where nothing is. On a phone a hold there is edit mode (row.tsx), as on iOS.
@@ -744,13 +748,17 @@ export function Home({ children }: { children: ReactNode }) {
       openMenu(p)
     }
     const key = (e: KeyboardEvent) => {
+      keyed = e.target
       if (e.key === 'Escape' && press) {
         e.preventDefault()
         e.stopImmediatePropagation()
         const p = press,
           dragged = moving
         cancel()
-        if (dragged) settle(p, last.x, last.y)
+        if (dragged) {
+          settle(p, last.x, last.y)
+          used()
+        }
         focusHome()
       } else if (e.key === 'Escape' && band?.on) {
         e.preventDefault()

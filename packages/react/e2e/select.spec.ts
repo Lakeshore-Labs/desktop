@@ -387,3 +387,30 @@ test('the icon of an app already in front gives that app the keys', async ({ pag
   await page.keyboard.press('ControlOrMeta+z')
   expect(await counts(page)).toEqual([1, 0])
 })
+
+test('an arrow that moves the focus nowhere does not take the keys from the app just opened', async ({ page }) => {
+  await desktop(page)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'books' })`)
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await counts(page)).toEqual([3, 0])
+})
+
+test('a drag given up on a page with a window leaves Home the keys', async ({ page }) => {
+  await windowed(page)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'books' })`)
+  const from = await middle(page, 'chat'),
+    { width, height } = page.viewportSize()!
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(width - 4, from.y, { steps: 8 })
+  await expect.poll(() => page.evaluate('window.store.getState().shown')).toBe(1)
+  await page.mouse.move(40, height / 2, { steps: 4 })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  expect(await counts(page)).toEqual([3, 0])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => counts(page)).toEqual([4, 0])
+})
