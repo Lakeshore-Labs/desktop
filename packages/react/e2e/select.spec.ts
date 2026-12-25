@@ -470,3 +470,26 @@ test('a drag the browser ends on a page with a window leaves Home the keys', asy
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => counts(page)).toEqual([4, 0])
 })
+
+test('a window opened on another page takes no keys from Home on this one', async ({ page }) => {
+  await desktop(page, [icon('notes', 0), icon('chat', 1)])
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+  await at(page, 'notes').click({ modifiers: ['Shift'] })
+  await page.evaluate(`window.store.getState().dispatch('2', { type: 'open', item: { address: 'desktop:goals' }, viewport: { w: 1400, h: 860 } })`)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => counts(page)).toEqual([2, 0])
+})
+
+test('an app opened in a sidebar takes the keys', async ({ page }) => {
+  await desktop(page, [icon('notes', 0), icon('goals', 0, 2), icon('chat', 1)], [], { sidebars: { right: { address: 'desktop:goals' } } })
+  await at(page, 'notes').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(`window.store.getState().home({ type: 'remove', id: 'chat' })`)
+  await at(page, 'goals').click()
+  await expect(page.locator('[data-window]')).toHaveCount(1)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await counts(page)).toEqual([2, 0])
+})

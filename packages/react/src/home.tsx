@@ -802,12 +802,13 @@ export function Home({ children }: { children: ReactNode }) {
       keydown: key,
       keyup,
     }
-    // What is opened has the user, from wherever and also where it was in front already. An undo from Home stays Home's, as it
+    // What is opened on the page shown has the user, from wherever and also where it was in front already. An undo from Home stays Home's, as it
     // may turn to a page with a window.
     const unsubscribe = store.subscribe((s, was) => {
       if (s.last === was.last) return
-      if (s.last?.did === 'opened') pressed = { ...pressed, front: undefined }
-      else if (pressed.front === inFront(was)) pressed = { ...pressed, front: inFront(s) }
+      if (s.last?.did === 'opened') {
+        if (s.last.workspace === keyAt(s, s.shown)) pressed = { ...pressed, front: undefined }
+      } else if (pressed.front === inFront(was)) pressed = { ...pressed, front: inFront(s) }
     })
     const stop = new AbortController(),
       signal = stop.signal
