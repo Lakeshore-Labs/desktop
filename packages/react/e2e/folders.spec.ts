@@ -225,6 +225,32 @@ test('a link of no app has a menu too', async ({ page }) => {
   expect((await saved(page)).workspaces[0].home).toEqual([])
 })
 
+test("a link to an app's own address under its own name is not the app: neither's menu nor drag takes it for the other", async ({ page }) => {
+  const mine = { kind: 'icon', id: 'm', entry: 'notes', item: { address: 'desktop:notes', name: 'Mine' }, cells: { desktop: { x: 2, y: 1, w: 1, h: 1 } } }
+  const names = (things: Thing[] = []) => things.map((t) => (t as { item?: { name?: string } }).item?.name ?? t.entry)
+  const pick = (name: string) => page.getByRole('menuitem', { name, exact: true }).click()
+  await desktop(page, [mine], [icon('notes')])
+  // The app's menu adds the app, and takes that away again, not the link.
+  await at(page, 'notes', 'dock').click({ button: 'right' })
+  await pick('Add to Home')
+  expect(names((await saved(page)).workspaces[0].home)).toEqual(['Mine', 'notes'])
+  await at(page, 'notes', 'dock').click({ button: 'right' })
+  await pick('Remove from Home')
+  expect(names((await saved(page)).workspaces[0].home)).toEqual(['Mine'])
+  // The link's menu puts the link in the dock, under its name.
+  await at(page, 'm').click({ button: 'right' })
+  await pick('Add to Dock')
+  expect(names((await saved(page)).dock)).toEqual(['notes', 'Mine'])
+  await at(page, 'm').click({ button: 'right' })
+  await pick('Remove from Dock')
+  expect(names((await saved(page)).dock)).toEqual(['notes'])
+  // So does a drag of it.
+  const dock = (await page.locator('[data-app-dock]').boundingBox())!
+  await drag(page, await tile(page, 'm'), { x: dock.x + dock.width - 2, y: dock.y + dock.height / 2 })
+  await page.mouse.up()
+  await expect.poll(async () => names((await saved(page)).dock).sort()).toEqual(['Mine', 'notes'])
+})
+
 test('in edit mode a folder still opens, its icons open nothing, and its button takes it apart', async ({ page }) => {
   await desktop(page, [folder(['notes', 'chat'], 2)])
   await page.evaluate(() => (window as unknown as { store: { getState(): { setEditing(v: boolean): void } } }).store.getState().setEditing(true))

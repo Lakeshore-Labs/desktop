@@ -74,9 +74,7 @@ export function IconMenu({ of, workspace, close, children }: IconMenuProps) {
     const its = ofIcon(listed, t)
     return its ? nameOf(listed, its) : ''
   }
-  // The app itself is kept by its entry alone.
-  const { id: _, cells: __, ...thing } = of
-  const kept: Omit<Icon, 'id'> = isApp(listed, of) ? { kind: 'icon', entry: of.entry } : thing
+  const { id: _, cells: __, ...kept } = of
   // The app's own icon offers its shortcuts, first; a shortcut's icon does what it does, and is no window's.
   const shortcuts = isApp(listed, of) ? (entry?.shortcuts ?? []) : []
   const iconOfShortcut = (shortcut: string) => ({ kind: 'icon' as const, entry: of.entry, shortcut })

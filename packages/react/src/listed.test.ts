@@ -231,3 +231,17 @@ test('a file saved with no entry is the one saved with the entry that owns it', 
   assert.equal(isThing(listed, link, { kind: 'icon', entry: 'files:Home' }), true)
   assert.equal(isThing(listed, { kind: 'icon', id: 'a', entry: 'files:Home' }, link), true)
 })
+
+test("a link to an app's own address under its own name or picture is another thing than the app, and opens it still", () => {
+  const listed: Entry[] = [{ id: 'notes', name: 'Notes', address: 'desktop:notes' }]
+  const app = { kind: 'icon' as const, id: 'n', entry: 'notes' }
+  const link = (more: object, entry?: string) => ({ kind: 'icon' as const, id: 'l', ...(entry && { entry }), item: { address: 'desktop:notes', ...more } })
+  for (const own of [link({ name: 'Mine' }), link({ name: 'Mine' }, 'notes'), link({ icon: 'mine.png' }, 'notes')]) {
+    assert.equal(isThing(listed, own, app), false)
+    assert.equal(isThing(listed, app, own), false)
+    assert.equal(isThing(listed, { ...own, id: 'again' }, own), true)
+  }
+  assert.equal(isApp(listed, link({ name: 'Mine' }, 'notes')), true)
+  // Under the app's own name it is the app.
+  assert.equal(isThing(listed, link({ name: 'Notes' }), app), true)
+})

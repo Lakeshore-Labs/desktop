@@ -151,7 +151,7 @@ export function Home({ children }: { children: ReactNode }) {
       const is = thing ? ofIcon(listed, thing) : app && { entry: app.id, item: { address: app.address } }
       if (!is) return
       const { id: _, cells: __, ...own } = thing ?? { kind: 'icon' as const }
-      const of: Omit<Icon, 'id'> = !thing || isApp(listed, thing) ? { kind: 'icon', entry: is.entry } : own
+      const of: Omit<Icon, 'id'> = thing ? own : { kind: 'icon', entry: is.entry }
       return { app: entryOf(listed, is), thing, of, name: nameOf(listed, is), item: is.item, source, key, opener }
     }
     // What is dropped put together with what it is dropped on: the two in a new folder, or it in the folder there. None where

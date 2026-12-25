@@ -101,33 +101,28 @@ export function iconTile(listed: Entry[], i: { entry?: string; shortcut?: string
   if (entry && glyph && typeof glyph !== 'string') return { ...entry, tile: undefined, icons: undefined, icon: glyph }
   return { ...entry, name: i.shortcut !== undefined && !of.item.icon && entry ? entry.name : nameOf(listed, of), tile: of.item.icon ?? entry?.tile }
 }
-/** Whether an icon is a listed app itself, not one of its files or shortcuts or a link: of its entry, at its entry's own address. */
+/** Whether an icon opens a listed app itself, not one of its files or shortcuts or a link: of its entry, at its entry's own
+ * address, under whatever name. */
 export const isApp = (listed: Entry[], i: { entry?: string; item?: Item; shortcut?: string }) => {
   const entry = listed.find((l) => l.id === i.entry)
   return !!entry && i.shortcut === undefined && (!i.item || normalize(i.item.address) === normalize(entry.address))
 }
 
 type New = Omit<Icon, 'id'> | Omit<Card, 'id'>
-// As the store writes it: with the entry that owns its address, and an app itself by its entry alone.
+// With the entry that owns its address, and an app itself by its entry alone. A name or a picture other than the app's is
+// the user's own: such an icon opens the app and is not it.
 function written(listed: Entry[], t: HomeThing | New): HomeThing | New {
   if (t.kind === 'folder' || !t.item) return t
-  const entry = t.entry ?? listedItem(listed, t.item)?.id
-  if (t.kind === 'card') return { ...t, entry }
-  const { item, ...rest } = t
-  return !item!.name && !item!.icon && isApp(listed, { ...t, entry }) ? { ...rest, entry } : { ...t, entry }
+  const entry = t.entry === undefined ? listedItem(listed, t.item) : listed.find((l) => l.id === t.entry),
+    of = t.entry ?? entry?.id
+  if (t.kind === 'card') return { ...t, entry: of }
+  const { item, ...app } = t,
+    own = !!item!.icon || (!!item!.name && item!.name !== entry?.name)
+  return !own && isApp(listed, { ...t, entry: of }) ? { ...app, entry: of } : { ...t, entry: of }
 }
 
-/** Whether what stands there is what is to be added: the same thing, whichever way either was saved. A link to an app's own
- * address under a name or a picture of its own is another thing than the app. */
-export const isSaved = (listed: Entry[], there: HomeThing, thing: New) => sameThing(written(listed, there), written(listed, thing))
-
-/** Whether what stands there is the icon or the card given, as a user sees it: the same thing, or both the same app itself,
- * under whatever name. */
-export const isThing = (listed: Entry[], there: HomeThing, thing: New) => {
-  const a = written(listed, there),
-    b = written(listed, thing)
-  return sameThing(a, b) || (a.kind === 'icon' && b.kind === 'icon' && a.entry === b.entry && isApp(listed, a) && isApp(listed, b))
-}
+/** Whether what stands there is the icon or the card given, whichever way either was saved. */
+export const isThing = (listed: Entry[], there: HomeThing, thing: New) => sameThing(written(listed, there), written(listed, thing))
 
 /** Whether an address is within a scope, as the Web App Manifest defines it: the same origin, and a path that starts with the scope's. */
 export function within(address: string, scope: string): boolean {
