@@ -281,7 +281,7 @@
 [data-card-id][data-held] { opacity: .4; }
 /* Where what was let go is settling to: in its place at once, its tile shown when that gets to it. */
 [data-landing], .react-grid-item:has([data-landing]) { transition: none !important; }
-[data-landing] :is([data-tile], .app-tile) { visibility: hidden; }
+[data-landing]:not([data-card-id]) :is([data-tile], .app-tile, .app-strip) { visibility: hidden; }
 .app-drop { position: absolute; border-radius: 18px; background: rgb(255 255 255 / .18); outline: 2px solid rgb(255 255 255 / .65); outline-offset: -2px; }
 /* A drop on an icon, which makes a folder of the two or adds to one: a ring round its tile. */
 .app-drop[data-group] { border-radius: calc(var(--tile-r) + 6px); background: rgb(255 255 255 / .28); outline-width: 3px; animation: pop-in .16s ease-out; }

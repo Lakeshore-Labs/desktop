@@ -333,9 +333,10 @@ export function Home({ children }: { children: ReactNode }) {
       size: p.size,
       tile: p.card ? undefined : p.of?.shortcut === undefined ? { ...p.app, name: p.name, tile: p.item.icon ?? p.app?.tile } : iconTile(listed, p.of, { entry: p.of.entry, item: p.item }),
     })
-    // Where what is held would go: an icon by the middle of its tile as drawn, wherever in it it was taken; a card by its corner.
+    // Where what is held would go: an icon by the middle of its tile as drawn, wherever in it it was taken; and by the pointer
+    // where nothing takes it there, its middle off the screen's side or past the dock's edge. A card by its corner.
     const over = (p: NonNullable<typeof press>, x: number, y: number) =>
-      p.card ? target(x, y, p) : target(x - p.dx + p.size.width / 2, y - p.dy + p.size.height / 2, p)
+      (p.card ? undefined : target(x - p.dx + p.size.width / 2, y - p.dy + p.size.height / 2, p)) ?? target(x, y, p)
     // Let go at x, y, what was dragged settles from there into its place: into the icon or the card of `id`, which stands there
     // at once, its tile shown when this gets to it; or into the folder it was put in. With no `id` it goes back to where it
     // was taken, but not into a launcher or a menu, which closes. Not under reduced motion.
@@ -367,8 +368,10 @@ export function Home({ children }: { children: ReactNode }) {
           return
         }
         if (!e || !place?.getClientRects().length) return end()
-        const to = p.card ? rectOf(place) : tileOf(place),
-          { width, height } = p.size,
+        const to = p.card ? rectOf(place) : tileOf(place)
+        // Taken from a page no more shown, it has no place to go back to.
+        if (to.x + to.width <= 0 || to.x >= view.w) return end()
+        const { width, height } = p.size,
           at = (r: Rect, scale: number) => `translate(${r.x + (r.width - width) / 2}px, ${r.y + (r.height - height) / 2}px) scale(${scale})`
         motion = animate(
           e,

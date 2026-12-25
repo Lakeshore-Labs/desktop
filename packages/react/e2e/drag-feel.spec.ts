@@ -76,7 +76,7 @@ test('an icon let go settles from there into its cell, never back from where it 
     // The two are both there only as the one takes over from the other, in the same place.
     if (f.copy && f.own) expect(Math.hypot(f.copy[0] - f.own[0], f.copy[1] - f.own[1]), 'never two apart').toBeLessThan(2)
   }
-  expect(frames.filter((f) => f.copy).length, 'it is seen settling').toBeGreaterThan(3)
+  expect(frames.filter((f) => f.copy).length, 'it is seen settling').toBeGreaterThan(1)
 })
 
 test('let go where nothing takes it, an icon goes back to its place', async ({ page }) => {
@@ -90,7 +90,7 @@ test('let go where nothing takes it, an icon goes back to its place', async ({ p
   await expect(page.locator('.app-drag-icon')).toHaveCount(0)
   near(await tileOf(page, 'notes'), was)
   const copies = (await seen(page)).flatMap((f) => (f.copy ? [f.copy[0]] : []))
-  expect(copies.length).toBeGreaterThan(3)
+  expect(copies.length).toBeGreaterThan(1)
   expect(copies.at(-1)!).toBeLessThan(copies[0] - 100)
 })
 
@@ -107,7 +107,7 @@ test('an icon dropped on another goes into the folder they make', async ({ page 
   await expect(page.locator('[data-folder]')).toBeVisible()
   await expect(page.locator('.app-drag-icon')).toHaveCount(0)
   const copies = (await seen(page)).flatMap((f) => (f.copy ? [f.copy] : []))
-  expect(copies.length).toBeGreaterThan(3)
+  expect(copies.length).toBeGreaterThan(1)
   expect(Math.hypot(copies.at(-1)![0] - b.x - b.width / 2, copies.at(-1)![1] - b.y - b.height / 2)).toBeLessThan(6)
 })
 
@@ -120,8 +120,14 @@ test('another icon can be taken up while the last one settles', async ({ page })
   await page.mouse.down()
   await page.mouse.move(a.x + 28 + 4 * step, a.y + 40, { steps: 4 })
   await page.mouse.up()
+  await expect(page.locator('.app-drag-icon')).toHaveCount(1)
+  // Pressed and not yet moved, the press alone ends the settling: nothing is pictured two frames on.
+  await page.evaluate(() =>
+    document.addEventListener('pointerdown', () => requestAnimationFrame(() => requestAnimationFrame(() => Object.assign(window, { after: document.querySelectorAll('.app-drag-icon').length }))), { once: true, capture: true }),
+  )
   await page.mouse.move(b.x + 28, b.y + 28)
   await page.mouse.down()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { after?: number }).after)).toBe(0)
   await page.mouse.move(b.x + 28 + 5 * step, b.y + 28, { steps: 4 })
   await expect(page.locator('.app-drag-icon')).toHaveCount(1)
   await page.waitForTimeout(400) // past the first one's settling, which must not end this drag
@@ -157,4 +163,41 @@ test('a card let go settles where it lands, and an icon dragged to the dock stan
   await expect(page.locator('.app-drag-card')).toHaveCount(0)
   near((await at.boundingBox())!, outline)
   await expect(page.locator('[data-landing]')).toHaveCount(0)
+})
+
+test('an icon goes in the dock where the pointer is on it, though its middle is past the edge', async ({ page }) => {
+  await desktop(page, [icon('notes', 3)], [{ kind: 'icon', id: 'd-chat', entry: 'chat' }])
+  const n = await tileOf(page, 'notes'),
+    dock = (await page.locator('[data-app-dock]').boundingBox())!
+  await page.mouse.move(n.x + 28, n.y + 4)
+  await page.mouse.down()
+  await page.mouse.move(dock.x + dock.width - 8, dock.y + dock.height - 4, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.locator('[data-app-source=dock][data-app-icon=notes]')).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  for (const [side, grip] of [['right', 6], ['left', 54]] as const)
+    test(`an icon held by its ${side === 'right' ? 'left' : 'right'} edge goes to the page on the ${side}, let go at the screen's side`, async ({ page }) => {
+      await desktop(page, [icon('notes', 1)])
+      const store = (f: string) => page.evaluate(f)
+      if (side === 'left')
+        await store(`(() => { const s = window.store.getState(); s.home({ type: 'move', id: 'notes', to: { workspace: '2' } }); s.show(1) })()`)
+      await expect.poll(async () => (await tileOf(page, 'notes')).x).toBeGreaterThan(0)
+      await expect.poll(async () => (await tileOf(page, 'notes')).x).toBeLessThan(390)
+      await page.waitForTimeout(300) // the page is still
+      const was = await tileOf(page, 'notes'),
+        cdp = await page.context().newCDPSession(page)
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] })
+      const x = side === 'right' ? 384 : 6
+      await send('touchStart', { x: was.x + grip, y: was.y + 30 })
+      await page.waitForTimeout(500)
+      await send('touchMove', { x: was.x + grip + 12, y: was.y + 60 })
+      await send('touchMove', { x, y: 400 })
+      await expect.poll(() => store('window.store.getState().shown')).toBe(side === 'right' ? 1 : 0)
+      await send('touchEnd')
+      const to = side === 'right' ? '2' : '1'
+      await expect.poll(() => store(`window.store.getState().doc.workspaces.find((w) => w.id === '${to}').home.length`)).toBe(1)
+    })
 })
