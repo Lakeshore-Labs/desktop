@@ -28,6 +28,9 @@ export type Entry = {
   scope?: string
   /** Whether it may have several windows. */
   multiple?: boolean
+  /** Whether it is a page of its own on a narrow screen: tapped there, the browser goes to its address, as a link
+   * does, so the address, the browser's Back and a reload are that page's. A window like any other on a wide screen. */
+  page?: boolean
   /** A finished picture, drawn as given: the same as one icon of purpose `any`. */
   tile?: string
   /** Its icons, as a Web App Manifest's: the app's own artwork, which the shell cuts and finishes. */
