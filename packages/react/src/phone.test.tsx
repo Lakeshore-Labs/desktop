@@ -165,3 +165,26 @@ test("the host's status slot is drawn on a phone, beside the pages' controls", (
   const account = screen.getByRole('button', { name: 'Account' })
   expect(account.closest('.phone-pages')?.querySelector('[aria-label="Workspaces"]')).toBeTruthy()
 })
+
+test('an entry that is a page of its own is gone to on a phone, and nothing is opened over the desktop', () => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  const store = createDesktopStore({ fallback: { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }], dock: [{ kind: 'icon', id: 'dock:books', entry: 'books' }] } })
+  store.getState().setListed([{ id: 'books', name: 'Books', address: books, page: true }])
+  store.getState().setNarrow(true)
+  const assign = vi.spyOn(location, 'assign').mockImplementation(() => {})
+  render(
+    <DesktopContext.Provider value={{ store, renderers: {}, shells, wallpapers: [] }}>
+      <HomeContext.Provider value={{ drawer: false, apps: () => {}, grid: { current: undefined }, dragging: false, openFolder: () => {}, announce: () => {}, addCard: () => {} }}>
+        <div data-desktop>
+          <Phone />
+        </div>
+      </HomeContext.Provider>
+    </DesktopContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Books' }))
+  expect(assign).toHaveBeenCalledWith(books)
+  expect([store.getState().full, store.getState().doc.workspaces[0].windows]).toEqual([undefined, []])
+})
