@@ -78,3 +78,17 @@ test("a link to an app's own address under its own name is not the app; one with
   assert.equal(written.getState().home({ type: 'add', to: { dock: true }, thing: { kind: 'icon', entry: 'notes' } })?.id, 'n')
   assert.equal(written.getState().doc.dock!.length, 1)
 })
+
+test("an app added under its own name or picture is kept by its entry alone, in the dock and in a group", () => {
+  const pictured = { ...notes, tile: 'notes.png' }
+  const s = createDesktopStore({ document: start({ dock: [{ kind: 'icon', id: 'f', entry: 'files' }] }), entries: [pictured, files] })
+  const item = { address: notes.address, name: 'Notes', icon: 'notes.png' }
+  const added = s.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', item } })!
+  assert.deepEqual(s.getState().doc.workspaces[0].home, [{ kind: 'icon', id: added.id, entry: 'notes' }])
+  s.getState().home({ type: 'group', icon: { kind: 'icon', id: 'g', item }, onto: 'f' })
+  const [folder] = s.getState().doc.dock!
+  assert.deepEqual(folder.kind === 'folder' && folder.icons[1], { kind: 'icon', id: 'g', entry: 'notes' })
+  // Under another it keeps it.
+  const own = s.getState().home({ type: 'add', to: { workspace: 'w1' }, thing: { kind: 'icon', item: { ...item, icon: 'mine.png' } } })!
+  assert.notEqual(own.id, added.id)
+})

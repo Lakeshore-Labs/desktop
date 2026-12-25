@@ -26,13 +26,12 @@ import {
   type Workspace,
   visibleWorkspace,
   newId,
-  normalize,
   type Listed,
 } from './core/index.ts'
 import { moveToWorkspace, visibleOf } from './core/index.ts'
 import { evaluate } from './core/workspace.ts'
 import { findThing, standsIn, reduceHome, type HomeAction } from './core/home.ts'
-import { isThing, listedItem } from './listed.ts'
+import { isThing, listedItem, written } from './listed.ts'
 import { shallow as shallowEqual } from 'zustand/shallow'
 import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
 import type { Renderers } from './desktop.tsx'
@@ -330,8 +329,7 @@ export function createDesktopStore({
         const owner = thing.item && thing.entry === undefined ? capture(thing.item) : undefined
         if (owner !== undefined) thing.entry = owner
         // The app's own address is the app itself: kept by its entry alone, so it follows the address the host gives it.
-        const entry = thing.kind === 'icon' && thing.item && !thing.item.name && !thing.item.icon && listed.find((l) => l.id === thing.entry)
-        if (entry && normalize(thing.item!.address) === normalize(entry.address)) delete thing.item
+        if (thing.kind === 'icon' && !('item' in written(listed, thing))) delete thing.item
       }
       // On the page past the last, the workspace kept ready is made in the same change.
       const to = 'to' in a && 'workspace' in a.to && a.to.workspace === next.id

@@ -109,15 +109,15 @@ export const isApp = (listed: Entry[], i: { entry?: string; item?: Item; shortcu
 }
 
 type New = Omit<Icon, 'id'> | Omit<Card, 'id'>
-// With the entry that owns its address, and an app itself by its entry alone. A name or a picture other than the app's is
-// the user's own: such an icon opens the app and is not it.
-function written(listed: Entry[], t: HomeThing | New): HomeThing | New {
+/** What is to be saved of a thing: with the entry that owns its address, and an app itself by its entry alone. A name or a
+ * picture other than the app's is the user's own: such an icon opens the app and is not it. */
+export function written(listed: Entry[], t: HomeThing | New): HomeThing | New {
   if (t.kind === 'folder' || !t.item) return t
   const entry = t.entry === undefined ? listedItem(listed, t.item) : listed.find((l) => l.id === t.entry),
     of = t.entry ?? entry?.id
   if (t.kind === 'card') return { ...t, entry: of }
   const { item, ...app } = t,
-    own = !!item!.icon || (!!item!.name && item!.name !== entry?.name)
+    own = (!!item!.icon && item!.icon !== entry?.tile) || (!!item!.name && item!.name !== entry?.name)
   return !own && isApp(listed, { ...t, entry: of }) ? { ...app, entry: of } : { ...t, entry: of }
 }
 
