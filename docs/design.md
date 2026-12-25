@@ -252,7 +252,8 @@ the treatment: shape, sheen, ring and shadow (`--tile-r`, `--tile-sheen`, `--til
   a narrow screen's fit of the other. Where arranged windows fill the area, Home is not drawn
   and takes no drop, the gaps beside them included. A mouse drags an
   icon without any mode; a touch long-press drag enters edit mode, and a long press alone shows the icon's menu, as on
-  iOS. An icon or a card held at the screen's side flips to the next page while the drag goes on, and is placed there
+  iOS. What is dragged stays under the pointer where it was taken, an icon placed by the middle of
+  its tile; let go, it settles from there into its place, or back where it was. An icon or a card held at the screen's side flips to the next page while the drag goes on, and is placed there
   on release; both are dragged by Home's one drag layer, the grid only sizing cards. An app's Home icon dropped on the
   dock is put there and stays on Home on a desktop (the macOS Dock keeps a reference); on a phone it moves into the dock
   (iOS), as a file, a link or a folder does on both.

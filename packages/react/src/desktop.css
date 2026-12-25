@@ -279,6 +279,9 @@
 .app-drag-icon { position: absolute; top: 0; left: 0; filter: drop-shadow(0 12px 14px rgb(0 0 0 / .4)); }
 .app-drag-card { position: absolute; top: 0; left: 0; opacity: .85; box-shadow: 0 24px 48px -12px rgb(0 0 0 / .45); }
 [data-card-id][data-held] { opacity: .4; }
+/* Where what was let go is settling to: in its place at once, its tile shown when that gets to it. */
+[data-landing], .react-grid-item:has([data-landing]) { transition: none !important; }
+[data-landing] :is([data-tile], .app-tile) { visibility: hidden; }
 .app-drop { position: absolute; border-radius: 18px; background: rgb(255 255 255 / .18); outline: 2px solid rgb(255 255 255 / .65); outline-offset: -2px; }
 /* A drop on an icon, which makes a folder of the two or adds to one: a ring round its tile. */
 .app-drop[data-group] { border-radius: calc(var(--tile-r) + 6px); background: rgb(255 255 255 / .28); outline-width: 3px; animation: pop-in .16s ease-out; }
