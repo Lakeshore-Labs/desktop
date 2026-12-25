@@ -199,12 +199,12 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
               // From another page, with its place, in one change, at its own size: the width a narrow page draws it at is
               // not saved.
               const cell = { ...cellOf(target), w, h }
-              if (!store.getState().home({ type: 'move', id: card.id, to: { workspace: key }, at: { bp, cell } })?.workspace) return false
+              if (!store.getState().home({ type: 'move', id: card.id, to: { workspace: key }, at: { bp, cell } })?.workspace) return
               save(next.filter((l) => l.i !== id), layout, id)
             }
             // Where it was let go, as the store has it afterwards, and that is not where it was drawn.
             const landed = store.getState().doc.workspaces.find((w) => w.id === key)?.home.find((t) => t.id === card.id)?.cells?.[bp]
-            return landed?.x === target.x && landed.y === target.y && !sameCell(layout.find((l) => l.i === id), target)
+            return landed?.x === target.x && landed.y === target.y && !sameCell(layout.find((l) => l.i === id), target) ? card.id : undefined
           },
         }
       }
@@ -231,7 +231,7 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           const stands = existing && findThing(store.getState().doc, existing.id)?.in
           if (existing && stands && 'workspace' in stands) {
             save(next, layout, id)
-            return !sameCell(layout.find((l) => l.i === id), target) && landed(key, iconId)
+            return !sameCell(layout.find((l) => l.i === id), target) && landed(key, iconId) ? iconId : undefined
           }
           // Moved here from the dock or another page, or added from the launcher, with its place, in one change. One dragged
           // that has gone since is not moved, and nothing comes back.
@@ -240,9 +240,9 @@ export const Grid = memo(function Grid({ phone, covered }: { phone?: boolean; co
           const thing = { kind: 'icon' as const, id: iconId, ...(of.entry !== undefined && { entry: of.entry }), ...(of.item && { item: of.item }), ...(of.shortcut !== undefined && { shortcut: of.shortcut }) }
           const from = existing?.id ?? of.id
           const done = store.getState().home(from ? { type: 'move', id: from, to, at: place } : { type: 'add', to, at: place, thing })
-          if (!done?.workspace) return false
+          if (!done?.workspace) return
           save(next.filter((l) => l.i !== id), layout, id, from)
-          return landed(done.workspace, done.id)
+          return landed(done.workspace, done.id) ? done.id : undefined
         },
       }
     }
