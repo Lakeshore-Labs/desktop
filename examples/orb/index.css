@@ -4,7 +4,6 @@
 @import "@harness-ui/ui/tokens.css";
 @import "@harness-ui/ui/components.css";
 @import "@lakeshore-labs/desktop-react/desktop.css";
-@source "../../packages/react/src";
 @source "./node_modules/@harness-ui/ui/src";
 
 :root {

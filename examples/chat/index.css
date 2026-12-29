@@ -4,6 +4,5 @@
 @import "@harness-ui/ui/tokens.css";
 @import "@harness-ui/ui/components.css";
 @import "@lakeshore-labs/desktop-react/desktop.css";
-@source "../../packages/react/src";
 
 html, body, #root { height: 100%; margin: 0; }

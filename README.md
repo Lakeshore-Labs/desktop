@@ -73,34 +73,36 @@ pnpm add "github:Lakeshore-Labs/desktop#<commit>&path:packages/react"
 It ships its TypeScript source, so your bundler compiles it (Vite does this as it is). It needs React 19, and
 `@modelcontextprotocol/client` only if you use MCP Apps views.
 
-The components are styled with Tailwind and shadcn's tokens. Your stylesheet runs Tailwind over the package's
-source and imports its stylesheet, as [`packages/react/example/index.css`](packages/react/example/index.css) does:
+The components are styled with Tailwind and shadcn's tokens. Import the desktop's stylesheet as
+[`packages/react/example/index.css`](packages/react/example/index.css) does. It tells Tailwind v4 where to find the components.
 
 ```css
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@lakeshore-labs/desktop-react/desktop.css";
-@source "../node_modules/@lakeshore-labs/desktop-react/src";
 ```
 
 ## Quick start
 
 ```tsx
 import { createRoot } from 'react-dom/client'
-import { createDesktopStore, Desktop, frame, fromManifest } from '@lakeshore-labs/desktop-react'
-import { connect, httpStorage } from '@lakeshore-labs/desktop-react/storage'
+import { Desktop, frame, fromManifest, useHttpDesktop } from '@lakeshore-labs/desktop-react'
 
-const storage = await httpStorage('/session')
 const listed = [fromManifest(manifest, 'https://app.example/manifest.json')]
-// The document it holds, checked against the schema, and the host's entries: only what they list is shown and acted on.
-const store = createDesktopStore({ document: storage.load(), entries: listed })
-connect(store, storage) // saves each change; another device's document replaces the store's
-// When the entries change: store.getState().setListed(next)
+
+function App() {
+  const store = useHttpDesktop('/session', listed)
+  return store ? <Desktop store={store} renderers={{ 'https:': frame }} /> : null
+}
 
 // The desktop fills its parent, which must have a height.
-createRoot(document.getElementById('root')!).render(<Desktop store={store} renderers={{ 'https:': frame }} />)
+createRoot(document.getElementById('root')!).render(<App />)
 ```
+
+`useHttpDesktop` returns `undefined` while it reads the document and throws to the nearest error boundary if the
+read fails. New entries update the same store. When the URL changes or the component unmounts, the hook saves
+pending changes and disconnects.
 
 The Go package keeps each user's document on the server:
 
@@ -123,7 +125,7 @@ mux.Handle("/session/{subject}", desktop.Handler(desktop.Options{
 ```
 
 ```ts
-const storage = await httpStorage(`/session/${encodeURIComponent(user)}`)
+const store = useHttpDesktop(`/session/${encodeURIComponent(user)}`, listed)
 ```
 
 `Subject` still says who is signed in; the path only has to agree with it. A path that names no subject or another one
@@ -137,7 +139,15 @@ handler, a WebDAV server or an object store. Where the ETag is weak (`W/"..."`, 
 compress) or missing, it refuses to save over the document. A host with nowhere to keep it can use
 `localStorageStorage()`.
 
-The store takes a document, not a storage: a host that keeps the document itself reads each change with
+To manage the connection yourself, use `createDesktopStore` with the functions from `@lakeshore-labs/desktop-react/storage`.
+
+```ts
+const storage = await httpStorage(url)
+const store = createDesktopStore({ document: storage.load(), entries: listed })
+const stop = connect(store, storage)
+```
+
+A host that keeps the document itself reads each change with
 `store.subscribe` and gives a new one with `store.getState().replace(doc)`. `connect` returns a function that saves
 what is pending and stops; call it when the desktop goes away. When the user has changed, call it with
 `{ discard: true }`: changes not yet sent are dropped, not saved as the new user. `httpStorage`'s third argument is told

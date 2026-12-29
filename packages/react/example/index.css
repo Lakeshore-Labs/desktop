@@ -4,7 +4,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../src/desktop.css";
-@source "../src";
 
 @custom-variant dark (&:is(.dark *));
 
