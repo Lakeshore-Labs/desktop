@@ -10,7 +10,7 @@ all kept in one JSON document.</p>
 
 ![Wikipedia, a map and an MCP App view in windows on the desktop's default shell](docs/images/hero.jpg)
 
-A window holds an ordinary web page in a sandboxed frame, an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
+A window holds an ordinary web page in an `<iframe>`, an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
 view, or one of your own React components. The library defines no protocol between a page and its host:
 apps are [Web App Manifests](https://www.w3.org/TR/appmanifest/), an agent's tools are registered through
 [WebMCP](https://github.com/webmachinelearning/webmcp), and a user's desktop is one HTTP resource, read with `GET`
@@ -111,12 +111,44 @@ mux.Handle("/session", desktop.Handler(desktop.Options{
 }))
 ```
 
-`httpStorage` works against any server that answers a `PUT` with a strong ETag and honours `If-Match`: this
-handler, a WebDAV server or an object store. A host with nowhere to keep it can use `localStorageStorage()`.
+Where a page can outlive its sign-in, put the subject in the path. A tab left open by one user is then refused, not
+given the next user's document or saved over it:
+
+```go
+mux.Handle("/session/{subject}", desktop.Handler(desktop.Options{
+    Subject:      func(r *http.Request) (string, error) { return signedIn(r) },
+    Store:        desktop.Dir("sessions"),
+    SubjectParam: "subject", // the wildcard's name in the pattern above
+}))
+```
+
+```ts
+const storage = await httpStorage(`/session/${encodeURIComponent(user)}`)
+```
+
+`Subject` still says who is signed in; the path only has to agree with it. A path that names no subject or another one
+is `403`, before the store is asked. With `SubjectParam` empty the path is not looked at.
+
+The handler answers HTTP's conditional requests (RFC 9110): a `PUT` carries `If-Match` with the ETag it replaces, or
+`If-None-Match: *` for the first; with neither it is `428`, and where the condition does not hold, `412`.
+
+`httpStorage` works against any server that gives the document a strong ETag and honours `If-Match`: this
+handler, a WebDAV server or an object store. Where the ETag is weak (`W/"..."`, as some proxies make it when they
+compress) or missing, it refuses to save over the document. A host with nowhere to keep it can use
+`localStorageStorage()`.
 
 The store takes a document, not a storage: a host that keeps the document itself reads each change with
 `store.subscribe` and gives a new one with `store.getState().replace(doc)`. `connect` returns a function that saves
-what is pending and stops; call it when the desktop goes away or the user changes.
+what is pending and stops; call it when the desktop goes away. When the user has changed, call it with
+`{ discard: true }`: changes not yet sent are dropped, not saved as the new user. `httpStorage`'s third argument is told
+each `401` or `403`:
+
+```ts
+const storage = await httpStorage(url, fetch, (status) => {
+  stop?.({ discard: true }) // what `connect` returned, once it has
+  signInAgain(status)
+})
+```
 
 MCP Apps, the themes and the storages are separate imports, so a host that uses none carries none:
 `@lakeshore-labs/desktop-react/mcp` (the `mcp` renderer and `fromMcpServer`), `@lakeshore-labs/desktop-react/themes`
@@ -136,8 +168,10 @@ and `@lakeshore-labs/desktop-react/storage` (`httpStorage`, `localStorageStorage
   name it, and is still found by searching. It says nothing of Home or the dock, whose folders are the person's own.
 - **Badges.** What waits in an app is shown on its icon wherever it stands, and a folder adds up its apps':
   `store.getState().setBadge('chat', 3)`, `true` for a dot, 0 to take it away, as the web's `navigator.setAppBadge`.
-- **What may load.** `frame` loads only http(s) addresses inside a listed entry's scope and never one at the
-  desktop's own origin, in a fixed sandbox.
+- **What may load.** The host decides. `frame` is a bare `<iframe>` at the window's address: it sets no `sandbox` or
+  `allow` and does not check the address or its origin, so a page at the desktop's own origin can reach the desktop's
+  page and its cookies. A host with a sandbox or an origin policy passes a renderer of its own in `renderers`, or sends
+  a `frame-src` Content Security Policy with its page.
 - **The document.** One JSON document holds the skin, the dock and the workspaces with their windows, cards,
   icons, folders and layout. A pure reducer with no React and no DOM changes it, and every gesture previews exactly what its
   release will save.

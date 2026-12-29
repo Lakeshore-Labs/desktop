@@ -9,23 +9,28 @@ export { localStorageStorage } from './local.ts'
 
 /** Where the document is kept: what it holds as read, which the store checks against the document's schema; a save,
  * settled once the storage has it, or has taken a newer document instead (given to `onChange`), saves being made in the
- * order they are given; and a signal that the document changed elsewhere. */
+ * order they are given; and a signal that the document changed elsewhere, until the function `onChange` returns is
+ * called. Called with `discard`, that function also drops each save given and not yet begun; a storage that begins each
+ * at once has none to drop. */
 export type DocumentStorage = {
   load(): unknown
   save(d: Document): Promise<void>
-  onChange(cb: (d: unknown) => void): () => void
+  onChange(cb: (d: unknown) => void): (options?: { discard?: boolean }) => void
 }
 
 /** Keeps a store's document in `storage`: saves it a moment after its last change, one save at a time, and takes what
  * the storage says changed elsewhere in place of the store's (the storage's document is the truth, so a change here not
- * yet saved gives way to it). Returns a function that saves what is pending and stops. */
-export function connect(store: DesktopStore, storage: DocumentStorage): () => void {
+ * yet saved gives way to it). Returns a function that saves what is pending and stops; with `discard: true`, one that
+ * stops and drops what is pending, for when the user has changed and a save would be made as the new one. */
+export function connect(store: DesktopStore, storage: DocumentStorage): (options?: { discard?: boolean }) => void {
   // What the storage holds, as far as this page knows, as JSON: a document equal to it is not saved.
   let stored: string | undefined = JSON.stringify(store.getState().doc),
-    timer: ReturnType<typeof setTimeout> | undefined
+    timer: ReturnType<typeof setTimeout> | undefined,
+    discarded = false // for good: a plain stop after it (a component's cleanup, say) saves nothing either
   const save = () => {
     clearTimeout(timer)
     timer = undefined
+    if (discarded) return
     const doc = store.getState().doc,
       json = JSON.stringify(doc)
     if (json === stored) return
@@ -58,10 +63,11 @@ export function connect(store: DesktopStore, storage: DocumentStorage): () => vo
   }
   globalThis.addEventListener?.('pagehide', save)
   globalThis.document?.addEventListener('visibilitychange', hidden)
-  return () => {
+  return (options) => {
+    if (options?.discard) discarded = true
     save()
     unsubscribe()
-    stopChange()
+    stopChange(options)
     globalThis.removeEventListener?.('pagehide', save)
     globalThis.document?.removeEventListener('visibilitychange', hidden)
   }
