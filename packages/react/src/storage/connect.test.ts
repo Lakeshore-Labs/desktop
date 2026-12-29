@@ -239,3 +239,28 @@ test('a storage that gives its document as connect listens: putting the old one 
     mock.timers.reset()
   }
 })
+
+for (const discard of [false, true])
+  test(`stopping ${discard ? 'with discard drops' : 'saves'} the change still waiting, and a second stop adds nothing`, () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+      const storage = memoryStorage(),
+        store = createDesktopStore({ document: first, fallback: first }),
+        stop = connect(store, storage)
+      store.getState().setSkin({ wallpaper: 'ink' })
+      mock.timers.tick(100)
+      if (discard) stop({ discard: true })
+      else stop()
+      // A component's cleanup may stop it again.
+      stop()
+      mock.timers.tick(1000)
+      assert.deepEqual(storage.saved.map((d) => d.skin.wallpaper), discard ? [] : ['ink'])
+      assert.equal(storage.change, undefined)
+      // Nothing after it is saved either.
+      store.getState().setSkin({ wallpaper: 'ember' })
+      mock.timers.tick(1000)
+      assert.equal(storage.saved.length, discard ? 0 : 1)
+    } finally {
+      mock.timers.reset()
+    }
+  })

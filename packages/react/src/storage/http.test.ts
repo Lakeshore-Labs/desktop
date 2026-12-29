@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import type { Document } from '../core/index.ts'
 import { httpStorage } from './http.ts'
+import { connect } from './index.ts'
+import { createDesktopStore } from '../store.ts'
 
 // A server keeping one document, answering as RFC 9110 says.
 function server() {
@@ -351,3 +355,136 @@ test('a refused save takes the server document and tells the page, though the re
   assert.deepEqual(seen, [doc('dawn')])
   stop()
 })
+
+// A real HTTP server of one document that sends the ETags it is told to, and records each PUT's conditions. As a careless
+// server would, it takes any PUT whose condition is not plainly false, so only the client keeps the document safe.
+async function wire(t: { after(f: () => unknown): void }, tags: { get?: string; put?: string }, doc?: string) {
+  const s = { doc, tags, puts: [] as { match?: string; none?: string }[], gets: 0 }
+  const http = createServer(async (req, res) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    if (req.method === 'PUT') {
+      s.puts.push({ match: req.headers['if-match'], none: req.headers['if-none-match'] })
+      s.doc = body
+      return void res.writeHead(204, s.tags.put ? { ETag: s.tags.put } : {}).end()
+    }
+    s.gets++
+    if (s.doc === undefined) return void res.writeHead(404).end()
+    const headers: Record<string, string> = s.tags.get ? { ETag: s.tags.get } : {}
+    if (s.tags.get && req.headers['if-none-match'] === s.tags.get) return void res.writeHead(304, headers).end()
+    res.writeHead(200, headers).end(s.doc)
+  })
+  await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok))
+  t.after(() => (http.closeAllConnections(), http.close()))
+  return { s, url: `http://127.0.0.1:${(http.address() as AddressInfo).port}/session` }
+}
+// What the storage logs as a request fails, kept out of the tests' output.
+function quiet(t: { after(f: () => unknown): void }) {
+  const was = console.error
+  console.error = () => {}
+  t.after(() => (console.error = was))
+}
+
+for (const get of ['W/"1"', undefined, 'bare', '"open'])
+  test(`over the wire, a document whose ETag is ${get ?? 'missing'} is never saved over: no PUT is sent, as an update or as a create`, async (t) => {
+    quiet(t)
+    const { s, url } = await wire(t, { get }, JSON.stringify(doc('dawn')))
+    const storage = await httpStorage(url)
+    assert.deepEqual(storage.load(), doc('dawn'))
+    await assert.rejects(storage.save(doc('ink')), /no strong ETag/)
+    await assert.rejects(storage.save(doc('ink')), /no strong ETag/)
+    assert.deepEqual(s.puts, [])
+    assert.deepEqual(JSON.parse(s.doc!), doc('dawn'))
+  })
+
+test('over the wire, a strong ETag is sent as If-Match, and none there as If-None-Match: *', async (t) => {
+  const { s, url } = await wire(t, { get: '"1"', put: '"2"' })
+  const storage = await httpStorage(url)
+  await storage.save(doc('dawn'))
+  await storage.save(doc('ink'))
+  assert.deepEqual(s.puts, [
+    { match: undefined, none: '*' },
+    { match: '"2"', none: undefined },
+  ])
+})
+
+for (const put of ['W/"1"', undefined])
+  test(`over the wire, a save answered with ${put ?? 'no'} ETag is followed by a read for a strong one, never by a create`, async (t) => {
+    const { s, url } = await wire(t, { get: '"1"', put })
+    const storage = await httpStorage(url)
+    await storage.save(doc('dawn'))
+    await storage.save(doc('ink'))
+    assert.deepEqual(s.puts, [
+      { match: undefined, none: '*' },
+      { match: '"1"', none: undefined },
+    ])
+    // Saved elsewhere since: that read takes it, and the save made before it is not made over it.
+    s.doc = JSON.stringify(doc('ember'))
+    await storage.save(doc('dawn'))
+    assert.equal(s.puts.length, 2)
+    assert.deepEqual(storage.load(), doc('ember'))
+  })
+
+test('a create refused as another made it first takes that document, and the next save replaces it by its ETag', async () => {
+  const { s, request } = server()
+  const conditions: (string | null)[] = []
+  const storage = await httpStorage('http://host/first', (async (url: unknown, init: RequestInit = {}) => {
+    if (init.method === 'PUT') conditions.push(new Headers(init.headers).get('If-Match'))
+    return request(url as string, init)
+  }) as typeof fetch)
+  s.doc = JSON.stringify(doc('ember'))
+  s.rev = 7
+  await storage.save(doc('ink'))
+  await storage.save(doc('ink'))
+  assert.deepEqual(conditions, [null, '"7"'])
+  assert.deepEqual(JSON.parse(s.doc!), doc('ink'))
+})
+
+for (const status of [401, 403] as const)
+  test(`a ${status} is told to onDenied, from the first read, a revalidation and a save; another failure is not`, async (t) => {
+    quiet(t)
+    const { request } = server()
+    let answer = 0
+    const gated = (async (url: unknown, init?: RequestInit) =>
+      answer ? new Response(null, { status: answer }) : request(url as string, init)) as typeof fetch
+    const denied: number[] = []
+    const open = () => httpStorage(`http://host/denied${status}`, gated, (s) => denied.push(s))
+    answer = status
+    await assert.rejects(open(), new RegExp(`GET .* answered ${status}`))
+    assert.deepEqual(denied, [status])
+
+    answer = 0
+    const storage = await open()
+    answer = status
+    // The listener's own read, as it starts.
+    const stop = storage.onChange(() => {})
+    await settled()
+    assert.deepEqual(denied, [status, status])
+    await assert.rejects(storage.save(doc('ink')), new RegExp(`PUT .* answered ${status}`))
+    assert.deepEqual(denied, [status, status, status])
+    answer = 500
+    await assert.rejects(storage.save(doc('ink')), /answered 500/)
+    assert.equal(denied.length, 3)
+    stop()
+  })
+
+for (const discard of [false, true])
+  test(`a save waiting behind a read as the page stops is ${discard ? 'dropped with discard' : 'made'}`, async () => {
+    const { s, slow, holdNextGet, release } = held()
+    const storage = await httpStorage(`http://host/stop${discard}`, slow)
+    const first = { skin: {}, workspaces: [{ id: 'w1', home: [], windows: [] }] } as Document
+    const store = createDesktopStore({ document: storage.load(), fallback: first })
+    holdNextGet() // the read made as the listener starts
+    const stop = connect(store, storage)
+    store.getState().setSkin({ wallpaper: 'ink' })
+    // Given to the storage as the page is hidden, and queued there behind the read.
+    const queued = storage.save(store.getState().doc)
+    await settled()
+    if (discard) stop({ discard })
+    else stop()
+    release()
+    await queued
+    await settled()
+    assert.equal(s.puts > 0, !discard)
+    assert.equal(s.doc === undefined, discard)
+  })
