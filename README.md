@@ -71,7 +71,10 @@ pnpm add "github:Lakeshore-Labs/desktop#<commit>&path:packages/react"
 ```
 
 It ships its TypeScript source, so your bundler compiles it (Vite does this as it is). It needs React 19, and
-`@modelcontextprotocol/client` only if you use MCP Apps views.
+`@modelcontextprotocol/client` only if you use MCP Apps views. The desktop uses
+[the shared MCP Apps host](https://github.com/Lakeshore-Labs/harness-ui/tree/bf038e992c002db2b0ff02fe6ada509780bb4353/packages/mcp-apps)
+to read resources, connect the sandbox and check which tools a view can call. The desktop owns the
+window, theme, display modes and saved result.
 
 The components are styled with Tailwind and shadcn's tokens. Import the desktop's stylesheet as
 [`packages/react/example/index.css`](packages/react/example/index.css) does. It tells Tailwind v4 where to find the components.

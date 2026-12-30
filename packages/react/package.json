@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.8",
+    "@lakeshore-labs/mcp-apps": "git+https://github.com/Lakeshore-Labs/harness-ui.git#bf038e992c002db2b0ff02fe6ada509780bb4353&path:packages/mcp-apps",
     "@modelcontextprotocol/ext-apps": "^2.0.3",
     "class-variance-authority": "^0.7.1",
     "cmdk": "1.1.1",
