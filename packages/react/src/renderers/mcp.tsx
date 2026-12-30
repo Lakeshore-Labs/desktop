@@ -15,7 +15,7 @@ import {
   type McpUiStyles,
 } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { Client } from '@modelcontextprotocol/client'
-import { connectFrame, readApp, visibleTo, getToolUiResourceUri } from '@lakeshore-labs/mcp-apps'
+import { connectFrame, readApp, visibleTo, getToolUiResourceUri } from '@lakeshore-labs/mcpbox'
 import { Validator } from '@cfworker/json-schema'
 import { normalize, type Action } from '../core/index.ts'
 import type { Entry } from '../listed.ts'
