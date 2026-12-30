@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.40",
-    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#32f2b36ab47f6a2c09822b4dc4f76ef8e786e87f&path:packages/agent-react",
-    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#32f2b36ab47f6a2c09822b4dc4f76ef8e786e87f&path:packages/ui",
+    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#9d58cdc255df5f1a05ffc3fb7955d8e646ee5fcc&path:packages/agent-react",
+    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#9d58cdc255df5f1a05ffc3fb7955d8e646ee5fcc&path:packages/ui",
     "@lakeshore-labs/desktop-react": "workspace:*",
     "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#6d370eca72c339aa5d193f8c35b77a9cf59a609d",
     "lucide-react": "^1.47.0",
