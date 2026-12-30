@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.8",
+    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#a03b3f65b66b6ebbff8a56e52afc230b037bd09c",
     "@modelcontextprotocol/ext-apps": "^2.0.3",
     "class-variance-authority": "^0.7.1",
     "cmdk": "1.1.1",

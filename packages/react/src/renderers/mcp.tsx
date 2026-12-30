@@ -7,10 +7,6 @@
 import { useEffect, useRef, type ComponentType } from 'react'
 import {
   AppBridge,
-  PostMessageTransport,
-  RESOURCE_MIME_TYPE,
-  buildAllowAttribute,
-  getToolUiResourceUri,
   type McpUiDisplayMode,
   type McpUiHostCapabilities,
   type McpUiHostContext,
@@ -19,6 +15,7 @@ import {
   type McpUiStyles,
 } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { Client } from '@modelcontextprotocol/client'
+import { connectFrame, readApp, visibleTo, getToolUiResourceUri } from '@lakeshore-labs/mcpbox'
 import { Validator } from '@cfworker/json-schema'
 import { normalize, type Action } from '../core/index.ts'
 import type { Entry } from '../listed.ts'
@@ -132,7 +129,6 @@ type Display = {
 /** Hosts the view in its frame over MCP Apps: answers what it asks of its host, and sends it the tool's input and result once it is ready. */
 function host(frame: HTMLIFrameElement, view: View, display: Display, proxy: string) {
   let live = true,
-    asked = false,
     connected = false
   const present = (): McpUiHostContext => {
     const css = getComputedStyle(root()) // the desktop's, so a skin's tokens are the view's
@@ -238,40 +234,21 @@ function host(frame: HTMLIFrameElement, view: View, display: Display, proxy: str
     told = ''
     await tell()
   }
-  // The frame's window stays the same whatever page is in it, and a view, which shares the proxy's origin, can take the
-  // frame to a page under no policy. So only the proxy's origin is heard and posted to: a message from the frame at
-  // any other origin ends the bridge, and is stopped here: this listener is added before the SDK's transport's own,
-  // which compares the window alone.
-  const guard = (e: MessageEvent) => {
-    if (!frame.contentWindow || e.source !== frame.contentWindow) return
-    if (e.origin !== proxy) {
-      e.stopImmediatePropagation()
-      detach()
-      return
-    }
-    // The proxy says when it is ready, once; the bridge then connects to it and gives it the view to draw inside.
-    if (asked || e.data?.method !== 'ui/notifications/sandbox-proxy-ready') return
-    asked = true
-    const target = { postMessage: (message: unknown) => frame.contentWindow?.postMessage(message, proxy) } as Window
-    void bridge
-      .connect(new PostMessageTransport(target, frame.contentWindow!))
-      .then(() => {
-        if (!live) return
-        // The SDK's connect forwards a view's tool calls to the client as they come; the host, not the SDK, keeps a
-        // view to the tools its server lets apps call. Set before the view has its HTML, so before it can call one.
-        if (view.client) bridge.oncalltool = forApps(view.client)
-        connected = true
-        bridge.setHostContext(present())
-        return bridge.sendSandboxResourceReady({ html: view.html, csp: view.csp, permissions: view.permissions })
-      })
-      .catch(() => {})
-  }
-  addEventListener('message', guard, true)
+  const dispose = connectFrame(frame, bridge, {
+    client: view.client,
+    sandbox: proxy,
+    resource: { html: view.html, meta: { csp: view.csp, permissions: view.permissions } },
+    onConnected() {
+      connected = true
+      update()
+    },
+    onError: () => detach(),
+  })
   const detach = () => {
     if (!live) return
     live = false
     resized.disconnect()
-    removeEventListener('message', guard, true)
+    dispose()
     if (ready) void bridge.teardownResource({}).catch(() => {})
     ready = false
     void bridge.close()
@@ -281,26 +258,6 @@ function host(frame: HTMLIFrameElement, view: View, display: Display, proxy: str
     tell: () => void tell(),
     detach,
   }
-}
-
-type McpTool = Awaited<ReturnType<Client['listTools']>>['tools'][number]
-/** Whether a server leaves a tool visible to the model or to its apps: MCP Apps' `_meta.ui.visibility`, where none given
- * means both. */
-const visibleTo = (tool: McpTool, who: 'model' | 'app') => {
-  const visibility = (tool._meta?.ui as { visibility?: unknown } | undefined)?.visibility
-  return !Array.isArray(visibility) || visibility.includes(who)
-}
-
-/** A view's tool call, forwarded to its server only for a tool the server lists and leaves visible to apps. */
-const forApps = (client: Client): NonNullable<AppBridge['oncalltool']> => async (params, extra) => {
-  let cursor: string | undefined, tool: McpTool | undefined
-  do {
-    const page = await client.listTools(cursor ? { cursor } : undefined, { signal: extra.mcpReq.signal })
-    tool = page.tools.find((t) => t.name === params.name)
-    cursor = page.nextCursor
-  } while (!tool && cursor)
-  if (!tool || !visibleTo(tool, 'app')) throw new Error(`Not a tool this app may call: ${params.name}`)
-  return client.request({ method: 'tools/call', params }, { signal: extra.mcpReq.signal }) as Promise<CallToolResult>
 }
 
 // JSON Schema keywords whose value is data (an instance), not a schema, and those whose value maps names to schemas.
@@ -343,7 +300,7 @@ export async function fromMcpServer(
   const listed: Entry[] = [],
     views: Record<string, View> = {}
   // One resource may serve several tools: it is read once.
-  const resources = new Map<string, ReturnType<Client['readResource']>>()
+  const resources = new Map<string, ReturnType<typeof readApp>>()
   // The views the agent's model may open, by their address and by their tool's name, as the model names a tool: each
   // tool the server leaves visible to the model (MCP Apps' `_meta.ui.visibility`; none given means both). A Map, so a
   // name such as `constructor` is only ever a tool's.
@@ -355,14 +312,9 @@ export async function fromMcpServer(
     for (const tool of page.tools) {
       const uri = getToolUiResourceUri(tool)
       if (!uri) continue
-      if (!resources.has(uri)) resources.set(uri, client.readResource({ uri }))
-      const { contents } = await resources.get(uri)!
-      const content = contents[0] as
-        | { mimeType?: string; text?: string; blob?: string; _meta?: { ui?: { csp?: McpUiResourceCsp; permissions?: McpUiResourcePermissions } } }
-        | undefined
-      if (content?.mimeType !== RESOURCE_MIME_TYPE) continue
-      const html = content.text ?? (content.blob === undefined ? undefined : new TextDecoder().decode(bytesOf(content.blob)))
-      if (html === undefined) continue
+      if (!resources.has(uri)) resources.set(uri, readApp(client, uri))
+      const content = await resources.get(uri)!
+      if (!content) continue
       // One resource may serve several tools, so the tool is part of the address.
       const address = `${uri}#${tool.name}`,
         icons = (tool as { icons?: ToolIcon[] }).icons
@@ -371,11 +323,11 @@ export async function fromMcpServer(
         reads = forModel && tool.annotations?.readOnlyHint === true
       views[address] = {
         ...given,
-        html,
+        html: content.html,
         client,
         tool,
-        csp: content._meta?.ui?.csp,
-        permissions: content._meta?.ui?.permissions,
+        csp: content.meta?.csp,
+        permissions: content.meta?.permissions,
         ...(reads && { call: (args: Record<string, unknown>) => client.callTool({ name: tool.name, arguments: args }) }),
       }
       if (forModel)
@@ -431,10 +383,7 @@ function Mcp({ view, sandbox, open, dispatch, onCloseWindow }: RendererProps & {
     const frame = el.current
     if (!view || !frame || !page) return
     if (!connection.current) {
-      connection.current = host(frame, view, display, page.origin)
-      const src = new URL(page)
-      if (view.csp) src.searchParams.set('csp', JSON.stringify(view.csp))
-      frame.src = src.href
+      connection.current = host(frame, view, display, page.href)
     }
     const owned = connection.current,
       switched = scheme.subscribe(owned.present)
@@ -463,15 +412,5 @@ function Mcp({ view, sandbox, open, dispatch, onCloseWindow }: RendererProps & {
         This view cannot be shown here: the page gives no sandbox for MCP Apps on an origin other than its own.
       </p>
     )
-  return (
-    <iframe
-      ref={el}
-      title={open.item.address}
-      className="block size-full border-0"
-      // The proxy's own sandbox, as the specification's host sets it; the proxy checks who embeds it by the referrer.
-      sandbox="allow-scripts allow-same-origin allow-forms"
-      referrerPolicy="origin"
-      allow={buildAllowAttribute(view.permissions) || undefined}
-    />
-  )
+  return <iframe ref={el} title={open.item.address} className="block size-full border-0" />
 }

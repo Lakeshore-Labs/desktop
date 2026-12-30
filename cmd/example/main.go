@@ -1,7 +1,7 @@
 // The example binary: it serves the built example page, keeps its session, and serves the MCP Apps
 // sandbox proxy on a second address, so on another origin. It demonstrates the library and is not a
 // product: it has no sign-in, so every visitor shares one session. It is a module of its own, so
-// what it borrows (harness-ui's sandbox proxy and its agent's routes) is no dependency of the library.
+// what it borrows (MCPbox’s sandbox proxy and the agent routes from harness-ui) is no dependency of the library.
 // Every request must name the address it listens on as its Host and, where it has one, as its Origin, so a page of
 // another site cannot post to it and a name pointed at this machine is not answered.
 //
@@ -26,8 +26,8 @@ import (
 
 	"github.com/Lakeshore-Labs/desktop"
 	"github.com/Lakeshore-Labs/harness-ui/agent"
-	"github.com/Lakeshore-Labs/harness-ui/sandbox"
 	"github.com/Lakeshore-Labs/harness-ui/server"
+	"github.com/Lakeshore-Labs/mcpbox/sandbox"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

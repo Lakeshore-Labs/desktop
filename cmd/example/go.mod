@@ -6,6 +6,7 @@ require github.com/Lakeshore-Labs/desktop v0.0.0
 
 require (
 	github.com/Lakeshore-Labs/harness-ui v0.0.0-20261205043117-1b5b56f5ef58
+	github.com/Lakeshore-Labs/mcpbox v0.0.0-20261230060656-a03b3f65b66b
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 
