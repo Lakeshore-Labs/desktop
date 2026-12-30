@@ -70,11 +70,18 @@ The package is installed from this repository at a commit, with pnpm:
 pnpm add "github:Lakeshore-Labs/desktop#<commit>&path:packages/react"
 ```
 
-It ships its TypeScript source, so your bundler compiles it (Vite does this as it is). It needs React 19, and
-`@modelcontextprotocol/client` only if you use MCP Apps views. The desktop uses
-[MCPbox](https://github.com/Lakeshore-Labs/mcpbox)
-to read resources, connect the sandbox and check which tools a view can call. The desktop owns the
-window, theme, display modes and saved result.
+The package ships TypeScript source and needs React 19. Vite compiles it directly.
+
+If you import `@lakeshore-labs/desktop-react/mcp`, also install the MCP client and
+[MCPbox](https://github.com/Lakeshore-Labs/mcpbox) in the host. Use the MCPbox commit from
+[the package's development dependencies](packages/react/package.json).
+
+```sh
+pnpm add "@modelcontextprotocol/client@^2.4.0" "git+https://github.com/Lakeshore-Labs/mcpbox.git#<commit>"
+```
+
+MCPbox reads resources, connects the sandbox and checks which tools a view can call. The desktop
+owns the window, theme, display modes and saved result.
 
 The components are styled with Tailwind and shadcn's tokens. Import the desktop's stylesheet as
 [`packages/react/example/index.css`](packages/react/example/index.css) does. It tells Tailwind v4 where to find the components.

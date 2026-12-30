@@ -25,18 +25,21 @@
     "build-example": "vite build --config example/vite.config.ts"
   },
   "peerDependencies": {
+    "@lakeshore-labs/mcpbox": "^0.1.0",
     "@modelcontextprotocol/client": "^2.3.0",
     "react": "^19.2",
     "react-dom": "^19.2"
   },
   "peerDependenciesMeta": {
+    "@lakeshore-labs/mcpbox": {
+      "optional": true
+    },
     "@modelcontextprotocol/client": {
       "optional": true
     }
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.8",
-    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#a03b3f65b66b6ebbff8a56e52afc230b037bd09c",
     "@modelcontextprotocol/ext-apps": "^2.0.3",
     "class-variance-authority": "^0.7.1",
     "cmdk": "1.1.1",
@@ -48,7 +51,8 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.3.0",
+    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#6d370eca72c339aa5d193f8c35b77a9cf59a609d",
+    "@modelcontextprotocol/client": "2.4.0",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/react": "16.3.3",

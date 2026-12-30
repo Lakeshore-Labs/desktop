@@ -9,10 +9,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.37",
-    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/agent-react",
-    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#1b5b56f5ef58839f35feeb9cbe0b7ded1144e74a&path:packages/ui",
+    "@assistant-ui/react": "^0.15.40",
+    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#9d58cdc255df5f1a05ffc3fb7955d8e646ee5fcc&path:packages/agent-react",
+    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#9d58cdc255df5f1a05ffc3fb7955d8e646ee5fcc&path:packages/ui",
     "@lakeshore-labs/desktop-react": "workspace:*",
+    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#6d370eca72c339aa5d193f8c35b77a9cf59a609d",
     "lucide-react": "^1.47.0",
     "@w3c/webmcp-polyfill": "0.1.1",
     "animejs": "4.5.0",
