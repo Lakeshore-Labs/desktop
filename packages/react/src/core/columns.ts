@@ -1,6 +1,6 @@
 // Shared column geometry for automatic and user-chosen window arrangements.
-import { WINDOW_MIN, type Box } from './document.ts'
-import type { Area } from './layout.ts'
+import { WINDOW_MIN, type Box } from './document'
+import type { Area } from './layout'
 
 const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0)
 /** The least height of a place the shell arranges: a window side by side keeps its title and some of its page. */

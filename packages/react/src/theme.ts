@@ -2,7 +2,7 @@
 // property set on the desktop's element, so a theme is shadcn's tokens (--primary, --radius, ...)
 // or a shell's (--bar-h, ...), and a value for both modes is CSS's own light-dark(). `mode` is
 // light, dark, or the host page's; `wallpaper` is a listed wallpaper's name (wallpaper.ts).
-import type { Skin } from './core/index.ts'
+import type { Skin } from './core/index'
 import derived from './themes/derived.json' with { type: 'json' }
 
 /** A named skin a user may choose: its entries are laid over theirs. */

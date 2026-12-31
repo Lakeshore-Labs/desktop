@@ -5,14 +5,14 @@
 import { Dialog } from 'radix-ui'
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { newId, type Folder, type HomeThing, type Icon } from './core/index.ts'
-import { Badge, Badged, says, useBadge } from './badge.tsx'
-import { HomeContext } from './home.tsx'
-import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf, iconTile } from './listed.ts'
-import { turnOverview } from './overview.tsx'
-import { keyAt, useDesktop, useNarrow, windowAt } from './store.ts'
-import { Tile } from './tile.tsx'
-import { onView, rectOf, view } from './view.ts'
+import { newId, type Folder, type HomeThing, type Icon } from './core/index'
+import { Badge, Badged, says, useBadge } from './badge'
+import { HomeContext } from './home'
+import { entryOf, iconOpen, nameOf, ofIcon, shortcutOf, iconTile } from './listed'
+import { turnOverview } from './overview'
+import { keyAt, useDesktop, useNarrow, windowAt } from './store'
+import { Tile } from './tile'
+import { onView, rectOf, view } from './view'
 
 /** What an open folder is given: `icons` its icons shown; `open` opens one of them, by its id. */
 export type FolderProps = { folder: Folder; icons: Icon[]; open(id: string): void; close(): void }

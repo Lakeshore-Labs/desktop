@@ -7,17 +7,17 @@
 // hidden when further off. A card or an icon dragged on Home and held at the screen's side is
 // moved to the next page that way, after a cue. On the phone a page is its grid at the phone's cells,
 // with no windows, and a long press on its empty space enters edit mode.
-import { view } from './view.ts'
+import { view } from './view'
 import { Activity, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { AnimatePresence } from 'motion/react'
-import { resolveColumns } from './core/index.ts'
-import { Grid } from './grid.tsx'
-import { HomeContext } from './home.tsx'
-import { gapOf, insetsFor, shellNamed } from './shell.ts'
-import { DesktopContext, lastPage, useDesktop, useNarrow, useViewport, useWorkspace, WorkspaceContext, type DesktopStore, keyAt, pageOf } from './store.ts'
-import { Window } from './window.tsx'
+import { resolveColumns } from './core/index'
+import { Grid } from './grid'
+import { HomeContext } from './home'
+import { gapOf, insetsFor, shellNamed } from './shell'
+import { DesktopContext, lastPage, useDesktop, useNarrow, useViewport, useWorkspace, WorkspaceContext, type DesktopStore, keyAt, pageOf } from './store'
+import { Window } from './window'
 
 const EDGE = 24,
   CUE = 800,

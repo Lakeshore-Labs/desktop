@@ -2,9 +2,9 @@
 // set as it changes (`setBadge` of the store, after the web's Badging API), never saved. A folder shows its apps' together.
 import type { ReactNode } from 'react'
 import { useStore } from 'zustand'
-import type { Folder, Icon } from './core/index.ts'
-import { isApp, type Entry } from './listed.ts'
-import { useDesktop, type Badges } from './store.ts'
+import type { Folder, Icon } from './core/index'
+import { isApp, type Entry } from './listed'
+import { useDesktop, type Badges } from './store'
 
 /** The badge of an icon, of an app by its id, or of a folder: its apps' numbers added, each app once; a dot where none has
  * a number. A shortcut or a file of an app is not the app, and has none. */

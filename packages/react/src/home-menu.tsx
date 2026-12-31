@@ -11,11 +11,11 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from './ui/dropdown-menu.tsx'
-import { addWorkspace, MAX_WORKSPACES } from './core/index.ts'
-import { HomeContext } from './home.tsx'
-import { useDesktop } from './store.ts'
-import { drawn } from './wallpaper.ts'
+} from './ui/dropdown-menu'
+import { addWorkspace, MAX_WORKSPACES } from './core/index'
+import { HomeContext } from './home'
+import { useDesktop } from './store'
+import { drawn } from './wallpaper'
 
 /** `workspace`: the key of the one shown. */
 export type HomeMenuProps = {

@@ -1,11 +1,11 @@
 // Where a host may keep the document: storages for this browser and for one URL, and
 // `connect`, which keeps a store's document in one. The store knows nothing of them, so a host
 // that keeps its document elsewhere carries none of this.
-import type { Document } from '../core/index.ts'
-import type { DesktopStore } from '../store.ts'
+import type { Document } from '../core/index'
+import type { DesktopStore } from '../store'
 
-export { httpStorage } from './http.ts'
-export { localStorageStorage } from './local.ts'
+export { httpStorage } from './http'
+export { localStorageStorage } from './local'
 
 /** Where the document is kept: what it holds as read, which the store checks against the document's schema; a save,
  * settled once the storage has it, or has taken a newer document instead (given to `onChange`), saves being made in the

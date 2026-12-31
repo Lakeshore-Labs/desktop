@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
-import type { Entry } from './listed.ts'
-import { connect, httpStorage } from './storage/index.ts'
-import { createDesktopStore, type DesktopStore } from './store.ts'
+import type { Entry } from './listed'
+import { connect, httpStorage } from './storage/index'
+import { createDesktopStore, type DesktopStore } from './store'
 
 /** A store kept at `url`, undefined while the first read is under way. A failed read goes to the nearest error boundary.
  * A change of entries keeps the store; a change of URL or unmount saves what is pending and disconnects it. */

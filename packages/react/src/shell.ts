@@ -1,11 +1,11 @@
 // The shell the desktop is drawn with, one for every workspace (the skin's `shell`): a name, a title, layout choices and style tokens, plain data
 // in shells/. The tokens are desktop.css's, Classic's values on the desktop's element; a shell sets there only those it
 // changes, and a skin over those (desktop.tsx).
-import { faultsOf } from './core/schema.ts'
-import type { Geometry, Skin } from './core/index.ts'
+import { faultsOf } from './core/schema'
+import type { Geometry, Skin } from './core/index'
 import semantic from './semantic.tokens.json' with { type: 'json' }
-import { tokensOf } from './theme.ts'
-import { view } from './view.ts'
+import { tokensOf } from './theme'
+import { view } from './view'
 import barFile from './shells/bar.json' with { type: 'json' }
 import cairnFile from './shells/cairn.json' with { type: 'json' }
 import classicFile from './shells/classic.json' with { type: 'json' }
@@ -15,12 +15,12 @@ import islandFile from './shells/island.json' with { type: 'json' }
 import liquidFile from './shells/liquid.json' with { type: 'json' }
 import nacreFile from './shells/nacre.json' with { type: 'json' }
 import ninetyfiveFile from './shells/ninetyfive.json' with { type: 'json' }
-import type { Shell, Style } from './shells/shell.gen.ts'
+import type { Shell, Style } from './shells/shell.gen'
 import schema from './shells/shell.schema.json' with { type: 'json' }
 import sounderFile from './shells/sounder.json' with { type: 'json' }
 import spineFile from './shells/spine.json' with { type: 'json' }
 
-export type { Layout, Shell } from './shells/shell.gen.ts'
+export type { Layout, Shell } from './shells/shell.gen'
 
 // The faults in a shell file, a sentence each naming the field and what is wrong; none for a good one. By
 // shells/shell.schema.json's rules, and a size's range, the `x-range` its token gives, which JSON Schema cannot check of

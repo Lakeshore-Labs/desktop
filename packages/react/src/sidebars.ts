@@ -1,11 +1,11 @@
 // The sidebars: which app is in one is the host's to say (<Desktop sidebars>), held by the store as the listed entries are
 // and never saved, so neither the user nor an agent's tool moves an app in or out, and a document from elsewhere does not
 // take one away; the document keeps what is the user's of each side. sidebar.tsx draws one.
-import { normalize, type Document, type Item } from './core/index.ts'
-import type { Sidebar as SidebarState } from './core/document.gen.ts'
-import type { Layout } from './shell.ts'
-import { listedItem, nameOf, type Entry } from './listed.ts'
-import { view } from './view.ts'
+import { normalize, type Document, type Item } from './core/index'
+import type { Sidebar as SidebarState } from './core/document.gen'
+import type { Layout } from './shell'
+import { listedItem, nameOf, type Entry } from './listed'
+import { view } from './view'
 
 export type { SidebarState }
 export type Side = 'left' | 'right'

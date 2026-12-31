@@ -11,11 +11,11 @@ import {
   type ReactNode,
 } from 'react'
 import { useStore } from 'zustand'
-import { Popover, PopoverAnchor, PopoverContent } from './ui/popover.tsx'
+import { Popover, PopoverAnchor, PopoverContent } from './ui/popover'
 import { createPortal } from 'react-dom'
-import { presets, windowBox, type Box, type Geometry, type SnapLayout } from './core/index.ts'
-import { enter, jumpTo, springTo } from './animate.ts'
-import { useDesktop, useWorkspace } from './store.ts'
+import { presets, windowBox, type Box, type Geometry, type SnapLayout } from './core/index'
+import { enter, jumpTo, springTo } from './animate'
+import { useDesktop, useWorkspace } from './store'
 
 /** Where a window will land, with its name: it comes in at its first place and springs from place to place. */
 export function Outline({ box, name }: { box: Box; name: string }) {

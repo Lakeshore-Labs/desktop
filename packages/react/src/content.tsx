@@ -1,10 +1,10 @@
-import { view } from './view.ts'
+import { view } from './view'
 import { Component, useCallback, useState, type ReactNode } from 'react'
-import { entryOf, nameOf } from './listed.ts'
-import type { Action } from './core/index.ts'
-import { useDesktop, type DesktopStore } from './store.ts'
-import type { RendererProps } from './desktop.tsx'
-import { Button } from './ui/button.tsx'
+import { entryOf, nameOf } from './listed'
+import type { Action } from './core/index'
+import { useDesktop, type DesktopStore } from './store'
+import type { RendererProps } from './desktop'
+import { Button } from './ui/button'
 
 // What an app's renderer throws, while drawing or in an effect, stops that app alone, in its own window, card or
 // sidebar: the rest of the desktop is drawn on. Reload draws the app again from the start.

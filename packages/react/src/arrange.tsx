@@ -1,28 +1,28 @@
 // Arrangement uses the same workspace actions on a phone and a wide desktop.
-import { view } from './view.ts'
+import { view } from './view'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Plus, Search, Trash2, X } from 'lucide-react'
-import { Dialog, DialogContent, DialogTitle, useReturnFocus } from './ui/dialog.tsx'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from './ui/alert-dialog.tsx'
-import { Button } from './ui/button.tsx'
-import { Input } from './ui/input.tsx'
+import { Dialog, DialogContent, DialogTitle, useReturnFocus } from './ui/dialog'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from './ui/alert-dialog'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
 import {
   addWorkspace,
   closeWorkspace,
   MAX_WORKSPACES,
   reorder,
   type Item,
-} from './core/index.ts'
-import { drawn } from './wallpaper.ts'
-import { Tile } from './tile.tsx'
-import { FolderFace } from './folder.tsx'
-import { ofIcon, iconTile, isThing } from './listed.ts'
-import { insetsFor } from './shell.ts'
-import { Badged, says, useBadge } from './badge.tsx'
-import { HomeContext } from './home.tsx'
-import { once, useShelves } from './shelves.ts'
-import { useDesktop, useNarrow, keyAt } from './store.ts'
+} from './core/index'
+import { drawn } from './wallpaper'
+import { Tile } from './tile'
+import { FolderFace } from './folder'
+import { ofIcon, iconTile, isThing } from './listed'
+import { insetsFor } from './shell'
+import { Badged, says, useBadge } from './badge'
+import { HomeContext } from './home'
+import { once, useShelves } from './shelves'
+import { useDesktop, useNarrow, keyAt } from './store'
 
 // A finger's size, and the round ones of a dialog's corner.
 const big = 'h-11 rounded-xl px-4',

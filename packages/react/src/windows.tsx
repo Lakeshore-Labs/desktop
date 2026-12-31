@@ -1,9 +1,9 @@
-import { view } from './view.ts'
+import { view } from './view'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
 import { AppWindow, ArrowRightToLine, History, LayoutGrid, Move, Plus, RotateCcw, Scaling, SquarePlus, X } from 'lucide-react'
-import { Button } from './ui/button.tsx'
+import { Button } from './ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,11 +11,11 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-} from './ui/dropdown-menu.tsx'
-import { entryKey, MAX_WORKSPACES, previousWindows, type Of } from './core/index.ts'
-import { entryOf, nameOf } from './listed.ts'
-import { useDesktop, useNarrow, pageOf } from './store.ts'
-import type { Rect } from './desktop.tsx'
+} from './ui/dropdown-menu'
+import { entryKey, MAX_WORKSPACES, previousWindows, type Of } from './core/index'
+import { entryOf, nameOf } from './listed'
+import { useDesktop, useNarrow, pageOf } from './store'
+import type { Rect } from './desktop'
 
 /** The commands on an app's windows. `of` is a window, or an item with the entry it is opened as: the entry is never
  * worked out from the address here, which a window may have left. */

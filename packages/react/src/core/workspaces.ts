@@ -1,8 +1,8 @@
 // The row of workspaces: add one, close one, reorder, and move a window from one workspace to another,
 // beside what is already there.
-import { emptyWorkspace, MAX_CLOSED, MAX_WORKSPACES, type Document, type Open, type WindowColumn, type Workspace } from './document.ts'
-import { placeOf, withoutWindow } from './tiling.ts'
-import { reduceHome } from './home.ts'
+import { emptyWorkspace, MAX_CLOSED, MAX_WORKSPACES, type Document, type Open, type WindowColumn, type Workspace } from './document'
+import { placeOf, withoutWindow } from './tiling'
+import { reduceHome } from './home'
 
 /** A workspace of the id given after the last, where there is room. */
 export const addWorkspace = (d: Document, id: string): Document =>

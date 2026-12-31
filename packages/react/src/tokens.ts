@@ -3,7 +3,7 @@
 // the token it names. The format's earlier spelling, `value` and `type`, is read too: it is what the
 // Tokens Studio plugin exports from Figma. A design tool's export, or a file a model writes in the format it knows,
 // becomes a skin with no knowledge of this library. Give the light file and the dark one for both modes.
-import type { Skin } from './core/index.ts'
+import type { Skin } from './core/index'
 
 type Group = { [key: string]: unknown }
 const functions = ['hsl', 'hwb', 'lab', 'lch', 'oklab', 'oklch']

@@ -1,14 +1,14 @@
 // The desktop's tools for an agent, registered through WebMCP (document.modelContext). Each does
 // what the same click does and answers the desktop as the user now sees it. A refusal is thrown.
-import { view } from './view.ts'
-import { findThing, thingsIn, type Card, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index.ts'
-import { isThing, listedItem, nameOf, ofIcon } from './listed.ts'
-import { checkShell, geometryOf, shellNamed, type Shell } from './shell.ts'
+import { view } from './view'
+import { findThing, thingsIn, type Card, front, snapAction, standsIn, type Container, type DockThing, type HomeAction, type HomeThing, type Action, type Open, type Workspace } from './core/index'
+import { isThing, listedItem, nameOf, ofIcon } from './listed'
+import { checkShell, geometryOf, shellNamed, type Shell } from './shell'
 import shellSchema from './shells/shell.schema.json' with { type: 'json' }
-import { sidebarName, sides } from './sidebars.ts'
-import { type DesktopStore, keyAt, pageOf, windowAt } from './store.ts'
-import { withTheme, type Theme } from './theme.ts'
-import type { Wallpaper } from './wallpaper.ts'
+import { sidebarName, sides } from './sidebars'
+import { type DesktopStore, keyAt, pageOf, windowAt } from './store'
+import { withTheme, type Theme } from './theme'
+import type { Wallpaper } from './wallpaper'
 
 type Args = { id?: string; arguments?: Record<string, unknown>; theme?: string; shell?: unknown; skin?: Record<string, unknown>; app?: string; card?: boolean; side?: string; workspace?: number; wallpaper?: string; onto?: string; name?: string; to?: string; before?: string }
 /** A WebMCP tool, as `document.modelContext.registerTool` takes one. */

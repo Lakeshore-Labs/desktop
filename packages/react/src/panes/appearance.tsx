@@ -1,15 +1,15 @@
 // Appearance, the desktop's own pane: the mode, the theme, four colors of the user's own, the
 // corners and the wallpaper, each applied at once. A host that wants other controls lists a pane of its own instead.
-import type { Skin } from '../core/index.ts'
+import type { Skin } from '../core/index'
 import { useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { RadioGroup } from 'radix-ui'
 import { Check, ChevronsUpDown, RotateCcw } from 'lucide-react'
-import { byName, Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '../ui/command.tsx'
-import { useDesktop } from '../store.ts'
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.tsx'
-import { fromColor, withoutLook, withTheme, type Colors } from '../theme.ts'
-import { drawn } from '../wallpaper.ts'
+import { byName, Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '../ui/command'
+import { useDesktop } from '../store'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
+import { fromColor, withoutLook, withTheme, type Colors } from '../theme'
+import { drawn } from '../wallpaper'
 
 /** The look the shell suggests, a wallpaper, a mode and colours, offered where the skin is not already that look:
  * drawn as its wallpaper and colours as that mode shows them, and applied in one click. A wallpaper the host does

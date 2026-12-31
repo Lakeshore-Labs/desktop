@@ -10,16 +10,16 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from './ui/dropdown-menu.tsx'
-import type { DockThing, Folder, Icon } from './core/index.ts'
-import { findThing, flat, standsIn, thingsIn } from './core/home.ts'
-import { FolderFace, useOpenIcon } from './folder.tsx'
-import { HomeContext } from './home.tsx'
-import { entryOf, iconTile, isApp, isThing, nameOf, ofIcon, type Shortcut } from './listed.ts'
-import { useDesktop, useNarrow } from './store.ts'
-import { groupable, groupAll, removeAll } from './selection.ts'
-import { Tile } from './tile.tsx'
-import { WindowCommands } from './windows.tsx'
+} from './ui/dropdown-menu'
+import type { DockThing, Folder, Icon } from './core/index'
+import { findThing, flat, standsIn, thingsIn } from './core/home'
+import { FolderFace, useOpenIcon } from './folder'
+import { HomeContext } from './home'
+import { entryOf, iconTile, isApp, isThing, nameOf, ofIcon, type Shortcut } from './listed'
+import { useDesktop, useNarrow } from './store'
+import { groupable, groupAll, removeAll } from './selection'
+import { Tile } from './tile'
+import { WindowCommands } from './windows'
 
 /** `of`: the folder or the icon it is of; an app in the launcher is an icon of no id. `workspace`: the key of the one shown. */
 export type IconMenuProps = {

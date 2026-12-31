@@ -12,7 +12,7 @@
 // dragged to divide the room between them. The screen's side is for tiling alone, as on Windows and GNOME: a window
 // goes to another workspace from the overview or its menu, never by being held at the side.
 // In the overview it goes to its place there, a minimised one too, and takes nothing until it ends.
-import { rectOf, view } from './view.ts'
+import { rectOf, view } from './view'
 import {
   memo,
   useContext,
@@ -31,7 +31,7 @@ import { useStore } from 'zustand'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import { PresenceContext, usePresence } from 'motion/react'
 import { ExternalLink, RotateCw } from 'lucide-react'
-import { Button } from './ui/button.tsx'
+import { Button } from './ui/button'
 import {
   dropTarget,
   snapAction,
@@ -54,17 +54,17 @@ import {
   type Line,
   type Open,
   type Workspace,
-} from './core/index.ts'
-import { geometryOf, shellNamed } from './shell.ts'
-import { Outline, WindowLayouts } from './window-layouts.tsx'
-import { hue } from './tile.tsx'
-import { entryOf as listedEntry, nameOf } from './listed.ts'
-import { Content } from './content.tsx'
-import { WindowActionsContext } from './window-actions.tsx'
-import { WindowMenu } from './windows.tsx'
-import { tilesOf } from './overview.tsx'
-import { enter, exit, exitOverview, enterOverview, fade, jumpTo, reset, restoreFrom, springTo } from './animate.ts'
-import { DesktopContext, useViewport, WorkspaceContext, pageOf } from './store.ts'
+} from './core/index'
+import { geometryOf, shellNamed } from './shell'
+import { Outline, WindowLayouts } from './window-layouts'
+import { hue } from './tile'
+import { entryOf as listedEntry, nameOf } from './listed'
+import { Content } from './content'
+import { WindowActionsContext } from './window-actions'
+import { WindowMenu } from './windows'
+import { tilesOf } from './overview'
+import { enter, exit, exitOverview, enterOverview, fade, jumpTo, reset, restoreFrom, springTo } from './animate'
+import { DesktopContext, useViewport, WorkspaceContext, pageOf } from './store'
 
 type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 const INSET = 12 // px inside a place before a drag counts as over it

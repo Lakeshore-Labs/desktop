@@ -2,7 +2,7 @@
 // card. What is dragged is drawn in an overlay under the pointer; held at the screen's side the next page is shown and the
 // drag goes on there, as a home screen turns its pages (iOS). Only a completed drop changes the document. The source
 // stays mounted through a touch drag: touch events go to the element a touch began on (as dnd-kit's TouchSensor keeps).
-import { rectOf, view } from './view.ts'
+import { rectOf, view } from './view'
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
@@ -10,22 +10,22 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from './ui/dropdown-menu.tsx'
-import { GRID, type Card, type DockThing, type Folder, type HomeThing, type Icon, type Item } from './core/index.ts'
-import { findThing, standsIn } from './core/home.ts'
-import { entryOf, isApp, isThing, nameOf, ofIcon, iconTile, type Entry } from './listed.ts'
-import { edgeHold } from './row.tsx'
-import { useDesktop, useNarrow, keyAt, pageOf, selectedThings } from './store.ts'
-import { groupOnto, removeAll } from './selection.ts'
-import { front } from './core/workspace.ts'
-import { shellNamed } from './shell.ts'
-import { focusFolder, OpenFolder } from './folder.tsx'
-import { IconMenu } from './icon-menu.tsx'
-import { HomeMenu } from './home-menu.tsx'
-import { AppPicker } from './arrange.tsx'
-import { Tile } from './tile.tsx'
+} from './ui/dropdown-menu'
+import { GRID, type Card, type DockThing, type Folder, type HomeThing, type Icon, type Item } from './core/index'
+import { findThing, standsIn } from './core/home'
+import { entryOf, isApp, isThing, nameOf, ofIcon, iconTile, type Entry } from './listed'
+import { edgeHold } from './row'
+import { useDesktop, useNarrow, keyAt, pageOf, selectedThings } from './store'
+import { groupOnto, removeAll } from './selection'
+import { front } from './core/workspace'
+import { shellNamed } from './shell'
+import { focusFolder, OpenFolder } from './folder'
+import { IconMenu } from './icon-menu'
+import { HomeMenu } from './home-menu'
+import { AppPicker } from './arrange'
+import { Tile } from './tile'
 import { animate } from 'motion'
-import { reduced } from './animate.ts'
+import { reduced } from './animate'
 
 type Rect = { x: number; y: number; width: number; height: number }
 /** Where a drop goes, and its commit, which gives the ids of what stands there then (what was dropped, the one held first, or

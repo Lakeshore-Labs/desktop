@@ -1,7 +1,7 @@
 // The document kept in this browser's localStorage under one key, and the storage event as the
 // signal that another tab saved it. What is stored is read as JSON and handed
 // to the store, which checks it; what is not JSON loads as nothing.
-import type { DocumentStorage } from './index.ts'
+import type { DocumentStorage } from './index'
 
 function parse(s: string | null): unknown {
   if (s === null) return undefined

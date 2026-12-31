@@ -1,8 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
-import { normalize, type Card, type HomeThing, type Icon, type Item, type Open } from './core/document.ts'
-import { sameThing } from './core/home.ts'
-import type { Of, WorkspaceAction } from './core/workspace.ts'
-import type { RendererProps } from './desktop.tsx'
+import { normalize, type Card, type HomeThing, type Icon, type Item, type Open } from './core/document'
+import { sameThing } from './core/home'
+import type { Of, WorkspaceAction } from './core/workspace'
+import type { RendererProps } from './desktop'
 
 /** The W3C Image Resource a Web App Manifest's `icons` holds. `theme` is MCP's, for an icon drawn in that mode alone. */
 export type ImageResource = { src: string; sizes?: string; type?: string; purpose?: string; theme?: 'light' | 'dark' }

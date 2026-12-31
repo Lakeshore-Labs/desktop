@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { PortalContext } from '../store.ts'
+import { PortalContext } from '../store'
 "use client"
 
 import * as React from "react"
@@ -8,7 +8,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 
 // Portals go inside the desktop, where its tokens and its box apply.
-import { view } from "../view.ts"
+import { view } from "../view"
 
 function DropdownMenu({
   ...props
