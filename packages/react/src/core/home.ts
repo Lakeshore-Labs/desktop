@@ -15,8 +15,8 @@ import {
   type Icon,
   type Item,
   type Listed,
-} from './document.ts'
-import { hasCell, overlaps, sameCell } from './layout.ts'
+} from './document'
+import { hasCell, overlaps, sameCell } from './layout'
 
 /** Where a thing stands: the dock, the workspace of an id, or the folder of one. */
 export type Container = { dock: true } | { workspace: string } | { folder: string }

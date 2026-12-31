@@ -1,9 +1,9 @@
 // The desktop's document: the skin and a row of workspaces, each with its windows and what stands on its Home. Its types are generated
 // from document.schema.json, the one declaration of its shape; here its loading (`parseDocument`, `roundTrips`), what of it is
 // shown for the entries listed (`visibleWorkspace`), and the rules every part compares and orders its items by.
-import type { Bp, Document, Folder, HomeThing, Icon, Item, Open, Workspace } from './document.gen.ts'
+import type { Bp, Document, Folder, HomeThing, Icon, Item, Open, Workspace } from './document.gen'
 import schema from './document.schema.json' with { type: 'json' }
-import { faultsOf, type Fault, type Path } from './schema.ts'
+import { faultsOf, type Fault, type Path } from './schema'
 export type {
   Bp,
   Box,
@@ -23,8 +23,8 @@ export type {
   DockThing,
   Folder,
   HomeThing,
-} from './document.gen.ts'
-export type { Fault } from './schema.ts'
+} from './document.gen'
+export type { Fault } from './schema'
 
 // Paths compared key by key, so the deepest and the last of a list come first.
 const later = (a: Path, b: Path) => {

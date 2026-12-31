@@ -1,6 +1,6 @@
 // What is done to several icons at once, each a single step to undo.
-import type { DockThing } from './core/index.ts'
-import type { DesktopStore } from './store.ts'
+import type { DockThing } from './core/index'
+import type { DesktopStore } from './store'
 
 /** Whether they can be put together: icons, with one folder among them at most, which takes the rest. */
 export const groupable = (things: readonly DockThing[]) => things.length > 1 && things.filter((t) => t.kind === 'folder').length < 2

@@ -1,6 +1,6 @@
 // One app identity in the workspace, dock and pickers; the host supplies its artwork or glyph, the shell its material.
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import type { ImageResource, Entry } from './listed.ts'
+import type { ImageResource, Entry } from './listed'
 
 export const hue = (name: string) => {
   let h = 0

@@ -5,7 +5,7 @@
 // completes or another cuts in (motion's animationComplete and animationCancel), never on a timer. Under reduced motion
 // every animation is a write at once.
 import { animate, motionValue, styleEffect, type MotionValue } from 'motion'
-import type { Box } from './core/index.ts'
+import type { Box } from './core/index'
 
 /** A window settling into a new place. */
 const SPRING = { type: 'spring', visualDuration: 0.42, bounce: 0.14 } as const

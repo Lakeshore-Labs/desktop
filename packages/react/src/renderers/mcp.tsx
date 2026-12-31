@@ -17,12 +17,12 @@ import {
 import type { Client } from '@modelcontextprotocol/client'
 import { connectFrame, readApp, visibleTo, getToolUiResourceUri } from '@lakeshore-labs/mcpbox'
 import { Validator } from '@cfworker/json-schema'
-import { normalize, type Action } from '../core/index.ts'
-import type { Entry } from '../listed.ts'
-import type { CallTool } from '../tools.ts'
-import { view as desktop } from '../view.ts'
-import { endWhenGone, keep } from './lifetime.ts'
-import type { RendererProps } from '../desktop.tsx'
+import { normalize, type Action } from '../core/index'
+import type { Entry } from '../listed'
+import type { CallTool } from '../tools'
+import { view as desktop } from '../view'
+import { endWhenGone, keep } from './lifetime'
+import type { RendererProps } from '../desktop'
 
 type CallToolResult = Awaited<ReturnType<NonNullable<AppBridge['oncalltool']>>>
 type Theme = 'light' | 'dark'

@@ -1,9 +1,9 @@
 // What the launcher and a phone's apps list: the entries in no folder, then the folders the host puts the rest in
 // (`folder` of an entry), each drawn as a folder on Home is. Searching looks through every entry, in a folder or not.
 import { useState, type MouseEvent } from 'react'
-import type { Folder } from './core/index.ts'
-import type { Entry } from './listed.ts'
-import { useDesktop } from './store.ts'
+import type { Folder } from './core/index'
+import type { Entry } from './listed'
+import { useDesktop } from './store'
 
 export const folderId = (name: string) => `launcher:${name}`
 const folderOf = (name: string, entries: Entry[]): Folder => ({

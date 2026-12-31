@@ -2,14 +2,14 @@
 // full-screen item, with the actions on them. A workspace is named by its key, its id.
 // The host gives the document and may replace it; it reads each change with the store's subscribe.
 // A document given is kept as far as its schema allows.
-import { onView, view } from './view.ts'
-import type { Theme } from './theme.ts'
-import { wallpaperNamed, type Wallpaper } from './wallpaper.ts'
+import { onView, view } from './view'
+import type { Theme } from './theme'
+import { wallpaperNamed, type Wallpaper } from './wallpaper'
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from 'react'
 import type { ComponentType } from 'react'
-import type { FolderProps, FolderTileProps } from './folder.tsx'
-import type { HomeMenuProps } from './home-menu.tsx'
-import type { IconMenuProps } from './icon-menu.tsx'
+import type { FolderProps, FolderTileProps } from './folder'
+import type { HomeMenuProps } from './home-menu'
+import type { IconMenuProps } from './icon-menu'
 import { createStore, useStore, type StoreApi } from 'zustand'
 import {
   parseDocument,
@@ -28,18 +28,18 @@ import {
   newId,
   normalize,
   type Listed,
-} from './core/index.ts'
-import { moveToWorkspace, visibleOf } from './core/index.ts'
-import { evaluate } from './core/workspace.ts'
-import { findThing, standsIn, reduceHome, type HomeAction } from './core/home.ts'
-import { stepBack, takeStep, type Step } from './core/undo.ts'
-import { isSaved, listedItem } from './listed.ts'
+} from './core/index'
+import { moveToWorkspace, visibleOf } from './core/index'
+import { evaluate } from './core/workspace'
+import { findThing, standsIn, reduceHome, type HomeAction } from './core/home'
+import { stepBack, takeStep, type Step } from './core/undo'
+import { isSaved, listedItem } from './listed'
 import { shallow as shallowEqual } from 'zustand/shallow'
-import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars.ts'
-import type { Renderers } from './desktop.tsx'
-import type { DockThing } from './core/index.ts'
-import type { Entry } from './listed.ts'
-import { shellNamed, type Shell } from './shell.ts'
+import { withSidebarState, sidebarsOf, sides, type Shown, type Side } from './sidebars'
+import type { Renderers } from './desktop'
+import type { DockThing } from './core/index'
+import type { Entry } from './listed'
+import { shellNamed, type Shell } from './shell'
 
 /** Where an action acted, by its workspace's key, and on what, by its id. */
 export type Done = { workspace: string; id?: string }

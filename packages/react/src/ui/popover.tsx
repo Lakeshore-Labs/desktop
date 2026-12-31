@@ -1,11 +1,11 @@
 import { useContext } from 'react'
-import { PortalContext } from '../store.ts'
+import { PortalContext } from '../store'
 import * as React from "react"
 import { cn } from "cn"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 // Portals go inside the desktop, where its tokens and its box apply.
-import { view } from "../view.ts"
+import { view } from "../view"
 
 function Popover({
   ...props

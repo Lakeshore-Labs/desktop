@@ -1,6 +1,6 @@
 // The layout math: where a window shows in the area, the windows arranged side by side, the grid's
 // first free cell, and its push-aside.
-import { columnBoxes } from './columns.ts'
+import { columnBoxes } from './columns'
 import {
   CARD,
   COLS,
@@ -12,7 +12,7 @@ import {
   type Size,
   type WindowColumn,
   type Workspace,
-} from './document.ts'
+} from './document'
 
 /** The screen minus the bar and the dock: what windows may use. */
 export type Area = { top: number; bottom: number; left: number; width: number; height: number }

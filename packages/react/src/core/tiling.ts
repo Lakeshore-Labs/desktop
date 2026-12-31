@@ -1,9 +1,9 @@
 // Window columns: a chosen arrangement's places, each with an id of its own, and the automatic one worked out from the
 // windows; their boxes, a line between them moved, and what a pointer is over. What a command does with them is
 // `arrange.ts`'s.
-import { WINDOW_MIN, type Open, type Place, type WindowColumn, type Workspace } from './document.ts'
-import { columnBoxes, moved, ROW_MIN, weighed } from './columns.ts'
-import { arranged, automaticColumns, fit, SIDE, SPLIT, type Area } from './layout.ts'
+import { WINDOW_MIN, type Open, type Place, type WindowColumn, type Workspace } from './document'
+import { columnBoxes, moved, ROW_MIN, weighed } from './columns'
+import { arranged, automaticColumns, fit, SIDE, SPLIT, type Area } from './layout'
 
 export type SnapLayout = 'halves' | 'thirds' | 'main' | 'quarters'
 export type Side = 'left' | 'right' | 'top' | 'bottom'

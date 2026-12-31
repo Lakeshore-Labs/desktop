@@ -6,8 +6,8 @@
 // one is: its place is empty to every command, and a command that changes the layout writes it without that window,
 // which is placed again, as one opened, when its entry is listed again. A command that changes nothing drawn changes
 // nothing, and then the saved workspace is left as it is.
-import { toFront, update, type Open, type WindowColumn, type Workspace } from './document.ts'
-import { arranged, type Area } from './layout.ts'
+import { toFront, update, type Open, type WindowColumn, type Workspace } from './document'
+import { arranged, type Area } from './layout'
 import {
   placeBeside,
   placeInColumns,
@@ -19,8 +19,8 @@ import {
   windowBox,
   type Side,
   type SnapLayout,
-} from './tiling.ts'
-import { columnBoxes } from './columns.ts'
+} from './tiling'
+import { columnBoxes } from './columns'
 
 /** The area the windows are laid out in, the gap around them, and whether the shell arranges them itself. */
 export type Geometry = { area: Area; gap: number; automatic: boolean }

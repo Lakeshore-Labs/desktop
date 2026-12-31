@@ -15,10 +15,10 @@ import {
   type Listed,
   type Open,
   type Workspace,
-} from './document.ts'
-import { placeOf, withoutWindow } from './tiling.ts'
-import { sameCell } from './layout.ts'
-import { arrange, layoutActions, type LayoutAction } from './arrange.ts'
+} from './document'
+import { placeOf, withoutWindow } from './tiling'
+import { sameCell } from './layout'
+import { arrange, layoutActions, type LayoutAction } from './arrange'
 
 /** What a workspace's reducer does; `Action` adds the layout commands, which `evaluate` works out. */
 export type WorkspaceAction =

@@ -6,13 +6,13 @@
 // removes a card or an icon, or takes a folder apart, and a card's page is inert; out of it a card's page is live and an icon
 // opens its item as a window. Cards and icons are dragged by Home's one drag layer (home.tsx), which also turns the page
 // at the screen's side; the grid sizes cards and says where a drop goes (`locate`).
-import { rectOf } from './view.ts'
+import { rectOf } from './view'
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { Input } from './ui/input.tsx'
+import { Input } from './ui/input'
 import { GridLayout, useContainerWidth, type Compactor, type EventCallback, type LayoutItem } from 'react-grid-layout'
-import { HomeContext, type HomeGrid } from './home.tsx'
-import { drawnThings, HomeFolder, HomeIcon, Remove } from './folder.tsx'
+import { HomeContext, type HomeGrid } from './home'
+import { drawnThings, HomeFolder, HomeIcon, Remove } from './folder'
 import {
   isWeb,
   CARD,
@@ -33,12 +33,12 @@ import {
   type Folder,
   type Icon,
   type Size,
-} from './core/index.ts'
-import { findThing } from './core/home.ts'
-import { isThing, nameOf } from './listed.ts'
-import { insetsFor } from './shell.ts'
-import { DesktopContext, useDesktop, WorkspaceContext } from './store.ts'
-import { cardDispatch, Content } from './content.tsx'
+} from './core/index'
+import { findThing } from './core/home'
+import { isThing, nameOf } from './listed'
+import { insetsFor } from './shell'
+import { DesktopContext, useDesktop, WorkspaceContext } from './store'
+import { cardDispatch, Content } from './content'
 
 const { gap: GAP, padding: PAD } = GRID
 const cellOf = ({ x, y, w, h }: Cell): Cell => ({ x, y, w, h })

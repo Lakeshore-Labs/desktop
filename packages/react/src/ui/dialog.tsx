@@ -1,14 +1,14 @@
 import { useContext, useState } from 'react'
-import { PortalContext } from '../store.ts'
+import { PortalContext } from '../store'
 import * as React from "react"
 import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
-import { Button } from "../ui/button.tsx"
+import { Button } from "../ui/button"
 import { XIcon } from "lucide-react"
 
 // Portals go inside the desktop, where its tokens and its box apply.
-import { view } from "../view.ts"
+import { view } from "../view"
 
 function Dialog({
   ...props

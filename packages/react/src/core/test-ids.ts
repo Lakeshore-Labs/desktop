@@ -1,7 +1,7 @@
 // For the reducer's tests: `reduce`, with an open that names no id given the next in the workspace
 // (`window:3`), as the store gives each one an id of its own.
-import type { Workspace } from './document.ts'
-import { reduce as reduced, type WorkspaceAction } from './workspace.ts'
+import type { Workspace } from './document'
+import { reduce as reduced, type WorkspaceAction } from './workspace'
 
 export function reduce(ws: Workspace, a: WorkspaceAction): Workspace {
   if (a.type !== 'open' || a.id) return reduced(ws, a)

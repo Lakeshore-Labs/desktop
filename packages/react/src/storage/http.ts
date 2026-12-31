@@ -1,7 +1,7 @@
 // The document kept at one URL, with nothing but HTTP's conditional requests (RFC 9110): read with
 // GET, replaced with PUT and If-Match, read again with If-None-Match. Any server that answers those
 // keeps it: this library's Go handler, a WebDAV server, an object store.
-import type { DocumentStorage } from './index.ts'
+import type { DocumentStorage } from './index'
 
 // A strong entity tag (RFC 9110 §8.8.3), the only kind If-Match matches.
 const strong = (etag: string | null): etag is string => etag !== null && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag)

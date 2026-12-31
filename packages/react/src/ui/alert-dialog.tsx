@@ -2,9 +2,9 @@ import * as React from "react"
 import { useContext } from "react"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 import { cn } from "cn"
-import { PortalContext } from "../store.ts"
+import { PortalContext } from "../store"
 // Portals go inside the desktop, where its tokens and its box apply.
-import { view } from "../view.ts"
+import { view } from "../view"
 
 // shadcn's AlertDialog: a question that keeps the keyboard until it is answered; Escape or Cancel answers no.
 const AlertDialog = AlertDialogPrimitive.Root

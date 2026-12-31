@@ -6,11 +6,11 @@
 // (layout.sidebar), unless the user has chosen otherwise in the Control Center (variantOf). A phone has no room for one, and draws none.
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { useStore } from 'zustand'
-import { Content } from './content.tsx'
-import type { Action, Open } from './core/index.ts'
-import { listedItem } from './listed.ts'
-import { variantOf, ownerOf, withSidebarState, sidebarName, widthOf, widthRange, type SidebarState, type Side } from './sidebars.ts'
-import { useDesktop, WorkspaceContext, keyAt } from './store.ts'
+import { Content } from './content'
+import type { Action, Open } from './core/index'
+import { listedItem } from './listed'
+import { variantOf, ownerOf, withSidebarState, sidebarName, widthOf, widthRange, type SidebarState, type Side } from './sidebars'
+import { useDesktop, WorkspaceContext, keyAt } from './store'
 
 // A key's step of a sidebar's width, in px.
 const STEP = 16

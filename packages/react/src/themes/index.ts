@@ -3,7 +3,7 @@
 // values in CSS's light-dark(). Never edit themes.json: change the tokens files. Adapted from tweakcn and
 // tweakcn-theme-picker; their licences are beside this file.
 // A host passes the ones it offers to <Desktop themes>.
-import type { Theme } from '../theme.ts'
+import type { Theme } from '../theme'
 import all from './themes.json' with { type: 'json' }
 
 export const themes = all as Theme[]

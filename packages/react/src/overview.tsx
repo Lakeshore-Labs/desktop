@@ -6,18 +6,18 @@
 // a swipe up from the screen's bottom edge, or by two fingers up over the dock or the wallpaper;
 // ended by the pinch out, two fingers down, Escape, a click on its empty space, or a pick. Each window
 // places itself in it (window.tsx); this draws what is under and over them, and listens for the ways in.
-import { rectOf, view } from './view.ts'
+import { rectOf, view } from './view'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useStore } from 'zustand'
 import { DismissableLayer, FocusScope } from 'radix-ui/internal'
-import { entryOf, nameOf } from './listed.ts'
-import { windowBox, spread, type Box, type Open, type Workspace } from './core/index.ts'
-import { hue, Tile } from './tile.tsx'
-import { enterOverview, exitOverview, jumpTo } from './animate.ts'
-import { geometryOf, insetsFor, shellNamed, type Shell } from './shell.ts'
-import { narrow, useDesktop, useViewport, type DesktopStore, keyAt, pageOf } from './store.ts'
-import { follow, inGesture, KEYS } from './window.tsx'
-import { drawn } from './wallpaper.ts'
+import { entryOf, nameOf } from './listed'
+import { windowBox, spread, type Box, type Open, type Workspace } from './core/index'
+import { hue, Tile } from './tile'
+import { enterOverview, exitOverview, jumpTo } from './animate'
+import { geometryOf, insetsFor, shellNamed, type Shell } from './shell'
+import { narrow, useDesktop, useViewport, type DesktopStore, keyAt, pageOf } from './store'
+import { follow, inGesture, KEYS } from './window'
+import { drawn } from './wallpaper'
 
 const STRIP = 16 // px between the workspaces' pictures
 const LABEL = 26 // px under a window for its name

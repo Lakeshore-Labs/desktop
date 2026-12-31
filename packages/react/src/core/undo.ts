@@ -1,7 +1,7 @@
 // Undoing a change to Home and the dock: what the containers it changed held before. Windows, the skin and what a card's
 // page keeps are not its own, so going back over it leaves them as they are now.
-import { findThing } from './home.ts'
-import type { Card, Document, HomeThing } from './document.ts'
+import { findThing } from './home'
+import type { Card, Document, HomeThing } from './document'
 
 /** What to put back: the dock, where it changed, and each changed workspace's Home by its id. */
 export type Step = { dock?: { was: Document['dock'] }; homes: Record<string, HomeThing[]> }
